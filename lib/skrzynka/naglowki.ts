@@ -81,14 +81,25 @@ export function odczytajWatek(w: WatekApi): WatekZGmaila {
       const h = (nazwa: string) =>
         m.payload?.headers?.find((x) => x.name.toLowerCase() === nazwa.toLowerCase())?.value ?? ''
       const precedence = h('Precedence').trim().toLowerCase()
+      const od = odczytajAdresy(h('From'))[0] ?? null
+      const doTo = odczytajAdresy(h('To'))
+      const dw = odczytajAdresy(h('Cc'))
+      const sender = odczytajAdresy(h('Sender'))[0] ?? null
+      const listaId = Boolean(h('List-Id').trim())
       return {
         id: m.id,
         kiedy: Number(m.internalDate) || 0,
-        od: odczytajAdresy(h('From'))[0] ?? null,
-        do: [...odczytajAdresy(h('To')), ...odczytajAdresy(h('Cc'))],
+        od,
+        do: [...doTo, ...dw],
+        doTo,
+        dw,
+        odpowiedzDo: odczytajAdresy(h('Reply-To'))[0] ?? null,
+        nadawcaDelegat: sender && sender.email !== od?.email ? sender : null,
+        listaId,
+        bezAutoodpowiedzi: Boolean(h('X-Auto-Response-Suppress').trim()),
         temat: dekodujNaglowek(h('Subject')).trim(),
         etykiety: m.labelIds ?? [],
-        masowa: Boolean(h('List-Unsubscribe')) || precedence === 'bulk' || precedence === 'list' || czyAutomat(h('Auto-Submitted')),
+        masowa: Boolean(h('List-Unsubscribe')) || listaId || precedence === 'bulk' || precedence === 'list' || czyAutomat(h('Auto-Submitted')),
         fragment: dekodujEncje(m.snippet ?? ''),
       }
     })

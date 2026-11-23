@@ -94,10 +94,20 @@ export interface WiadomoscMeta {
   id: string
   kiedy: number
   od: Adres | null
+  /** To i DW razem - dla kodu sprzed Skrzynki 4. */
   do: Adres[]
+  doTo: Adres[]
+  dw: Adres[]
+  /** Reply-To - prawdziwy nadawca zgłoszenia z formularza. */
+  odpowiedzDo: Adres | null
+  /** Sender różny od From - delegat, który wysłał z konta kontakt@. */
+  nadawcaDelegat: Adres | null
+  listaId: boolean
+  /** X-Auto-Response-Suppress - nadawca prosi o brak automatycznych odpowiedzi. */
+  bezAutoodpowiedzi: boolean
   temat: string
   etykiety: string[]
-  /** `List-Unsubscribe` albo `Precedence: bulk/list` - poczta masowa. */
+  /** `List-Unsubscribe`, `List-Id` albo `Precedence: bulk/list` - poczta masowa. */
   masowa: boolean
   fragment: string
 }

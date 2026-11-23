@@ -91,13 +91,21 @@ describe('klient Gmaila', () => {
     const u1 = new URL(fetchMock.mock.calls.at(-1)![0])
     expect(u1.pathname).toBe('/gmail/v1/users/me/threads/abc')
     expect(u1.searchParams.get('format')).toBe('metadata')
-    expect(u1.searchParams.getAll('metadataHeaders')).toEqual(['From', 'To', 'Cc', 'Subject', 'List-Unsubscribe', 'Precedence', 'Auto-Submitted'])
+    expect(u1.searchParams.getAll('metadataHeaders')).toEqual([
+      'From', 'To', 'Cc', 'Subject', 'List-Unsubscribe', 'Precedence', 'Auto-Submitted', 'Reply-To', 'List-Id', 'X-Auto-Response-Suppress', 'Sender',
+    ])
     await g.listaWatkow('newer_than:365d', 'STRONA')
     const u2 = new URL(fetchMock.mock.calls.at(-1)![0])
     expect(Object.fromEntries(u2.searchParams)).toEqual({ q: 'newer_than:365d', maxResults: '100', pageToken: 'STRONA' })
     await g.historia('123', null)
     const u3 = new URL(fetchMock.mock.calls.at(-1)![0])
     expect(Object.fromEntries(u3.searchParams)).toEqual({ startHistoryId: '123', historyTypes: 'messageAdded' })
+  })
+
+  it('etykiety woła /labels', async () => {
+    google(() => odp(200, { labels: [{ id: 'Label_5', name: 'CRM/4 Studenci i formularz' }] }))
+    expect(await gmail('r', 'd').etykiety()).toEqual({ labels: [{ id: 'Label_5', name: 'CRM/4 Studenci i formularz' }] })
+    expect(fetchMock.mock.calls.at(-1)![0]).toBe('https://gmail.googleapis.com/gmail/v1/users/me/labels')
   })
 
   it('obserwacja: tylko Odebrane i Wysłane', async () => {

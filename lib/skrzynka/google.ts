@@ -11,7 +11,10 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me'
 const WYSYLKA = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart'
 const ODWOLANIE = 'https://oauth2.googleapis.com/revoke'
-const NAGLOWKI_META = ['From', 'To', 'Cc', 'Subject', 'List-Unsubscribe', 'Precedence', 'Auto-Submitted']
+/** Skrzynka 4: Reply-To (formularz), List-Id (listy), X-Auto-Response-Suppress (bez zwrotek), Sender (delegat kontakt@). */
+const NAGLOWKI_META = [
+  'From', 'To', 'Cc', 'Subject', 'List-Unsubscribe', 'Precedence', 'Auto-Submitted', 'Reply-To', 'List-Id', 'X-Auto-Response-Suppress', 'Sender',
+]
 const NAGLOWKI_ODPOWIEDZI = ['From', 'To', 'Reply-To', 'Subject', 'Message-ID', 'References']
 /** Granica części żądania wysyłki - znaków `_` nie ma w base64, więc nie trafi się w treści maila. */
 const GRANICA_WYSYLKI = 'deck_wysylka_granica'
@@ -158,6 +161,8 @@ export interface Gmail {
     historyId: string
   }>
   obserwuj(temat: string): Promise<{ historyId: string; expiration: string }>
+  /** Etykiety skrzynki (ID i nazwy) - tylko odczyt, mieści się w `gmail.readonly`. */
+  etykiety(): Promise<{ labels?: { id: string; name: string }[] }>
 }
 
 const parametry = (p: Record<string, string | string[] | null>) => {
@@ -243,6 +248,7 @@ export function gmail(refreshToken: string, dostep?: string): Gmail {
     listaWatkow: (zapytanie, strona) => wywolaj(`/threads?${parametry({ q: zapytanie, maxResults: '100', pageToken: strona })}`),
     historia: (od, strona) => wywolaj(`/history?${parametry({ startHistoryId: od, historyTypes: 'messageAdded', pageToken: strona })}`),
     // Tylko Odebrane i Wysłane - przeczytanie maila czy zmiana etykiety nie budzą serwera.
+    etykiety: () => wywolaj('/labels'),
     obserwuj: (temat) => wywolaj('/watch', { topicName: temat, labelIds: ['INBOX', 'SENT'], labelFilterBehavior: 'include' }),
   }
 }

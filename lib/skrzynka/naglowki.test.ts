@@ -66,6 +66,35 @@ describe('odczytajWatek', () => {
     expect(w.wiadomosci[0].fragment).toBe('Dzień dobry, piszę w sprawie "Juwenaliów" & sponsoringu')
   })
 
+  it('rozdziela To i DW; do ma oba', () => {
+    const m = odczytajWatek(surowy([{ od: 'anna@firma.pl', kiedy: 1, do: 'Kontakt <kontakt@samorzad.ue.wroc.pl>', naglowki: { Cc: 'jan@x.pl, ola@y.pl' } }])).wiadomosci[0]
+    expect(m.doTo).toEqual([{ email: NASZ, imie: 'Kontakt' }])
+    expect(m.dw.map((a) => a.email)).toEqual(['jan@x.pl', 'ola@y.pl'])
+    expect(m.do.map((a) => a.email)).toEqual([NASZ, 'jan@x.pl', 'ola@y.pl'])
+  })
+
+  it('Reply-To trafia do odpowiedzDo; bez nagłówka null', () => {
+    const z = odczytajWatek(surowy([{ od: NASZ, kiedy: 1, naglowki: { 'Reply-To': 'Jan Student <202015@student.ue.wroc.pl>' } }])).wiadomosci[0]
+    expect(z.odpowiedzDo).toEqual({ email: '202015@student.ue.wroc.pl', imie: 'Jan Student' })
+    expect(odczytajWatek(surowy([{ od: 'anna@firma.pl', kiedy: 1 }])).wiadomosci[0].odpowiedzDo).toBeNull()
+  })
+
+  it('Sender inny niż From to nadawcaDelegat, Sender równy From daje null', () => {
+    const d = odczytajWatek(surowy([{ od: NASZ, kiedy: 1, naglowki: { Sender: 'Anna <anna@samorzad.ue.wroc.pl>' } }])).wiadomosci[0]
+    expect(d.nadawcaDelegat).toEqual({ email: 'anna@samorzad.ue.wroc.pl', imie: 'Anna' })
+    const r = odczytajWatek(surowy([{ od: NASZ, kiedy: 1, naglowki: { Sender: NASZ } }])).wiadomosci[0]
+    expect(r.nadawcaDelegat).toBeNull()
+  })
+
+  it('List-Id ustawia listaId i masowa; X-Auto-Response-Suppress ustawia bezAutoodpowiedzi', () => {
+    const l = odczytajWatek(surowy([{ od: 'lista@x.pl', kiedy: 1, naglowki: { 'List-Id': '<samorzady.x.pl>' } }])).wiadomosci[0]
+    expect(l.listaId).toBe(true)
+    expect(l.masowa).toBe(true)
+    const s = odczytajWatek(surowy([{ od: 'anna@firma.pl', kiedy: 1, naglowki: { 'X-Auto-Response-Suppress': 'All' } }])).wiadomosci[0]
+    expect(s.bezAutoodpowiedzi).toBe(true)
+    expect(s.listaId).toBe(false)
+  })
+
   it('List-Unsubscribe albo Precedence: bulk - poczta masowa', () => {
     expect(odczytajWatek(surowy([{ od: 'news@sklep.pl', kiedy: 1, naglowki: { 'List-Unsubscribe': '<mailto:x@sklep.pl>' } }])).wiadomosci[0].masowa).toBe(true)
     expect(odczytajWatek(surowy([{ od: 'news@sklep.pl', kiedy: 1, naglowki: { Precedence: 'Bulk' } }])).wiadomosci[0].masowa).toBe(true)

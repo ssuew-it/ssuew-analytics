@@ -7,7 +7,7 @@ const TERAZ = Date.UTC(2026, 9, 14, 10)
 
 function m(kto: 'my' | 'oni', kiedy: number, extra: Partial<WiadomoscMeta> = {}): WiadomoscMeta {
   const od = kto === 'my' ? { email: NASZ, imie: 'Samorząd' } : { email: 'anna@firma.pl', imie: 'Anna' }
-  return { id: `m${kiedy}`, kiedy, od, do: [], temat: 'Współpraca', etykiety: ['INBOX'], masowa: false, fragment: '', ...extra }
+  return { id: `m${kiedy}`, kiedy, od, do: [], doTo: [], dw: [], odpowiedzDo: null, nadawcaDelegat: null, listaId: false, bezAutoodpowiedzi: false, temat: 'Współpraca', etykiety: ['INBOX'], masowa: false, fragment: '', ...extra }
 }
 const w = (...wiadomosci: WiadomoscMeta[]): WatekZGmaila => ({ id: 't1', wiadomosci })
 const k = { nasz: NASZ, pomijana: false, teraz: TERAZ, import: false }
