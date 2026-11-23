@@ -46,7 +46,7 @@ const LICZBA: Record<Status, (l: LicznikiSkrzynki) => number> = {
  * Prawy panel, zanim wybierze się sprawę: stan skrzynki w liczbach i co z nim
  * zrobić - zamiast pustej połowy ekranu z jednym zdaniem.
  */
-function Podsumowanie({ l }: { l: LicznikiSkrzynki }) {
+function Podsumowanie({ l, trybProbny }: { l: LicznikiSkrzynki; trybProbny: boolean }) {
   const wTerminie = Math.max(0, l.doOdpowiedzi - l.poTerminie)
   const pozycje = [
     { nazwa: 'Do odpowiedzi w terminie', ile: wTerminie, ton: 'text-deck-text' },
@@ -69,6 +69,7 @@ function Podsumowanie({ l }: { l: LicznikiSkrzynki }) {
         <li>Kliknij sprawę po lewej, żeby zobaczyć cały wątek i odpowiedzieć stąd.</li>
         <li>Termin to {DNI_ALARMU} dni robocze od pierwszej wiadomości, na którą nikt nie odpisał.</li>
         <li>Sprawy sprzed ponad 30 dni są zwinięte na dole listy - zwykle można je przenieść do Załatwionych.</li>
+        {trybProbny && <li className="text-deck-warn">Tryb próbny: zmiany w Gmailu trafiają tylko do dziennika.</li>}
       </ul>
     </section>
   )
@@ -77,7 +78,7 @@ function Podsumowanie({ l }: { l: LicznikiSkrzynki }) {
 const kiedy = (ms: number) =>
   new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', dateStyle: 'short', timeStyle: 'short' }).format(ms)
 
-export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz = false, dysk = false, kalendarzPolaczony = false, otworzUstawienia = false }: {
+export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz = false, dysk = false, kalendarzPolaczony = false, otworzUstawienia = false, trybProbny = false }: {
   liczniki: LicznikiSkrzynki | null
   postep: PostepImportu | null
   blad: string | null
@@ -91,6 +92,8 @@ export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz 
   kalendarzPolaczony?: boolean
   /** `?ustawienia=1` - odnośnik z Planera prowadzi prosto do Ustawień. */
   otworzUstawienia?: boolean
+  /** Przełącznik z Ustawień: automatyczne zmiany w Gmailu tylko w dzienniku. */
+  trybProbny?: boolean
 }) {
   const router = useRouter()
   const [zakladka, setZakladka] = useState<Zakladka>('do-odpowiedzi')
@@ -269,7 +272,7 @@ export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz 
                     <WidokSprawy key={wybrana} id={wybrana} sklad={sklad} email={email} onZmiana={poZmianie} onZamknij={() => setWybrana(null)} />
                   )}
                   {!czyStatus(zakladka) && !szukane && <div ref={setPanel} hidden={!!wybrana} />}
-                  {!wybrana && !szukane && czyStatus(zakladka) && <Podsumowanie l={liczniki} />}
+                  {!wybrana && !szukane && czyStatus(zakladka) && <Podsumowanie l={liczniki} trybProbny={trybProbny} />}
                   {!wybrana && (szukane || (!czyStatus(zakladka) && !kartaOtwarta)) && (
                     <p className="hidden text-[12.5px] text-deck-muted lg:block">
                       {szukane ? 'Wybierz sprawę z listy.' : zakladka === 'kontakty' ? 'Wybierz osobę z listy.' : 'Wybierz organizację z listy.'}

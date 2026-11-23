@@ -48,6 +48,17 @@ async function widok(d: SzczegolySprawy = D()) {
 beforeEach(() => Object.values(klient).forEach((f) => f.mockReset()))
 
 describe('WidokSprawy', () => {
+  it('kategoria: zmiana wysyła PATCH; podpis mówi, kto ją ustalił', async () => {
+    await widok(D({ kategoria: 'studenci', regula: '6-studenci' }))
+    expect(screen.getByText('ustalona przez: reguła 6-studenci')).toBeInTheDocument()
+    klient.zmien.mockResolvedValue(S({ kategoria: 'promocja', kategoriaReczna: true, regula: 'reczna' }))
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Kategoria'), { target: { value: 'promocja' } })
+    })
+    expect(klient.zmien).toHaveBeenCalledWith('t1', { kategoria: 'promocja' })
+    expect(screen.getByText('ustawiona ręcznie')).toBeInTheDocument()
+  })
+
   it('asystent wyłączony: Streść i Szkic odpowiedzi nieaktywne z wyjaśnieniem', async () => {
     await widok({ ...D(), asystent: false })
     const strescz = screen.getByRole('button', { name: 'Streść' })

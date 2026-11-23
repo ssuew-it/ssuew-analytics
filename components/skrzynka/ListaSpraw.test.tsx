@@ -44,6 +44,39 @@ describe('ListaSpraw', () => {
     expect(wiersz).toHaveTextContent('Jula')
   })
 
+  it('znaczniki Skrzynki 4: kategoria, pilne, przekazanie z liczbą dni, formularz bez adresu', async () => {
+    klient.sprawy.mockResolvedValue({
+      sprawy: [S('t1', {
+        status: 'w-toku', kategoria: 'uczelnia', priorytet: 'wysoki', przypisana: 'Anna', przypisanaZrodlo: 'auto',
+        przekazanie: { osoba: 'Anna', od: Date.now() - 3 * 86_400_000 - 1000 }, formularzBezAdresu: true,
+      })],
+      nastepna: null,
+    })
+    await lista({ status: 'w-toku' })
+    const wiersz = screen.getByRole('button', { name: /Temat t1/ })
+    expect(wiersz).toHaveTextContent('uczelnia')
+    expect(wiersz).toHaveTextContent('pilne')
+    expect(wiersz).toHaveTextContent('u: Anna · 3 dni')
+    expect(wiersz).toHaveTextContent('formularz bez adresu')
+  })
+
+  it('filtr kategorii: studenci zostawia tylko studentów, bez kategorii pokazuje nieokreślone', async () => {
+    klient.sprawy.mockResolvedValue({
+      sprawy: [S('t1', { kategoria: 'studenci' }), S('t2', { kategoria: 'oferta' }), S('t3', { kategoria: 'nieokreslona' })],
+      nastepna: null,
+    })
+    await lista()
+    fireEvent.change(screen.getByLabelText('Kategoria'), { target: { value: 'studenci' } })
+    expect(screen.getByRole('button', { name: /Temat t1/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Temat t2/ })).toBeNull()
+    fireEvent.change(screen.getByLabelText('Kategoria'), { target: { value: 'nieokreslona' } })
+    expect(screen.getByRole('button', { name: /Temat t3/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Temat t1/ })).toBeNull()
+    expect(window.location.search).toContain('kategoria=nieokreslona')
+    fireEvent.change(screen.getByLabelText('Kategoria'), { target: { value: '' } })
+    expect(screen.getAllByRole('button', { name: /Temat t/ })).toHaveLength(3)
+  })
+
   it('wybór sprawy zdejmuje znacznik nowej od razu', async () => {
     klient.sprawy.mockResolvedValue({ sprawy: [S('t1', { nowa: true })], nastepna: null })
     const onWybierz = await lista()

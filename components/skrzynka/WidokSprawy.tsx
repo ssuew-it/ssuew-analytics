@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react'
 import { ExternalLink, Paperclip, Sparkles } from 'lucide-react'
 import { TekstAsystenta } from '@/components/deck/TekstAsystenta'
 import { klientSkrzynki } from '@/lib/skrzynka/klient'
-import { ETYKIETY_STATUSOW, adresZalacznika, linkGmail, pelnaData, rozmiar } from '@/lib/skrzynka/widok'
-import { MAKS_POBRANIA, type Sprawa, type Status, type SzczegolySprawy, type WiadomoscPelna, type ZmianaSprawy } from '@/lib/skrzynka/typy'
+import { ETYKIETY_KATEGORII, ETYKIETY_STATUSOW, adresZalacznika, linkGmail, pelnaData, rozmiar } from '@/lib/skrzynka/widok'
+import { KATEGORIE, MAKS_POBRANIA, type Kategoria, type Sprawa, type Status, type SzczegolySprawy, type WiadomoscPelna, type ZmianaSprawy } from '@/lib/skrzynka/typy'
 import { OknoOdpowiedzi } from './OknoOdpowiedzi'
 import { TrescWiadomosci } from './TrescWiadomosci'
 
@@ -157,8 +157,27 @@ export function WidokSprawy({ id, sklad, email, onZmiana, onZamknij }: {
             Pomiń zawsze domenę {s.organizacja}
           </button>
         )}
+        <span className="ml-auto flex flex-col items-end gap-0.5 text-[11.5px] text-deck-muted">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true">Kategoria</span>
+            <select
+              aria-label="Kategoria"
+              value={s.kategoria}
+              disabled={trwa}
+              onChange={(e) => zmien({ kategoria: e.target.value as Kategoria })}
+              className="deck-input rounded-md px-2 py-1"
+            >
+              {KATEGORIE.map((k) => (
+                <option key={k} value={k}>
+                  {ETYKIETY_KATEGORII[k]}
+                </option>
+              ))}
+            </select>
+          </span>
+          <span className="text-[10.5px]">{s.kategoriaReczna ? 'ustawiona ręcznie' : s.regula ? `ustalona przez: reguła ${s.regula}` : 'jeszcze nie ustalona'}</span>
+        </span>
         {/* aria-label zamiast obejmującego <label> - tekst etykiety nie wchłania nazw z listy. */}
-        <span className="ml-auto flex items-center gap-1.5 text-[11.5px] text-deck-muted">
+        <span className="flex items-center gap-1.5 text-[11.5px] text-deck-muted">
           <span aria-hidden="true">Przypisz</span>
           <select
             aria-label="Przypisz"

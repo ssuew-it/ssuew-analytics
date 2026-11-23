@@ -142,6 +142,11 @@ describe('PanelSkrzynki', () => {
     expect(screen.queryByText('widok t1')).toBeNull()
   })
 
+  it('tryb próbny: notka w prawym panelu', () => {
+    panel({ trybProbny: true })
+    expect(screen.getByText('Tryb próbny: zmiany w Gmailu trafiają tylko do dziennika.')).toBeInTheDocument()
+  })
+
   it('Dociągnij przy wyłączonej synchronizacji mówi to wprost', async () => {
     klient.synchronizuj.mockResolvedValueOnce({ stan: 'wylaczona' })
     panel()

@@ -1,11 +1,25 @@
 'use client'
 import { useEffect, useState, type ReactNode } from 'react'
 import { klientSkrzynki } from '@/lib/skrzynka/klient'
-import { DNI_STAREJ, ETYKIETY_STATUSOW, grupyDoOdpowiedzi } from '@/lib/skrzynka/widok'
-import type { Sprawa, Status, StronaSpraw } from '@/lib/skrzynka/typy'
+import { DNI_STAREJ, ETYKIETY_KATEGORII, ETYKIETY_STATUSOW, grupyDoOdpowiedzi } from '@/lib/skrzynka/widok'
+import { KATEGORIE, type Kategoria, type Sprawa, type Status, type StronaSpraw } from '@/lib/skrzynka/typy'
 
 /** Dokąd można przenieść zaznaczone sprawy jednym kliknięciem. */
 const ZBIORCZO: Status[] = ['zalatwiona', 'pominieta', 'do-przejrzenia']
+
+/** Filtr kategorii z adresu (`?kategoria=`) - zostaje po odświeżeniu i przy przejściu między zakładkami. */
+function kategoriaZAdresu(): Kategoria | '' {
+  if (typeof window === 'undefined') return ''
+  const k = new URLSearchParams(window.location.search).get('kategoria')
+  return KATEGORIE.includes(k as Kategoria) ? (k as Kategoria) : ''
+}
+
+function zapiszKategorieWAdresie(k: Kategoria | '') {
+  const u = new URL(window.location.href)
+  if (k) u.searchParams.set('kategoria', k)
+  else u.searchParams.delete('kategoria')
+  window.history.replaceState(window.history.state, '', u)
+}
 import { useTeraz } from '@/lib/useTeraz'
 import { WierszSprawy } from './WierszSprawy'
 
@@ -30,6 +44,7 @@ export function ListaSpraw({ status, szukane, wybrana, onWybierz, wersja, onZmia
   const [zaznaczone, setZaznaczone] = useState<Set<string>>(new Set())
   const [zmienia, setZmienia] = useState(false)
   const [pokazStarsze, setPokazStarsze] = useState(false)
+  const [kategoria, setKategoria] = useState<Kategoria | ''>(kategoriaZAdresu)
 
   useEffect(() => {
     let aktywny = true
@@ -114,10 +129,10 @@ export function ListaSpraw({ status, szukane, wybrana, onWybierz, wersja, onZmia
   const szybkie = status === 'do-przejrzenia' && !szukane
   const maly = 'deck-chip rounded-md px-2 py-0.5 text-[10.5px] transition hover:text-deck-text'
   const zZaznaczaniem = !szukane
-  const widoczne = strona.sprawy
+  const widoczne = kategoria ? strona.sprawy.filter((x) => x.kategoria === kategoria) : strona.sprawy
   const ileZaznaczonych = widoczne.filter((x) => zaznaczone.has(x.id)).length
-  const wszystkie = ileZaznaczonych === widoczne.length
-  const grupy = status === 'do-odpowiedzi' && !szukane ? grupyDoOdpowiedzi(strona.sprawy, teraz) : null
+  const wszystkie = widoczne.length > 0 && ileZaznaczonych === widoczne.length
+  const grupy = status === 'do-odpowiedzi' && !szukane ? grupyDoOdpowiedzi(widoczne, teraz) : null
 
   const wiersz = (s: Sprawa) => (
     <WierszSprawy
@@ -145,7 +160,28 @@ export function ListaSpraw({ status, szukane, wybrana, onWybierz, wersja, onZmia
 
   return (
     <div className="space-y-2">
-      {zZaznaczaniem && (
+      <label className="flex items-center gap-1.5 text-[11.5px] text-deck-muted">
+        <span aria-hidden="true">Kategoria</span>
+        <select
+          aria-label="Kategoria"
+          value={kategoria}
+          onChange={(e) => {
+            const k = e.target.value as Kategoria | ''
+            setKategoria(k)
+            zapiszKategorieWAdresie(k)
+          }}
+          className="deck-input rounded-md px-2 py-1"
+        >
+          <option value="">wszystkie</option>
+          {KATEGORIE.map((k) => (
+            <option key={k} value={k}>
+              {ETYKIETY_KATEGORII[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!widoczne.length && <p className="text-[12.5px] text-deck-muted">Brak spraw w tej kategorii.</p>}
+      {zZaznaczaniem && widoczne.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-deck-muted">
           <label className="flex cursor-pointer items-center gap-1.5 px-0.5">
             <input
@@ -200,7 +236,7 @@ export function ListaSpraw({ status, szukane, wybrana, onWybierz, wersja, onZmia
           )}
         </>
       ) : (
-        <ul aria-label="Sprawy" className="space-y-1.5">{strona.sprawy.map(wiersz)}</ul>
+        <ul aria-label="Sprawy" className="space-y-1.5">{widoczne.map(wiersz)}</ul>
       )}
       {alert}
       {strona.nastepna && (

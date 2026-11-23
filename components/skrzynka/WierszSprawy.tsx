@@ -1,7 +1,7 @@
 'use client'
 import type { ReactNode } from 'react'
 import { poTerminie } from '@/lib/skrzynka/statusy'
-import { ETYKIETY_STATUSOW, kiedyKrotko } from '@/lib/skrzynka/widok'
+import { ETYKIETY_KATEGORII, ETYKIETY_STATUSOW, dniPrzekazania, kiedyKrotko } from '@/lib/skrzynka/widok'
 import type { Sprawa } from '@/lib/skrzynka/typy'
 
 /**
@@ -46,14 +46,21 @@ export function WierszSprawy({ s, teraz, wybrana, onWybierz, zStatusem = false, 
         </div>
         <div className="truncate text-[12.5px] text-deck-text">{s.temat}</div>
         <div className="truncate text-[11.5px] text-deck-muted">{s.ostatnia.fragment}</div>
-        {(zStatusem || poCzasie || s.nowa || s.przypisana) && (
-          <div className="mt-1 flex flex-wrap gap-2 font-mono text-[9.5px] uppercase tracking-[0.12em]">
-            {zStatusem && <span className="text-deck-muted">{ETYKIETY_STATUSOW[s.status]}</span>}
-            {poCzasie && <span className="text-deck-danger">po terminie</span>}
-            {s.nowa && <span className="text-deck-accent">nowa</span>}
-            {s.przypisana && <span className="text-deck-muted">{s.przypisana}</span>}
-          </div>
-        )}
+        <div className="mt-1 flex flex-wrap gap-2 font-mono text-[9.5px] uppercase tracking-[0.12em]">
+          {zStatusem && <span className="text-deck-muted">{ETYKIETY_STATUSOW[s.status]}</span>}
+          <span className="text-deck-muted">{ETYKIETY_KATEGORII[s.kategoria]}</span>
+          {s.priorytet === 'wysoki' && <span className="text-deck-warn">pilne</span>}
+          {poCzasie && <span className="text-deck-danger">po terminie</span>}
+          {s.nowa && <span className="text-deck-accent">nowa</span>}
+          {s.przekazanie ? (
+            <span className="text-deck-muted">
+              u: {s.przekazanie.osoba} · {dniPrzekazania(s.przekazanie, teraz)} dni
+            </span>
+          ) : (
+            s.przypisana && <span className="text-deck-muted">{s.przypisana}</span>
+          )}
+          {s.formularzBezAdresu && <span className="text-deck-warn">formularz bez adresu</span>}
+        </div>
       </button>
       {akcje && <div className="flex flex-none flex-col justify-center gap-1">{akcje}</div>}
     </li>

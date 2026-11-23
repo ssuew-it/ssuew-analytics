@@ -1,10 +1,16 @@
 import { describe, it, expect } from 'vitest'
-import { adresZalacznika, kiedyKrotko, linkGmail, rozmiar } from '@/lib/skrzynka/widok'
+import { adresZalacznika, dniPrzekazania, kiedyKrotko, linkGmail, rozmiar } from '@/lib/skrzynka/widok'
 
 // Środa 14.10.2026, 12:00 w Warszawie.
 const TERAZ = Date.UTC(2026, 9, 14, 10)
 
 describe('widok', () => {
+  it('dniPrzekazania liczy pełne dni od przekazania', () => {
+    const od = Date.UTC(2026, 10, 20, 9)
+    expect(dniPrzekazania({ osoba: 'Anna', od }, od + 2 * 86_400_000 + 3_600_000)).toBe(2)
+    expect(dniPrzekazania({ osoba: 'Anna', od }, od + 1000)).toBe(0)
+  })
+
   it('kiedyKrotko: dziś godzina, wczoraj, ten rok, inny rok', () => {
     expect(kiedyKrotko(Date.UTC(2026, 9, 14, 7, 5), TERAZ)).toBe('09:05')
     expect(kiedyKrotko(Date.UTC(2026, 9, 13, 20), TERAZ)).toBe('wczoraj')

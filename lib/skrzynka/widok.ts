@@ -1,6 +1,6 @@
 import { dzisWarszawa } from '@/lib/czas'
 import { poTerminie } from './statusy'
-import type { Kategoria, Sprawa, Status, TypOrganizacji, Zalacznik } from './typy'
+import type { Kategoria, Przekazanie, Sprawa, Status, TypOrganizacji, Zalacznik } from './typy'
 
 export const ETYKIETY_STATUSOW: Record<Status, string> = {
   'do-odpowiedzi': 'Do odpowiedzi',
@@ -33,6 +33,11 @@ export const ETYKIETY_KATEGORII: Record<Kategoria, string> = {
   'systemy-google': 'Google',
   newsletter: 'newsletter',
   'blad-doreczenia': 'zwrot',
+}
+
+/** Pełne dni od przekazania sprawy osobie z DW - znacznik „u: Anna · 3 dni”. */
+export function dniPrzekazania(p: Przekazanie, teraz: number): number {
+  return Math.max(0, Math.floor((teraz - p.od) / 86_400_000))
 }
 
 /** Kolejność zakładek: od tego, co wymaga ruchu, do archiwum. */

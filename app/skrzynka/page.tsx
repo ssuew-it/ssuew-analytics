@@ -3,7 +3,7 @@ import { after } from 'next/server'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { ktoNaStronie } from '@/lib/auth/naStronie'
-import { WERSJA_DANYCH, WERSJA_KLUCZY, czytajStan, liczniki, skladZarzadu, uzupelnijKlucze } from '@/lib/skrzynka/dane'
+import { WERSJA_DANYCH, WERSJA_KLUCZY, czytajStan, czytajUstawienia, liczniki, skladZarzadu, uzupelnijKlucze } from '@/lib/skrzynka/dane'
 import { przeliczZgloszenia, synchronizuj } from '@/lib/skrzynka/synchronizacja'
 import { PanelSkrzynki } from '@/components/skrzynka/PanelSkrzynki'
 
@@ -19,7 +19,11 @@ export default async function SkrzynkaPage({ searchParams }: { searchParams: Pro
 
   const { blad, kalendarz, ustawienia } = await searchParams
   const teraz = new Date().getTime()
-  const [stan, sklad] = await Promise.all([czytajStan().catch(() => null), skladZarzadu().catch(() => [] as string[])])
+  const [stan, sklad, ustawieniaSkrzynki] = await Promise.all([
+    czytajStan().catch(() => null),
+    skladZarzadu().catch(() => [] as string[]),
+    czytajUstawienia().catch(() => null),
+  ])
   // Raz po wdrożeniu 2a: sprawy zapisane wcześniej nie mają klucza listy i nie pojawiłyby się w zakładkach.
   if (stan && stan.wersjaDanych < WERSJA_KLUCZY) await uzupelnijKlucze().catch((e) => console.error('[skrzynka] klucze:', e))
   // Raz po wdrożeniu Skrzynki 4: kategorie, przekazania i przypisania z DW (statusy zostają).
@@ -54,6 +58,7 @@ export default async function SkrzynkaPage({ searchParams }: { searchParams: Pro
         dysk={stan?.dysk === true}
         kalendarzPolaczony={kalendarz === 'ok'}
         otworzUstawienia={ustawienia === '1'}
+        trybProbny={ustawieniaSkrzynki?.przelaczniki.trybProbny ?? true}
       />
     </main>
   )
