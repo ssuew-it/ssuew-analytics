@@ -52,6 +52,8 @@ export interface StanSkrzynki {
   import: PostepImportu
   /** 1 - sprawy bez pola `klucz` (przed częścią 2a); 2 - klucze uzupełnione. */
   wersjaDanych: number
+  /** Przeliczenie do wersji 4 idzie partiami: ostatni przeliczony wątek (id); `null` - nie trwa. */
+  przeliczenieOd?: string | null
 }
 
 const liczba = (x: unknown) => Number(x) || 0
@@ -71,6 +73,7 @@ export async function czytajStan(): Promise<StanSkrzynki | null> {
     kalendarz: d.kalendarz === true,
     dysk: d.dysk === true,
     wersjaDanych: liczba(d.wersjaDanych) || 1,
+    przeliczenieOd: typeof d.przeliczenieOd === 'string' ? d.przeliczenieOd : null,
     import: {
       trwa: d.import?.trwa === true,
       zrobione: liczba(d.import?.zrobione),

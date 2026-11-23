@@ -325,15 +325,34 @@ export async function polaczSkrzynke(kod: string): Promise<'ok' | 'inne-konto' |
  * dostają kategorię, przekazanie i przypisanie z DW. Statusy zostają - mogły
  * być ustawione ręcznie (wyjątki w `przetworzWatki`).
  */
-export async function przeliczZgloszenia(teraz = Date.now()): Promise<number> {
+export async function przeliczZgloszenia(
+  teraz = Date.now(),
+  o: { partia: number; budzetMs: number } = { partia: PARTIA_PRZELICZENIA, budzetMs: BUDZET_PRZELICZENIA_MS },
+): Promise<number> {
   // Wyłączona synchronizacja = nic nie czyta Gmaila (spec §7.1); przeliczenie poczeka na jej włączenie.
   if (!(await przelaczniki()).synchronizacja) return 0
   const g = await klientGmaila()
-  const sprawy = await wszystkieSprawy()
-  const n = await zRozlaczeniem(() => przetworzWatki(g, sprawy.map((s) => s.id), { teraz, import: false, przeliczenie: true }))
-  await zapiszStan({ wersjaDanych: WERSJA_DANYCH })
+  const stan = await czytajStan()
+  // Setki wątków nie mieszczą się w jednym wywołaniu funkcji (60 s): partie po kolei, postęp po każdej,
+  // kolejne wejście do /skrzynka rusza od zapamiętanego miejsca.
+  const od = stan?.przeliczenieOd ?? ''
+  const ids = (await wszystkieSprawy()).map((s) => s.id).filter((id) => id > od).sort()
+  const start = Date.now()
+  let n = 0
+  for (let i = 0; i < ids.length; i += o.partia) {
+    const partia = ids.slice(i, i + o.partia)
+    n += await zRozlaczeniem(() => przetworzWatki(g, partia, { teraz, import: false, przeliczenie: true }))
+    if (i + o.partia >= ids.length) break
+    await zapiszStan({ przeliczenieOd: partia[partia.length - 1] })
+    if (Date.now() - start >= o.budzetMs) return n
+  }
+  await zapiszStan({ wersjaDanych: WERSJA_DANYCH, przeliczenieOd: null })
   return n
 }
+
+/** Partia przeliczenia i budżet czasu jednego wywołania - z zapasem do limitu 60 s funkcji Vercela. */
+const PARTIA_PRZELICZENIA = 40
+const BUDZET_PRZELICZENIA_MS = 35_000
 
 /** Obserwacja Gmaila wygasa po 7 dniach - cron odnawia ją codziennie. */
 export async function odnowObserwacje(): Promise<void> {

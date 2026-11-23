@@ -405,7 +405,21 @@ describe('przeliczZgloszenia', () => {
   it('przeliczZgloszenia zapisuje wersjaDanych 4', async () => {
     ustaw([zapisanaZ('t1')], { t1: watekZ('t1', [{ od: STUDENT, kiedy: 100 }]) })
     expect(await przeliczZgloszenia(TERAZ)).toBe(1)
-    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ wersjaDanych: 4 })
+    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ wersjaDanych: 4, przeliczenieOd: null })
+  })
+
+  it('przeliczZgloszenia idzie partiami: postęp po każdej partii, przy końcu budżetu przerywa, kolejne wejście rusza dalej', async () => {
+    const sprawy = ['t1', 't2', 't3'].map((id) => zapisanaZ(id))
+    ustaw(sprawy, Object.fromEntries(sprawy.map((s) => [s.id, watekZ(s.id, [{ od: STUDENT, kiedy: 100 }])])))
+    expect(await przeliczZgloszenia(TERAZ, { partia: 2, budzetMs: 0 })).toBe(2)
+    expect(dane.zapiszWynik).toHaveBeenCalledTimes(1)
+    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ przeliczenieOd: 't2' })
+    expect(dane.zapiszStan).not.toHaveBeenCalledWith(expect.objectContaining({ wersjaDanych: 4 }))
+
+    dane.czytajStan.mockResolvedValue(stan({ przeliczenieOd: 't2' }))
+    expect(await przeliczZgloszenia(TERAZ, { partia: 2, budzetMs: 0 })).toBe(1)
+    expect(zapisane().sprawy.map((s) => s.id)).toEqual(['t3'])
+    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ wersjaDanych: 4, przeliczenieOd: null })
   })
 
   it('niepołączona skrzynka - błąd, wersja danych bez zmian', async () => {
