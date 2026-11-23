@@ -1,3 +1,4 @@
+import { PUSTE_POLA_SPRAWY } from '@/lib/skrzynka/domyslne'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { GET as lista, POST as zbiorczo } from '@/app/api/skrzynka/sprawy/route'
 import { GET as szukaj } from '@/app/api/skrzynka/szukaj/route'
@@ -30,7 +31,7 @@ const zadanie = (sciezka: string, body?: unknown) =>
   ({ url: `${BAZA}${sciezka}`, nextUrl: new URL(`${BAZA}${sciezka}`), json: async () => body, formData: async () => body }) as never
 const p = (id: string, zid?: string) => ({ params: Promise.resolve(zid ? { id, zid } : { id }) }) as never
 
-const S = (id: string, n: Partial<Sprawa> = {}): Sprawa => ({
+const S = (id: string, n: Partial<Sprawa> = {}): Sprawa => ({ ...PUSTE_POLA_SPRAWY,
   id, temat: 'Sponsoring', status: 'do-odpowiedzi', oczekujeOd: 100, nowa: false, kontakt: 'anna@firma.pl', organizacja: 'firma.pl',
   ostatnia: { kiedy: 100, kierunek: 'oni', fragment: '' }, wiadomosci: 1, przypisana: null, kategoriaGmail: null, zmieniono: 1, ...n,
 })

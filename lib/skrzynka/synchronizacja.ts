@@ -1,3 +1,4 @@
+import { PUSTE_POLA_SPRAWY } from './domyslne'
 import { BladSkrzynki, ZAKRES_DYSKU, ZAKRES_KALENDARZA, ZAKRES_WYSYLKI, gmail as utworzGmail, odwolajToken, wymienKod, type Gmail } from './google'
 import { odszyfruj, zaszyfruj } from './szyfr'
 import {
@@ -90,6 +91,9 @@ export async function przetworzWatki(
     // Przeliczenie nie zapala znacznika „nowa” na sprawie, którą ktoś już obejrzał.
     const stan = k.odNowa && pop ? { ...ocena, nowa: ocena.nowa && pop.nowa } : ocena
     return {
+      // Pola Skrzynki 4 przechodzą bez zmian, dopóki klasyfikacja i przekazanie nie wejdą do synchronizacji.
+      ...PUSTE_POLA_SPRAWY,
+      ...(pop ?? {}),
       id: w.id,
       temat: w.wiadomosci[0].temat || '(bez tematu)',
       ...stan,

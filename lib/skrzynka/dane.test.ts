@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Sprawa } from '@/lib/skrzynka/typy'
+import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI } from '@/lib/skrzynka/domyslne'
 
 /** Firestore w pamięci - dokumenty, partie, transakcje i proste zapytania (where, orderBy, startAfter, limit, count). */
 const { baza, admin } = vi.hoisted(() => {
@@ -111,7 +112,9 @@ import {
 
 const sprawa = (id: string, n: Partial<Sprawa> = {}): Sprawa => ({
   id, temat: 'T', status: 'do-odpowiedzi', oczekujeOd: 100, nowa: true, kontakt: 'anna@firma.pl', organizacja: 'firma.pl',
-  ostatnia: { kiedy: 100, kierunek: 'oni', fragment: 'f' }, wiadomosci: 1, przypisana: null, kategoriaGmail: null, zmieniono: 1, ...n,
+  ostatnia: { kiedy: 100, kierunek: 'oni', fragment: 'f' }, wiadomosci: 1, przypisana: null, kategoriaGmail: null, zmieniono: 1,
+  kategoria: 'nieokreslona', regula: null, kategoriaReczna: false, priorytet: null, przypisanaZrodlo: null, przekazanie: null,
+  formularzBezAdresu: false, kategorieWGmailu: [], ...n,
 })
 
 beforeEach(() => baza.clear())
@@ -143,6 +146,65 @@ describe('dzierżawa synchronizacji', () => {
   it('przeterminowana dzierżawa nie blokuje', async () => {
     expect(await wezDzierzawe(1_000)).toBe(true)
     expect(await wezDzierzawe(1_000 + 61_000)).toBe(true)
+  })
+})
+
+describe('ustawienia Skrzynki 4', () => {
+  it('czytajUstawienia bez dokumentu daje bezpieczne przełączniki i domyślną klasyfikację', async () => {
+    const u = await czytajUstawienia()
+    expect(u.przelaczniki).toEqual(DOMYSLNE_PRZELACZNIKI)
+    expect(u.przelaczniki.trybProbny).toBe(true)
+    expect(u.zespol).toEqual([])
+    expect(u.klasyfikacja).toEqual(DOMYSLNA_KLASYFIKACJA)
+  })
+
+  it('czytajUstawienia z uszkodzonymi polami daje wartości bezpieczne', async () => {
+    baza.set('skrzynka/ustawienia', { przelaczniki: 'x', zespol: null, klasyfikacja: { progAdresatow: 'pięć', slowaOferty: [1, 'oferta'] } })
+    const u = await czytajUstawienia()
+    expect(u.przelaczniki).toEqual(DOMYSLNE_PRZELACZNIKI)
+    expect(u.zespol).toEqual([])
+    expect(u.klasyfikacja.progAdresatow).toBe(5)
+    expect(u.klasyfikacja.slowaOferty).toEqual(['oferta'])
+    expect(u.klasyfikacja.slowaPromocji).toEqual(DOMYSLNA_KLASYFIKACJA.slowaPromocji)
+  })
+
+  it('czytajUstawienia uzupełnia brakujący przełącznik domyślnym', async () => {
+    baza.set('skrzynka/ustawienia', { przelaczniki: { trybProbny: false, asystent: 'tak' } })
+    const u = await czytajUstawienia()
+    expect(u.przelaczniki).toEqual({ ...DOMYSLNE_PRZELACZNIKI, trybProbny: false })
+  })
+
+  it('czytajUstawienia pomija osoby zespołu bez imienia albo adresów', async () => {
+    baza.set('skrzynka/ustawienia', {
+      zespol: [
+        { imie: 'Anna', adresy: ['anna@samorzad.ue.wroc.pl'], obszary: ['Juwenalia'], kategorie: ['studenci', 'zla'] },
+        { imie: '', adresy: ['x@samorzad.ue.wroc.pl'] },
+        { imie: 'Bartek', adresy: [] },
+      ],
+    })
+    expect((await czytajUstawienia()).zespol).toEqual([
+      { imie: 'Anna', adresy: ['anna@samorzad.ue.wroc.pl'], obszary: ['Juwenalia'], kategorie: ['studenci'] },
+    ])
+  })
+
+  it('stara sprawa bez nowych pól dostaje wartości domyślne; przypisanie sprzed zmian liczy się jako ręczne', async () => {
+    baza.set('skrzynkaSprawy/t1', { temat: 'T', status: 'do-odpowiedzi', przypisana: 'Anna' })
+    baza.set('skrzynkaSprawy/t2', { temat: 'T', status: 'do-odpowiedzi', kategoria: 'zla' })
+    const m = await czytajSprawy(['t1', 't2'])
+    expect(m.get('t1')).toMatchObject({
+      kategoria: 'nieokreslona', regula: null, kategoriaReczna: false, priorytet: null, przypisanaZrodlo: 'reczne',
+      przekazanie: null, formularzBezAdresu: false, kategorieWGmailu: [],
+    })
+    expect(m.get('t2')).toMatchObject({ kategoria: 'nieokreslona', przypisanaZrodlo: null })
+  })
+
+  it('nowe pola sprawy przechodzą przez zapis i odczyt', async () => {
+    const s = sprawa('t3', {
+      kategoria: 'studenci', regula: '6-studenci', priorytet: 'wysoki', przypisana: 'Anna', przypisanaZrodlo: 'auto',
+      przekazanie: { osoba: 'Anna', od: 50 }, kategorieWGmailu: ['studenci'],
+    })
+    await zapiszWynik({ sprawy: [s], kontakty: [], organizacje: [] })
+    expect((await czytajSprawy(['t3'])).get('t3')).toEqual(s)
   })
 })
 
@@ -295,10 +357,11 @@ describe('zmiany ręczne', () => {
 
 describe('ustawienia', () => {
   it('bez dokumentu - domyślna stopka i puste listy; zapis scala z resztą', async () => {
-    expect(await czytajUstawienia()).toEqual({ stopka: DOMYSLNA_STOPKA, stopkaHtml: '', pomijaneAdresy: [], pomijaneDomeny: [] })
+    const reszta = { przelaczniki: DOMYSLNE_PRZELACZNIKI, zespol: [], klasyfikacja: DOMYSLNA_KLASYFIKACJA }
+    expect(await czytajUstawienia()).toEqual({ stopka: DOMYSLNA_STOPKA, stopkaHtml: '', pomijaneAdresy: [], pomijaneDomeny: [], ...reszta })
     await dodajPomijanie('adres', 'a@x.pl')
-    expect(await zapiszUstawienia({ stopka: 'Pozdrawiamy' })).toEqual({ stopka: 'Pozdrawiamy', stopkaHtml: '', pomijaneAdresy: ['a@x.pl'], pomijaneDomeny: [] })
-    expect(await zapiszUstawienia({ pomijaneAdresy: [] })).toEqual({ stopka: 'Pozdrawiamy', stopkaHtml: '', pomijaneAdresy: [], pomijaneDomeny: [] })
+    expect(await zapiszUstawienia({ stopka: 'Pozdrawiamy' })).toEqual({ stopka: 'Pozdrawiamy', stopkaHtml: '', pomijaneAdresy: ['a@x.pl'], pomijaneDomeny: [], ...reszta })
+    expect(await zapiszUstawienia({ pomijaneAdresy: [] })).toEqual({ stopka: 'Pozdrawiamy', stopkaHtml: '', pomijaneAdresy: [], pomijaneDomeny: [], ...reszta })
     expect((await zapiszUstawienia({ stopkaHtml: '<p>S</p>' })).stopkaHtml).toBe('<p>S</p>')
   })
 })
@@ -368,7 +431,7 @@ describe('rozłączenie', () => {
     await polacz()
     await rozlaczStan()
     expect(await czytajStan()).toBeNull()
-    expect(baza.get('skrzynka/stan')).toEqual({ polaczona: false, wersjaDanych: 3 })
+    expect(baza.get('skrzynka/stan')).toEqual({ polaczona: false, wersjaDanych: 4 })
     expect(baza.has('skrzynkaSprawy/t1')).toBe(true)
     expect((await liczniki(0)).stan).toBe('brak')
   })

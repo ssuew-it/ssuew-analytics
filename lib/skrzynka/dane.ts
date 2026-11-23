@@ -5,8 +5,9 @@ import { dzisWarszawa, polnocWarszawa } from '@/lib/czas'
 import { przesunDate } from '@/lib/planer/trwanie'
 import { progAlarmu } from './statusy'
 import { WERSJA_DANYCH, WERSJA_KLUCZY } from './typy'
+import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI } from './domyslne'
 import {
-  STATUSY, TYPY_ORGANIZACJI, type KartaKontaktu, type KartaOrganizacji, type Kontakt, type LicznikiSkrzynki, type Organizacja,
+  KATEGORIE, STATUSY, TYPY_ORGANIZACJI, type Kategoria, type ListyKlasyfikacji, type OsobaZespolu, type Przelaczniki, type KartaKontaktu, type KartaOrganizacji, type Kontakt, type LicznikiSkrzynki, type Organizacja,
   type ObrazSkrzynki, type PostepImportu, type Sprawa, type Status, type StronaKontaktow, type StronaSpraw, type TypOrganizacji,
   type UstawieniaSkrzynki,
 } from './typy'
@@ -135,7 +136,24 @@ function naSprawe(id: string, x: DocumentData): Sprawa {
     przypisana: typeof x.przypisana === 'string' ? x.przypisana : null,
     kategoriaGmail: typeof x.kategoriaGmail === 'string' ? x.kategoriaGmail : null,
     zmieniono: liczba(x.zmieniono),
+    kategoria: naKategorie(x.kategoria) ?? 'nieokreslona',
+    regula: typeof x.regula === 'string' ? x.regula : null,
+    kategoriaReczna: x.kategoriaReczna === true,
+    priorytet: x.priorytet === 'wysoki' ? 'wysoki' : null,
+    // Przypisania sprzed Skrzynki 4 zrobił człowiek w panelu - automat ich nie rusza.
+    przypisanaZrodlo:
+      x.przypisanaZrodlo === 'reczne' || x.przypisanaZrodlo === 'auto' ? x.przypisanaZrodlo : typeof x.przypisana === 'string' ? 'reczne' : null,
+    przekazanie:
+      x.przekazanie && typeof x.przekazanie.osoba === 'string' && typeof x.przekazanie.od === 'number'
+        ? { osoba: x.przekazanie.osoba, od: x.przekazanie.od }
+        : null,
+    formularzBezAdresu: x.formularzBezAdresu === true,
+    kategorieWGmailu: Array.isArray(x.kategorieWGmailu) ? x.kategorieWGmailu.flatMap((k: unknown) => naKategorie(k) ?? []) : [],
   }
+}
+
+function naKategorie(x: unknown): Kategoria | null {
+  return KATEGORIE.includes(x as Kategoria) ? (x as Kategoria) : null
 }
 
 export async function czytajSprawy(ids: string[]): Promise<Map<string, Sprawa>> {
@@ -281,6 +299,53 @@ const MAKS_NA_KARCIE = 200
 const listaTekstow = (x: unknown) =>
   Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string').map((y) => y.toLowerCase()) : []
 
+/** Lista tekstów bez zmiany wielkości liter; zły typ - `zapas`. */
+const teksty = (x: unknown, zapas: string[]) =>
+  Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string' && y.trim() !== '') : zapas
+
+const obiekt = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {})
+
+/** Każdy przełącznik osobno: zły albo brakujący - wartość bezpieczna (spec §7.1). */
+function naPrzelaczniki(x: unknown): Przelaczniki {
+  const o = obiekt(x)
+  const wynik = { ...DOMYSLNE_PRZELACZNIKI }
+  for (const k of Object.keys(wynik) as (keyof Przelaczniki)[]) if (typeof o[k] === 'boolean') wynik[k] = o[k] as boolean
+  return wynik
+}
+
+function naZespol(x: unknown): OsobaZespolu[] {
+  if (!Array.isArray(x)) return []
+  return x.flatMap((y) => {
+    const o = obiekt(y)
+    const imie = typeof o.imie === 'string' ? o.imie.trim() : ''
+    const adresy = listaTekstow(o.adresy)
+    if (!imie || !adresy.length) return []
+    const kategorie = Array.isArray(o.kategorie) ? o.kategorie.flatMap((k) => naKategorie(k) ?? []) : []
+    return [{ imie, adresy, obszary: teksty(o.obszary, []), kategorie }]
+  })
+}
+
+function naKlasyfikacje(x: unknown): ListyKlasyfikacji {
+  const o = obiekt(x)
+  const d = DOMYSLNA_KLASYFIKACJA
+  const n = obiekt(o.nadawcy)
+  const prog = o.progAdresatow
+  const etykiety = Object.entries(obiekt(o.etykiety)).filter(([k, v]) => naKategorie(k) && typeof v === 'string')
+  return {
+    prefiksyFormularza: teksty(o.prefiksyFormularza, d.prefiksyFormularza),
+    nadawcy: {
+      'systemy-ci': teksty(n['systemy-ci'], d.nadawcy['systemy-ci']),
+      'systemy-kody': teksty(n['systemy-kody'], d.nadawcy['systemy-kody']),
+      'systemy-google': teksty(n['systemy-google'], d.nadawcy['systemy-google']),
+    },
+    slowaKodow: teksty(o.slowaKodow, d.slowaKodow),
+    slowaPromocji: teksty(o.slowaPromocji, d.slowaPromocji),
+    slowaOferty: teksty(o.slowaOferty, d.slowaOferty),
+    progAdresatow: typeof prog === 'number' && Number.isInteger(prog) && prog >= 2 ? prog : d.progAdresatow,
+    etykiety: { ...d.etykiety, ...Object.fromEntries(etykiety) },
+  }
+}
+
 export async function czytajUstawienia(): Promise<UstawieniaSkrzynki> {
   const d = (await skrzynkaUstawieniaRef().get()).data()
   return {
@@ -288,6 +353,9 @@ export async function czytajUstawienia(): Promise<UstawieniaSkrzynki> {
     stopkaHtml: typeof d?.stopkaHtml === 'string' ? d.stopkaHtml : '',
     pomijaneAdresy: listaTekstow(d?.pomijaneAdresy),
     pomijaneDomeny: listaTekstow(d?.pomijaneDomeny),
+    przelaczniki: naPrzelaczniki(d?.przelaczniki),
+    zespol: naZespol(d?.zespol),
+    klasyfikacja: naKlasyfikacje(d?.klasyfikacja),
   }
 }
 

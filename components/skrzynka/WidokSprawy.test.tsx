@@ -1,3 +1,4 @@
+import { PUSTE_POLA_SPRAWY } from '@/lib/skrzynka/domyslne'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { WidokSprawy } from '@/components/skrzynka/WidokSprawy'
@@ -14,7 +15,7 @@ vi.mock('@/lib/skrzynka/klient', () => ({
 }))
 
 const EMAIL = 'kontakt@samorzad.ue.wroc.pl'
-const S = (n: Partial<Sprawa> = {}): Sprawa => ({
+const S = (n: Partial<Sprawa> = {}): Sprawa => ({ ...PUSTE_POLA_SPRAWY,
   id: 't1', temat: 'Sponsoring Juwenaliów', status: 'do-odpowiedzi', oczekujeOd: 100, nowa: false, kontakt: 'anna@firma.pl', organizacja: 'firma.pl',
   ostatnia: { kiedy: 100, kierunek: 'oni', fragment: '' }, wiadomosci: 2, przypisana: null, kategoriaGmail: null, zmieniono: 1, ...n,
 })

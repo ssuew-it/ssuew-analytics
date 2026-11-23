@@ -1,3 +1,4 @@
+import { PUSTE_POLA_SPRAWY } from '@/lib/skrzynka/domyslne'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { WatekApi } from '@/lib/skrzynka/naglowki'
 import type { Sprawa } from '@/lib/skrzynka/typy'
@@ -110,7 +111,7 @@ describe('przetworzWatki', () => {
     expect(zapisane().sprawy[0].status).toBe('pominieta')
   })
 
-  const zapisana = (n: Partial<Sprawa>): Sprawa => ({
+  const zapisana = (n: Partial<Sprawa>): Sprawa => ({ ...PUSTE_POLA_SPRAWY,
     id: 't1', temat: 'Sponsoring', status: 'do-odpowiedzi', oczekujeOd: 300, nowa: true, kontakt: 'anna@firma.pl', organizacja: 'firma.pl',
     ostatnia: { kiedy: 300, kierunek: 'oni', fragment: '' }, wiadomosci: 3, przypisana: null, kategoriaGmail: null, zmieniono: 5, ...n,
   })
@@ -211,7 +212,7 @@ describe('importujStrone', () => {
 })
 
 describe('przeliczDoOdpowiedzi', () => {
-  const czekajaca = (id: string): Sprawa => ({
+  const czekajaca = (id: string): Sprawa => ({ ...PUSTE_POLA_SPRAWY,
     id, temat: 'Dni Adaptacyjne', status: 'do-odpowiedzi', oczekujeOd: 100, nowa: true, kontakt: 'anna@firma.pl', organizacja: 'firma.pl',
     ostatnia: { kiedy: 200, kierunek: 'oni', fragment: '' }, wiadomosci: 2, przypisana: 'Jula', kategoriaGmail: null, zmieniono: 1,
   })
@@ -230,7 +231,7 @@ describe('przeliczDoOdpowiedzi', () => {
     expect(s.find((x) => x.id === 't1')).toMatchObject({ status: 'czeka-na-nich', oczekujeOd: null, przypisana: 'Jula', ostatnia: { kierunek: 'my' } })
     expect(s.find((x) => x.id === 't2')).toMatchObject({ status: 'do-przejrzenia', oczekujeOd: null })
     expect(s.find((x) => x.id === 't3')).toMatchObject({ status: 'do-odpowiedzi', oczekujeOd: 200, nowa: true })
-    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ wersjaDanych: 3 })
+    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ wersjaDanych: 4 })
   })
 
   it('niepołączona skrzynka - błąd, wersja danych bez zmian', async () => {

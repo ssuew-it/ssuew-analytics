@@ -2,9 +2,10 @@ export const TYLKO_WLASCICIEL = 'Skrzynka jest tylko dla właściciela'
 
 /**
  * Wersja danych w `skrzynka/stan`: 2 - sprawy mają klucz listy (2a);
- * 3 - „Do odpowiedzi” przeliczone po uznaniu odpowiedzi zespołu z innych adresów samorządu.
+ * 3 - „Do odpowiedzi” przeliczone po uznaniu odpowiedzi zespołu z innych adresów samorządu;
+ * 4 - kategorie, przekazania przez DW i źródło przypisania (Skrzynka 4).
  */
-export const WERSJA_DANYCH = 3
+export const WERSJA_DANYCH = 4
 /** Od tej wersji sprawy mają klucz listy. */
 export const WERSJA_KLUCZY = 2
 
@@ -18,6 +19,51 @@ export const TYPY_ORGANIZACJI = ['partner', 'sponsor', 'uczelnia', 'organizacja-
 export type TypOrganizacji = (typeof TYPY_ORGANIZACJI)[number]
 
 export type Kierunek = 'my' | 'oni'
+
+/** Kategoria sprawy z klasyfikatora (spec Skrzynki 4, §8.1). */
+export const KATEGORIE = [
+  'uczelnia', 'promocja', 'oferta', 'studenci', 'nieokreslona', 'wewnetrzna',
+  'systemy-ci', 'systemy-kody', 'systemy-google', 'newsletter', 'blad-doreczenia',
+] as const
+export type Kategoria = (typeof KATEGORIE)[number]
+/** Kategorie, które są sprawą do obsługi - reszta to kontekst albo automaty. */
+export const KATEGORIE_SPRAW: Kategoria[] = ['uczelnia', 'promocja', 'oferta', 'studenci', 'nieokreslona']
+
+/** Wyłączniki modułu (spec §7.1). Automatyczna zmiana w Gmailu tylko przy włączonym przełączniku i wyłączonym trybie próbnym. */
+export interface Przelaczniki {
+  synchronizacja: boolean
+  trybProbny: boolean
+  etykiety: boolean
+  autozwrotka: boolean
+  szkice: boolean
+  asystent: boolean
+}
+
+/** Osoba w sekcji Zespół: imię ze Składu zarządu i adresy (własny i aliasy), po których ją rozpoznajemy w DW. */
+export interface OsobaZespolu {
+  imie: string
+  adresy: string[]
+  obszary: string[]
+  kategorie: Kategoria[]
+}
+
+/** Listy reguł klasyfikatora, które właściciel zmienia w panelu (spec §8.2). */
+export interface ListyKlasyfikacji {
+  prefiksyFormularza: string[]
+  nadawcy: { 'systemy-ci': string[]; 'systemy-kody': string[]; 'systemy-google': string[] }
+  slowaKodow: string[]
+  slowaPromocji: string[]
+  slowaOferty: string[]
+  progAdresatow: number
+  /** Nazwa etykiety Gmaila dla kategorii - rozwiązywana po nazwie, nigdy po ID. */
+  etykiety: Partial<Record<Kategoria, string>>
+}
+
+/** Sprawa przekazana osobie z DW: czekamy na jej odpowiedź w wątku. */
+export interface Przekazanie {
+  osoba: string
+  od: number
+}
 
 export interface Adres {
   email: string
@@ -65,6 +111,18 @@ export interface Sprawa extends StanSprawy {
   przypisana: string | null
   kategoriaGmail: string | null
   zmieniono: number
+  kategoria: Kategoria
+  /** Reguła, która ustaliła kategorię (`6-studenci`), `reczna` po zmianie w panelu; `null` - jeszcze nie liczona. */
+  regula: string | null
+  kategoriaReczna: boolean
+  priorytet: 'wysoki' | null
+  /** Skąd przypisanie: z panelu (`reczne` - automat go nie rusza) albo z DW (`auto`). */
+  przypisanaZrodlo: 'reczne' | 'auto' | null
+  przekazanie: Przekazanie | null
+  /** Zgłoszenie z formularza bez Reply-To - nie wiadomo, kto pisał. */
+  formularzBezAdresu: boolean
+  /** Kategorie z ręcznych etykiet w Gmailu - do porównania z klasyfikatorem. */
+  kategorieWGmailu: Kategoria[]
 }
 
 export interface Kontakt {
@@ -163,6 +221,9 @@ export interface UstawieniaSkrzynki {
   stopkaHtml: string
   pomijaneAdresy: string[]
   pomijaneDomeny: string[]
+  przelaczniki: Przelaczniki
+  zespol: OsobaZespolu[]
+  klasyfikacja: ListyKlasyfikacji
 }
 
 export interface StronaKontaktow {
