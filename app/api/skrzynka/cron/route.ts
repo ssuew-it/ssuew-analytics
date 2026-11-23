@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { usunStareDzialania } from '@/lib/skrzynka/dane'
 import { komunikatBledu } from '@/lib/skrzynka/google'
 import { odnowObserwacje, synchronizuj } from '@/lib/skrzynka/synchronizacja'
 
@@ -24,6 +25,9 @@ export async function GET(req: NextRequest) {
     console.error('[skrzynka] cron - odnowienie obserwacji:', e)
     obserwacja = komunikatBledu(e).error
   }
+
+  // Dziennik działań żyje 90 dni. Błąd sprzątania nie zmienia odpowiedzi crona.
+  await usunStareDzialania(Date.now()).catch((e) => console.error('[skrzynka] cron - dziennik:', e))
 
   try {
     const synchronizacja = await synchronizuj()

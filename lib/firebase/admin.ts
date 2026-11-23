@@ -107,6 +107,11 @@ export function kontaktyRef() {
   return bazaAdmin().collection('skrzynkaKontakty')
 }
 
+/** Dziennik automatycznych zmian w Gmailu (także próbnych) - tylko serwer, 90 dni. */
+export function dzialaniaRef() {
+  return bazaAdmin().collection('skrzynkaDzialania')
+}
+
 export function organizacjeRef() {
   return bazaAdmin().collection('skrzynkaOrganizacje')
 }

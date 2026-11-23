@@ -59,6 +59,25 @@ export interface ListyKlasyfikacji {
   etykiety: Partial<Record<Kategoria, string>>
 }
 
+/** Automatyczna zmiana w Gmailu, którą system wykonał albo (w trybie próbnym) tylko zapisał. */
+export type RodzajDzialania = 'etykieta' | 'archiwum' | 'autozwrotka' | 'szkic'
+
+export interface Dzialanie {
+  kiedy: number
+  watek: string
+  rodzaj: RodzajDzialania
+  /** Np. „dodaj „CRM/4 Studenci i formularz”, zdejmij INBOX”. */
+  szczegoly: string
+  /** Reguła albo status, z którego wynika zmiana. */
+  powod: string
+  wynik: 'wykonano' | 'probnie' | 'blad'
+}
+
+export interface StronaDzialan {
+  dzialania: (Dzialanie & { id: string })[]
+  nastepna: string | null
+}
+
 /** Sprawa przekazana osobie z DW: czekamy na jej odpowiedź w wątku. */
 export interface Przekazanie {
   osoba: string

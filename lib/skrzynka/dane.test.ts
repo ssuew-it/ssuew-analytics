@@ -99,6 +99,7 @@ const { baza, admin } = vi.hoisted(() => {
       sprawyRef: () => kolekcja('skrzynkaSprawy'),
       kontaktyRef: () => kolekcja('skrzynkaKontakty'),
       organizacjeRef: () => kolekcja('skrzynkaOrganizacje'),
+      dzialaniaRef: () => kolekcja('skrzynkaDzialania'),
     },
   }
 })
@@ -106,6 +107,7 @@ vi.mock('@/lib/firebase/admin', () => admin)
 
 import {
   DOMYSLNA_STOPKA, czytajSprawe, czytajSprawy, czytajStan, czytajUstawienia, dodajPomijanie, kartaKontaktu, kartaOrganizacji, kluczListy,
+  RETENCJA_DZIALAN_MS, listaDzialan, usunStareDzialania, zapiszDzialania,
   liczniki, listaKontaktow, listaOrganizacji, listaSpraw, obrazSkrzynki, pomijane, rozlaczStan, skladZarzadu, usunDaneSkrzynki, uzupelnijKlucze,
   wezDzierzawe, zapiszStan, zapiszUstawienia, zapiszWynik, zmienOrganizacje, zmienSprawe, zwolnijDzierzawe,
 } from '@/lib/skrzynka/dane'
@@ -205,6 +207,38 @@ describe('ustawienia Skrzynki 4', () => {
     })
     await zapiszWynik({ sprawy: [s], kontakty: [], organizacje: [] })
     expect((await czytajSprawy(['t3'])).get('t3')).toEqual(s)
+  })
+})
+
+describe('dziennik działań', () => {
+  const wpis = (kiedy: number, wynik: 'wykonano' | 'probnie' | 'blad' = 'probnie') => ({
+    kiedy, watek: `t${kiedy}`, rodzaj: 'etykieta' as const, szczegoly: 'dodaj „CRM/4 Studenci i formularz”', powod: 'reguła 6-studenci', wynik,
+  })
+
+  it('lista od najnowszych, stronami; filtr tylko próbnych', async () => {
+    await zapiszDzialania([wpis(100), wpis(300, 'wykonano'), wpis(200)])
+    const wszystkie = await listaDzialan({ tylkoProbne: false, po: null }, 2)
+    expect(wszystkie.dzialania.map((d) => d.kiedy)).toEqual([300, 200])
+    const dalej = await listaDzialan({ tylkoProbne: false, po: wszystkie.nastepna }, 2)
+    expect(dalej.dzialania.map((d) => d.kiedy)).toEqual([100])
+    expect(dalej.nastepna).toBeNull()
+    const probne = await listaDzialan({ tylkoProbne: true, po: null })
+    expect(probne.dzialania.map((d) => d.kiedy)).toEqual([200, 100])
+    expect(probne.dzialania[0]).toMatchObject({ watek: 't200', rodzaj: 'etykieta', wynik: 'probnie', powod: 'reguła 6-studenci' })
+  })
+
+  it('usunStareDzialania usuwa wpisy starsze niż 90 dni i zostawia młodsze', async () => {
+    const teraz = 200 * 86_400_000
+    expect(RETENCJA_DZIALAN_MS).toBe(90 * 24 * 3_600_000)
+    await zapiszDzialania([wpis(teraz - RETENCJA_DZIALAN_MS - 1), wpis(teraz - 1000)])
+    expect(await usunStareDzialania(teraz)).toBe(1)
+    expect((await listaDzialan({ tylkoProbne: false, po: null })).dzialania.map((d) => d.kiedy)).toEqual([teraz - 1000])
+  })
+
+  it('usunDaneSkrzynki usuwa też dziennik działań', async () => {
+    await zapiszDzialania([wpis(100)])
+    await usunDaneSkrzynki()
+    expect([...baza.keys()].some((k) => k.startsWith('skrzynkaDzialania/'))).toBe(false)
   })
 })
 

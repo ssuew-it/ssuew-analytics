@@ -1,5 +1,5 @@
 import type { DocumentData } from 'firebase-admin/firestore'
-import { kontaktyRef, organizacjeRef, skrzynkaStanRef, skrzynkaUstawieniaRef, sprawyRef, ustawieniaRef } from '@/lib/firebase/admin'
+import { dzialaniaRef, kontaktyRef, organizacjeRef, skrzynkaStanRef, skrzynkaUstawieniaRef, sprawyRef, ustawieniaRef } from '@/lib/firebase/admin'
 import { naSklad } from '@/lib/planer/stan'
 import { dzisWarszawa, polnocWarszawa } from '@/lib/czas'
 import { przesunDate } from '@/lib/planer/trwanie'
@@ -7,7 +7,7 @@ import { progAlarmu } from './statusy'
 import { WERSJA_DANYCH, WERSJA_KLUCZY } from './typy'
 import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI } from './domyslne'
 import {
-  KATEGORIE, STATUSY, TYPY_ORGANIZACJI, type Kategoria, type ListyKlasyfikacji, type OsobaZespolu, type Przelaczniki, type KartaKontaktu, type KartaOrganizacji, type Kontakt, type LicznikiSkrzynki, type Organizacja,
+  KATEGORIE, STATUSY, TYPY_ORGANIZACJI, type Dzialanie, type Kategoria, type StronaDzialan, type ListyKlasyfikacji, type OsobaZespolu, type Przelaczniki, type KartaKontaktu, type KartaOrganizacji, type Kontakt, type LicznikiSkrzynki, type Organizacja,
   type ObrazSkrzynki, type PostepImportu, type Sprawa, type Status, type StronaKontaktow, type StronaSpraw, type TypOrganizacji,
   type UstawieniaSkrzynki,
 } from './typy'
@@ -444,10 +444,10 @@ export async function rozlaczStan(): Promise<void> {
   await skrzynkaStanRef().set({ polaczona: false, wersjaDanych: WERSJA_DANYCH })
 }
 
-/** „Rozłącz i usuń dane”: sprawy, kontakty, organizacje i stan; ustawienia (stopka, pomijani) zostają. Zwraca liczbę usuniętych dokumentów. */
+/** „Rozłącz i usuń dane”: sprawy, kontakty, organizacje, dziennik działań i stan; ustawienia (stopka, pomijani) zostają. Zwraca liczbę usuniętych dokumentów. */
 export async function usunDaneSkrzynki(): Promise<number> {
   let n = 0
-  for (const k of [sprawyRef(), kontaktyRef(), organizacjeRef()]) {
+  for (const k of [sprawyRef(), kontaktyRef(), organizacjeRef(), dzialaniaRef()]) {
     for (;;) {
       const z = await k.limit(PARTIA).get()
       if (z.empty) break
@@ -459,6 +459,69 @@ export async function usunDaneSkrzynki(): Promise<number> {
   }
   await skrzynkaStanRef().delete()
   return n
+}
+
+/** Spec Skrzynki 4 §7.2: dziennik działań żyje 90 dni. */
+export const RETENCJA_DZIALAN_MS = 90 * 24 * 3_600_000
+const DZIALAN_NA_STRONE = 50
+
+/**
+ * Klucz wpisu: czas (15 cyfr) i id - sortowanie po jednym polu bez indeksu
+ * złożonego. `kluczProbny` mają tylko wpisy próbne, więc filtr „tylko próbne”
+ * to zakres po tym jednym polu.
+ */
+const kluczDzialania = (kiedy: number, id: string) => `${String(Math.max(0, Math.floor(kiedy))).padStart(15, '0')}|${id}`
+
+export async function zapiszDzialania(d: Dzialanie[]): Promise<void> {
+  const k = dzialaniaRef()
+  for (let i = 0; i < d.length; i += PARTIA) {
+    const partia = k.firestore.batch()
+    for (const w of d.slice(i, i + PARTIA)) {
+      const id = crypto.randomUUID()
+      const klucz = kluczDzialania(w.kiedy, id)
+      partia.set(k.doc(id), { ...w, klucz, ...(w.wynik === 'probnie' ? { kluczProbny: klucz } : {}) })
+    }
+    await partia.commit()
+  }
+}
+
+function naDzialanie(id: string, x: DocumentData): Dzialanie & { id: string } {
+  return {
+    id,
+    kiedy: liczba(x.kiedy),
+    watek: String(x.watek ?? ''),
+    rodzaj: ['etykieta', 'archiwum', 'autozwrotka', 'szkic'].includes(x.rodzaj) ? x.rodzaj : 'etykieta',
+    szczegoly: String(x.szczegoly ?? ''),
+    powod: String(x.powod ?? ''),
+    wynik: x.wynik === 'wykonano' || x.wynik === 'blad' ? x.wynik : 'probnie',
+  }
+}
+
+/** Dziennik od najnowszych, stronami; `po` - kursor z poprzedniej strony. */
+export async function listaDzialan(o: { tylkoProbne: boolean; po: string | null }, ile = DZIALAN_NA_STRONE): Promise<StronaDzialan> {
+  const pole = o.tylkoProbne ? 'kluczProbny' : 'klucz'
+  let q = dzialaniaRef().where(pole, '>', '').orderBy(pole, 'desc')
+  if (o.po) q = q.startAfter(o.po)
+  const z = await q.limit(ile + 1).get()
+  const docs = z.docs.slice(0, ile)
+  return {
+    dzialania: docs.map((d) => naDzialanie(d.id, d.data())),
+    nastepna: z.docs.length > ile ? String(docs[docs.length - 1].get(pole)) : null,
+  }
+}
+
+/** Sprzątanie z crona. Zwraca liczbę usuniętych wpisów. */
+export async function usunStareDzialania(teraz: number): Promise<number> {
+  const k = dzialaniaRef()
+  let n = 0
+  for (;;) {
+    const z = await k.where('kiedy', '<', teraz - RETENCJA_DZIALAN_MS).limit(PARTIA).get()
+    if (z.empty) return n
+    const partia = k.firestore.batch()
+    for (const d of z.docs) partia.delete(d.ref)
+    await partia.commit()
+    n += z.size
+  }
 }
 
 export async function pomijane(): Promise<{ adresy: string[]; domeny: string[] }> {
