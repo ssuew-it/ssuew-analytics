@@ -316,6 +316,19 @@ describe('przetworzWatki - kategorie i przekazania', () => {
     expect(zapisane().sprawy[0]).toMatchObject({ status: 'czeka-na-nich', przekazanie: null, przypisana: 'Anna' })
   })
 
+  it('nieczytelne ustawienia nie kasują przekazania ani przypisania auto', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const pop = zapisanaZ('t1', {
+      status: 'w-toku', oczekujeOd: null, przypisana: 'Anna', przypisanaZrodlo: 'auto', przekazanie: { osoba: 'Anna', od: 200 },
+      ostatnia: { kiedy: 200, kierunek: 'my', fragment: '' },
+    })
+    dane.czytajSprawy.mockResolvedValue(new Map([['t1', pop]]))
+    dane.czytajUstawienia.mockRejectedValue(new Error('firestore'))
+    g.watek.mockResolvedValue(watekZ('t1', [{ od: STUDENT, kiedy: 100 }, { od: NASZ, kiedy: 200, to: STUDENT, cc: ANNA }, { od: STUDENT, kiedy: 300 }]))
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    expect(zapisane().sprawy[0]).toMatchObject({ status: 'w-toku', przypisana: 'Anna', przypisanaZrodlo: 'auto', przekazanie: { osoba: 'Anna', od: 200 } })
+  })
+
   it('formularz: kontakt z Reply-To, sprawa czeka na odpowiedź', async () => {
     g.watek.mockResolvedValue(watekZ('t1', [{ od: NASZ, kiedy: TERAZ - 1000, temat: '[Formularz kontaktowy] Legitymacja', replyTo: STUDENT }]))
     await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
@@ -372,6 +385,21 @@ describe('przeliczZgloszenia', () => {
     ustaw([zapisanaZ('t1', { status: 'czeka-na-nich', oczekujeOd: null })], { t1: f })
     await przeliczZgloszenia(TERAZ)
     expect(zapisane().sprawy[0].status).toBe('czeka-na-nich')
+  })
+
+  it('przeliczZgloszenia: nowa wiadomość studenta po ostatniej znanej - do-odpowiedzi, nie zgubiona', async () => {
+    const w = watekZ('t1', [{ od: STUDENT, kiedy: 100 }, { od: NASZ, kiedy: 200, to: STUDENT }, { od: STUDENT, kiedy: 300 }])
+    ustaw([zapisanaZ('t1', { status: 'czeka-na-nich', oczekujeOd: null, ostatnia: { kiedy: 200, kierunek: 'my', fragment: '' } })], { t1: w })
+    await przeliczZgloszenia(TERAZ)
+    expect(zapisane().sprawy[0]).toMatchObject({ status: 'do-odpowiedzi', oczekujeOd: 300 })
+  })
+
+  it('przeliczZgloszenia przy wyłączonej synchronizacji nic nie czyta i nie podbija wersji', async () => {
+    ustaw([zapisanaZ('t1')], { t1: watekZ('t1', [{ od: STUDENT, kiedy: 100 }]) })
+    dane.czytajUstawienia.mockResolvedValue(wylaczona)
+    expect(await przeliczZgloszenia(TERAZ)).toBe(0)
+    expect(g.watek).not.toHaveBeenCalled()
+    expect(dane.zapiszStan).not.toHaveBeenCalled()
   })
 
   it('przeliczZgloszenia zapisuje wersjaDanych 4', async () => {

@@ -209,6 +209,30 @@ export async function wszystkieSprawy(): Promise<Sprawa[]> {
   return z.docs.map((d) => naSprawe(d.id, d.data()))
 }
 
+/**
+ * Po zapisie Zespołu (spec Skrzynki 4 §7.4): przekazania i przypisania `auto`
+ * osób spoza `imiona` znikają od razu, bez czekania na nową wiadomość w wątku.
+ * Przypisania ręcznego nie rusza. Zwraca liczbę poprawionych spraw.
+ */
+export async function wyczyscNieaktualne(imiona: string[]): Promise<number> {
+  const kol = sprawyRef()
+  const zmiany = (await wszystkieSprawy()).flatMap((s) => {
+    const z: DocumentData = {}
+    if (s.przekazanie && !imiona.includes(s.przekazanie.osoba)) z.przekazanie = null
+    if (s.przypisanaZrodlo === 'auto' && s.przypisana && !imiona.includes(s.przypisana)) {
+      z.przypisana = null
+      z.przypisanaZrodlo = null
+    }
+    return Object.keys(z).length ? [{ id: s.id, z }] : []
+  })
+  for (let i = 0; i < zmiany.length; i += PARTIA) {
+    const partia = kol.firestore.batch()
+    for (const { id, z } of zmiany.slice(i, i + PARTIA)) partia.update(kol.doc(id), z)
+    await partia.commit()
+  }
+  return zmiany.length
+}
+
 export async function czytajSprawe(id: string): Promise<Sprawa | null> {
   const d = (await sprawyRef().doc(id).get()).data()
   return d ? naSprawe(id, d) : null

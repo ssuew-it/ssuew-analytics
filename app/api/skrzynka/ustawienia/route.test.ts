@@ -9,6 +9,7 @@ const { ktoPyta, dane, rozlaczSkrzynke } = vi.hoisted(() => ({
   ktoPyta: vi.fn(),
   dane: {
     czytajUstawienia: vi.fn(), zapiszUstawienia: vi.fn(), listaKontaktow: vi.fn(), kartaKontaktu: vi.fn(), skladZarzadu: vi.fn(),
+    wyczyscNieaktualne: vi.fn(),
     listaOrganizacji: vi.fn(), kartaOrganizacji: vi.fn(), zmienOrganizacje: vi.fn(),
   },
   rozlaczSkrzynke: vi.fn(),
@@ -46,6 +47,10 @@ describe('ustawienia Skrzynki 4', () => {
     expect(dane.zapiszUstawienia).toHaveBeenLastCalledWith({
       klasyfikacja: { ...DOMYSLNA_KLASYFIKACJA, progAdresatow: 7, nadawcy: { ...DOMYSLNA_KLASYFIKACJA.nadawcy, 'systemy-ci': ['ci@x.pl'] } },
     })
+    expect(dane.wyczyscNieaktualne).not.toHaveBeenCalled()
+    dane.zapiszUstawienia.mockResolvedValue({ ...obecne, zespol: [{ imie: 'Jula', adresy: ['jula@samorzad.ue.wroc.pl'], obszary: [], kategorie: [] }] })
+    await zmienUstawienia(zadanie('/api/skrzynka/ustawienia', { zespol: [{ imie: 'Jula', adresy: ['jula@samorzad.ue.wroc.pl'] }] }))
+    expect(dane.wyczyscNieaktualne).toHaveBeenCalledWith(['Jula'])
     const zla = await zmienUstawienia(zadanie('/api/skrzynka/ustawienia', { zespol: [{ imie: 'Ola', adresy: ['ola@samorzad.ue.wroc.pl'] }] }))
     expect(zla.status).toBe(400)
     expect(await zla.json()).toEqual({ error: 'Osoby Ola nie ma w Składzie zarządu.' })

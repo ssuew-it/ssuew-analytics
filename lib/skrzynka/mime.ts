@@ -51,7 +51,9 @@ export function przygotujOdpowiedz(w: WatekApi, nasz: string): Odpowiedz | null 
   if (!ws.length) return null
   const obcy = (naglowekAdresow: string) => odczytajAdresy(naglowekAdresow).find((a) => a.email !== n)?.email ?? null
   const ich = [...ws].reverse().find((m) => odczytajAdresy(naglowek(m, 'From'))[0]?.email !== n)
-  const adresat = (ich && (obcy(naglowek(ich, 'Reply-To')) ?? obcy(naglowek(ich, 'From')))) ?? obcy(naglowek(ws[0], 'To'))
+  // Formularz przychodzi od kontakt@ do kontakt@ - wtedy nadawcę zna tylko Reply-To pierwszej wiadomości.
+  const adresat =
+    (ich && (obcy(naglowek(ich, 'Reply-To')) ?? obcy(naglowek(ich, 'From')))) ?? obcy(naglowek(ws[0], 'Reply-To')) ?? obcy(naglowek(ws[0], 'To'))
   if (!adresat) return null
   const ostatnia = ws[ws.length - 1]
   const id = naglowek(ostatnia, 'Message-ID').trim()

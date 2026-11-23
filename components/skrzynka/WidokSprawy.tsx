@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { ExternalLink, Paperclip, Sparkles } from 'lucide-react'
 import { TekstAsystenta } from '@/components/deck/TekstAsystenta'
 import { klientSkrzynki } from '@/lib/skrzynka/klient'
-import { ETYKIETY_KATEGORII, ETYKIETY_STATUSOW, adresZalacznika, linkGmail, pelnaData, rozmiar } from '@/lib/skrzynka/widok'
+import { useTeraz } from '@/lib/useTeraz'
+import { ETYKIETY_KATEGORII, ETYKIETY_STATUSOW, dniPrzekazania, adresZalacznika, linkGmail, pelnaData, rozmiar } from '@/lib/skrzynka/widok'
 import { KATEGORIE, MAKS_POBRANIA, type Kategoria, type Sprawa, type Status, type SzczegolySprawy, type WiadomoscPelna, type ZmianaSprawy } from '@/lib/skrzynka/typy'
 import { OknoOdpowiedzi } from './OknoOdpowiedzi'
 import { TrescWiadomosci } from './TrescWiadomosci'
@@ -24,6 +25,7 @@ export function WidokSprawy({ id, sklad, email, onZmiana, onZamknij }: {
   const [dane, setDane] = useState<SzczegolySprawy | null>(null)
   const [blad, setBlad] = useState<string | null>(null)
   const [trwa, setTrwa] = useState(false)
+  const teraz = useTeraz(60_000)
   const [streszczenie, setStreszczenie] = useState<string | null>(null)
   const [mysli, setMysli] = useState(false)
 
@@ -114,6 +116,17 @@ export function WidokSprawy({ id, sklad, email, onZmiana, onZamknij }: {
             {s.kontakt ?? '(bez nadawcy)'}
             {s.organizacja ? ` · ${s.organizacja}` : ''} · {ETYKIETY_STATUSOW[s.status]}
           </p>
+          {(s.przekazanie || s.priorytet === 'wysoki' || s.formularzBezAdresu) && (
+            <p className="flex flex-wrap gap-2 font-mono text-[9.5px] uppercase tracking-[0.12em]">
+              {s.przekazanie && (
+                <span className="text-deck-muted">
+                  u: {s.przekazanie.osoba}, od {dniPrzekazania(s.przekazanie, teraz)} dni
+                </span>
+              )}
+              {s.priorytet === 'wysoki' && <span className="text-deck-warn">pilne</span>}
+              {s.formularzBezAdresu && <span className="text-deck-warn">formularz bez adresu</span>}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {dane.wiadomosci.length > 0 && (

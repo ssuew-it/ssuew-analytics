@@ -27,7 +27,11 @@ async function lista(p: Partial<Parameters<typeof ListaSpraw>[0]> = {}) {
   return onWybierz
 }
 
-beforeEach(() => Object.values(klient).forEach((f) => f.mockReset()))
+beforeEach(() => {
+  Object.values(klient).forEach((f) => f.mockReset())
+  // Filtr kategorii zapisuje się w adresie - każdy test zaczyna od czystego.
+  window.history.replaceState(null, '', '/')
+})
 
 describe('ListaSpraw', () => {
   it('wiersze: nadawca, organizacja, temat, fragment i znaczniki', async () => {
@@ -75,6 +79,14 @@ describe('ListaSpraw', () => {
     expect(window.location.search).toContain('kategoria=nieokreslona')
     fireEvent.change(screen.getByLabelText('Kategoria'), { target: { value: '' } })
     expect(screen.getAllByRole('button', { name: /Temat t/ })).toHaveLength(3)
+  })
+
+  it('filtr kategorii przy kolejnych stronach mówi, że chodzi o wczytaną stronę', async () => {
+    klient.sprawy.mockResolvedValue({ sprawy: [S('t1', { kategoria: 'studenci' })], nastepna: 'K' })
+    await lista()
+    fireEvent.change(screen.getByLabelText('Kategoria'), { target: { value: 'oferta' } })
+    expect(screen.getByText('Na wczytanej stronie nie ma spraw tej kategorii - pokaż więcej.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Kategoria'), { target: { value: '' } })
   })
 
   it('wybór sprawy zdejmuje znacznik nowej od razu', async () => {

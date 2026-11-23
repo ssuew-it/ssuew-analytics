@@ -122,16 +122,23 @@ export async function przetworzWatki(
     const popPrzekazania: StanPrzekazania = pop
       ? { przypisana: pop.przypisana, przypisanaZrodlo: pop.przypisanaZrodlo, przekazanie: k.przeliczenie ? null : pop.przekazanie }
       : { przypisana: null, przypisanaZrodlo: null, przekazanie: null }
-    const p = ocenPrzekazanie(ws, kier, popPrzekazania, zespol, my, nowaOd < 0 ? ws.length : nowaOd)
+    // Nieczytelne ustawienia: Zespół nieznany - przekazania i przypisania zostają jak były, zamiast zniknąć jak przy pustym Zespole.
+    const p = ustawienia
+      ? ocenPrzekazanie(ws, kier, popPrzekazania, zespol, my, nowaOd < 0 ? ws.length : nowaOd)
+      : { przypisana: pop?.przypisana ?? null, przypisanaZrodlo: pop?.przypisanaZrodlo ?? null, przekazanie: pop?.przekazanie ?? null, zakonczone: false }
 
     let stan: StanSprawy
     if (k.przeliczenie && pop) {
-      stan = { status: pop.status, oczekujeOd: pop.oczekujeOd, nowa: pop.nowa }
+      // Wiadomości, których synchronizacja jeszcze nie widziała, przechodzą przez zwykły automat - inaczej przeliczenie by je połknęło.
+      const maNowe = ws.some((m) => m.kiedy > pop.ostatnia.kiedy)
+      stan = maNowe
+        ? ocenSprawe({ status: pop.status, oczekujeOd: pop.oczekujeOd, nowa: pop.nowa, ostatniaKiedy: pop.ostatnia.kiedy }, w, kontekst)
+        : { status: pop.status, oczekujeOd: pop.oczekujeOd, nowa: pop.nowa }
       const nieodpisanyFormularz = czyFormularz(ws[0], prefiksy, my) && !kier.slice(1).includes('my')
-      if (p.przekazanie && (pop.status === 'do-odpowiedzi' || pop.status === 'czeka-na-nich')) {
-        stan = { status: 'w-toku', oczekujeOd: null, nowa: pop.nowa }
-      } else if (pop.status === 'czeka-na-nich' && nieodpisanyFormularz) {
-        stan = { status: 'do-odpowiedzi', oczekujeOd: ws[0].kiedy, nowa: pop.nowa }
+      if (p.przekazanie && (stan.status === 'do-odpowiedzi' || stan.status === 'czeka-na-nich')) {
+        stan = { status: 'w-toku', oczekujeOd: null, nowa: stan.nowa }
+      } else if (stan.status === 'czeka-na-nich' && nieodpisanyFormularz) {
+        stan = { status: 'do-odpowiedzi', oczekujeOd: ws[0].kiedy, nowa: stan.nowa }
       }
     } else {
       const ocena = ocenSprawe(
@@ -319,6 +326,8 @@ export async function polaczSkrzynke(kod: string): Promise<'ok' | 'inne-konto' |
  * być ustawione ręcznie (wyjątki w `przetworzWatki`).
  */
 export async function przeliczZgloszenia(teraz = Date.now()): Promise<number> {
+  // Wyłączona synchronizacja = nic nie czyta Gmaila (spec §7.1); przeliczenie poczeka na jej włączenie.
+  if (!(await przelaczniki()).synchronizacja) return 0
   const g = await klientGmaila()
   const sprawy = await wszystkieSprawy()
   const n = await zRozlaczeniem(() => przetworzWatki(g, sprawy.map((s) => s.id), { teraz, import: false, przeliczenie: true }))

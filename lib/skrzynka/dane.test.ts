@@ -107,7 +107,7 @@ vi.mock('@/lib/firebase/admin', () => admin)
 
 import {
   DOMYSLNA_STOPKA, czytajSprawe, czytajSprawy, czytajStan, czytajUstawienia, dodajPomijanie, kartaKontaktu, kartaOrganizacji, kluczListy,
-  RETENCJA_DZIALAN_MS, listaDzialan, wszystkieSprawy, usunStareDzialania, zapiszDzialania,
+  RETENCJA_DZIALAN_MS, listaDzialan, wszystkieSprawy, wyczyscNieaktualne, usunStareDzialania, zapiszDzialania,
   liczniki, listaKontaktow, listaOrganizacji, listaSpraw, obrazSkrzynki, pomijane, rozlaczStan, skladZarzadu, usunDaneSkrzynki, uzupelnijKlucze,
   wezDzierzawe, zapiszStan, zapiszUstawienia, zapiszWynik, zmienOrganizacje, zmienSprawe, zwolnijDzierzawe,
 } from '@/lib/skrzynka/dane'
@@ -230,6 +230,23 @@ describe('zmiany ręczne - Skrzynka 4', () => {
   it('zmienSprawe z kategorią ustawia kategoriaReczna i regułę reczna', async () => {
     await zapiszWynik({ sprawy: [sprawa('t1', { kategoria: 'nieokreslona', regula: '10-reszta' })], kontakty: [], organizacje: [] })
     expect(await zmienSprawe('t1', { kategoria: 'promocja' })).toMatchObject({ kategoria: 'promocja', kategoriaReczna: true, regula: 'reczna' })
+  })
+
+  it('wyczyscNieaktualne: przekazanie i przypisanie auto osoby spoza Zespołu znikają, ręczne zostaje', async () => {
+    await zapiszWynik({
+      sprawy: [
+        sprawa('t1', { status: 'w-toku', oczekujeOd: null, przypisana: 'Anna', przypisanaZrodlo: 'auto', przekazanie: { osoba: 'Anna', od: 5 } }),
+        sprawa('t2', { przypisana: 'Anna', przypisanaZrodlo: 'reczne', przekazanie: { osoba: 'Anna', od: 5 } }),
+        sprawa('t3', { przypisana: 'Bartek', przypisanaZrodlo: 'auto', przekazanie: { osoba: 'Bartek', od: 5 } }),
+      ],
+      kontakty: [],
+      organizacje: [],
+    })
+    expect(await wyczyscNieaktualne(['Bartek'])).toBe(2)
+    const m = await czytajSprawy(['t1', 't2', 't3'])
+    expect(m.get('t1')).toMatchObject({ przypisana: null, przypisanaZrodlo: null, przekazanie: null, status: 'w-toku' })
+    expect(m.get('t2')).toMatchObject({ przypisana: 'Anna', przypisanaZrodlo: 'reczne', przekazanie: null })
+    expect(m.get('t3')).toMatchObject({ przypisana: 'Bartek', przekazanie: { osoba: 'Bartek', od: 5 } })
   })
 
   it('wszystkieSprawy czyta całą kolekcję', async () => {

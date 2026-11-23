@@ -180,7 +180,11 @@ export function ListaSpraw({ status, szukane, wybrana, onWybierz, wersja, onZmia
           ))}
         </select>
       </label>
-      {!widoczne.length && <p className="text-[12.5px] text-deck-muted">Brak spraw w tej kategorii.</p>}
+      {!widoczne.length && (
+        <p className="text-[12.5px] text-deck-muted">
+          {strona.nastepna ? 'Na wczytanej stronie nie ma spraw tej kategorii - pokaż więcej.' : 'Brak spraw w tej kategorii.'}
+        </p>
+      )}
       {zZaznaczaniem && widoczne.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-deck-muted">
           <label className="flex cursor-pointer items-center gap-1.5 px-0.5">

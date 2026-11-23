@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { tylkoWlasciciel } from '@/lib/asystent/tylkoWlasciciel'
-import { czytajUstawienia, skladZarzadu, zapiszUstawienia } from '@/lib/skrzynka/dane'
+import { czytajUstawienia, skladZarzadu, wyczyscNieaktualne, zapiszUstawienia } from '@/lib/skrzynka/dane'
 import { nasz } from '@/lib/skrzynka/synchronizacja'
 import { TYLKO_WLASCICIEL, type UstawieniaSkrzynki } from '@/lib/skrzynka/typy'
 import { sprawdzUstawienia } from '@/lib/skrzynka/zmiana'
@@ -46,7 +46,12 @@ export async function PATCH(req: NextRequest) {
           }
         : {}),
     }
-    return NextResponse.json(await zapiszUstawienia(pelna))
+    const zapisane = await zapiszUstawienia(pelna)
+    // Osoba usunięta z Zespołu: jej przekazania i przypisania `auto` znikają od razu, nie przy następnym mailu.
+    if (reszta.zespol) {
+      await wyczyscNieaktualne(zapisane.zespol.map((o) => o.imie)).catch((e) => console.error('[skrzynka] zespół - porządki:', e))
+    }
+    return NextResponse.json(zapisane)
   } catch (e) {
     return blad(e)
   }

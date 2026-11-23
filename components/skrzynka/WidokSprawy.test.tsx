@@ -59,6 +59,16 @@ describe('WidokSprawy', () => {
     expect(screen.getByText('ustawiona ręcznie')).toBeInTheDocument()
   })
 
+  it('karta: przekazanie z liczbą dni, pilne i formularz bez adresu', async () => {
+    await widok(D({
+      status: 'w-toku', priorytet: 'wysoki', formularzBezAdresu: true, przypisana: 'Anna', przypisanaZrodlo: 'auto',
+      przekazanie: { osoba: 'Anna', od: Date.now() - 3 * 86_400_000 - 1000 },
+    }))
+    expect(screen.getByText('u: Anna, od 3 dni')).toBeInTheDocument()
+    expect(screen.getByText('pilne')).toBeInTheDocument()
+    expect(screen.getByText('formularz bez adresu')).toBeInTheDocument()
+  })
+
   it('asystent wyłączony: Streść i Szkic odpowiedzi nieaktywne z wyjaśnieniem', async () => {
     await widok({ ...D(), asystent: false })
     const strescz = screen.getByRole('button', { name: 'Streść' })

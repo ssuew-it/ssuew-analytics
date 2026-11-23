@@ -19,6 +19,13 @@ function watek(wiadomosci: { kiedy: number; naglowki: Record<string, string>; et
 }
 
 describe('przygotujOdpowiedz', () => {
+  it('zgłoszenie z formularza (kontakt@ do kontakt@) - odpowiedź do Reply-To', () => {
+    const o = przygotujOdpowiedz(watek([
+      { kiedy: 100, naglowki: { From: NASZ, To: NASZ, 'Reply-To': 'Jan <202015@student.ue.wroc.pl>', Subject: '[Formularz kontaktowy] Legitymacja', 'Message-ID': '<f1@x>' } },
+    ]), NASZ)
+    expect(o?.do).toBe('202015@student.ue.wroc.pl')
+  })
+
   it('do nadawcy ostatniej ich wiadomości; Re: raz; References z całym łańcuchem', () => {
     const o = przygotujOdpowiedz(watek([
       { kiedy: 100, naglowki: { From: 'Anna <anna@firma.pl>', To: NASZ, Subject: 'Sponsoring Juwenaliów', 'Message-ID': '<a1@firma.pl>' } },
