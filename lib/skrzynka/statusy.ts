@@ -9,7 +9,7 @@ export const ARCHIWUM_MS = 30 * 24 * 3_600_000
 const KATEGORIE_MASOWE = ['CATEGORY_PROMOTIONS', 'CATEGORY_UPDATES', 'CATEGORY_SOCIAL', 'CATEGORY_FORUMS']
 
 /** Nadawcy-automaty: noreply, powiadomienia, kody systemowe, zwroty. Sprawdzana część przed „@”. */
-const AUTOMATY = /^(no-?reply|nie-?odpowiadaj|do-?not-?reply|donotreply|mailer-daemon|postmaster|bounces?|notifications?|notify|powiadomieni[ae]|system|alerts?)([+._-].*)?@/i
+export const AUTOMATY = /^(no-?reply|nie-?odpowiadaj|do-?not-?reply|donotreply|mailer-daemon|postmaster|bounces?|notifications?|notify|powiadomieni[ae]|system|alerts?)([+._-].*)?@/i
 
 /**
  * Kierunek każdej wiadomości wątku. Nasze są: kontakt@ i inne adresy domeny
