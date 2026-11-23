@@ -203,6 +203,12 @@ export async function uzupelnijKlucze(): Promise<number> {
   return doPoprawy.length
 }
 
+/** Wszystkie sprawy - do jednorazowego przeliczenia i porównania z etykietami (setki dokumentów, nie tysiące). */
+export async function wszystkieSprawy(): Promise<Sprawa[]> {
+  const z = await sprawyRef().get()
+  return z.docs.map((d) => naSprawe(d.id, d.data()))
+}
+
 export async function czytajSprawe(id: string): Promise<Sprawa | null> {
   const d = (await sprawyRef().doc(id).get()).data()
   return d ? naSprawe(id, d) : null

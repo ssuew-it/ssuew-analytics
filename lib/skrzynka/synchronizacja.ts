@@ -1,16 +1,19 @@
-import { PUSTE_POLA_SPRAWY } from './domyslne'
 import { BladSkrzynki, ZAKRES_DYSKU, ZAKRES_KALENDARZA, ZAKRES_WYSYLKI, gmail as utworzGmail, odwolajToken, wymienKod, type Gmail } from './google'
 import { odszyfruj, zaszyfruj } from './szyfr'
 import {
-  czytajSprawe, czytajSprawy, czytajStan, czytajUstawienia, listaSpraw, pomijane, rozlaczStan, usunDaneSkrzynki, wezDzierzawe, zapiszStan, zapiszWynik,
+  czytajSprawe, czytajSprawy, czytajStan, czytajUstawienia, pomijane, wszystkieSprawy, zapiszDzialania, rozlaczStan, usunDaneSkrzynki, wezDzierzawe, zapiszStan, zapiszWynik,
   zwolnijDzierzawe, type StanSkrzynki,
 } from './dane'
 import { przygotujOdpowiedz, zbudujMail, type PlikWysylki } from './mime'
 import { odczytajWatek } from './naglowki'
 import { domena, drugaStrona, kontaktZAdresu, organizacjaZEmaila } from './kontakty'
-import { kierunek, ocenSprawe } from './statusy'
-import { DOMYSLNE_PRZELACZNIKI } from './domyslne'
-import { WERSJA_DANYCH, type Przelaczniki, type Kontakt, type Organizacja, type Sprawa, type WatekZGmaila, type WynikSynchronizacji } from './typy'
+import { kierunki, ocenSprawe } from './statusy'
+import { czyFormularz } from './formularz'
+import { kategorieZEtykiet, klasyfikuj } from './klasyfikacja'
+import { ocenPrzekazanie, stanZPrzekazaniem, type StanPrzekazania } from './przekazanie'
+import { trybDzialania } from './dzialania'
+import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI } from './domyslne'
+import { KATEGORIE_SPRAW, WERSJA_DANYCH, type Dzialanie, type Przelaczniki, type StanSprawy, type Kontakt, type Organizacja, type Sprawa, type WatekZGmaila, type WynikSynchronizacji } from './typy'
 
 export const ZAPYTANIE_IMPORTU = 'newer_than:365d'
 const RUNDY = 3
@@ -60,15 +63,29 @@ export async function klientGmaila(): Promise<Gmail> {
   return gmailZeStanu(stan)
 }
 
-/** Pobiera wątki, przepuszcza przez automat statusów i zapisuje. Zwraca liczbę zapisanych spraw. */
+/** Nazwy etykiet po ID; błąd Gmaila nie zatrzymuje synchronizacji - porównanie z etykietami po prostu poczeka. */
+async function nazwyEtykiet(g: Gmail): Promise<Map<string, string>> {
+  try {
+    return new Map(((await g.etykiety()).labels ?? []).map((l) => [l.id, l.name]))
+  } catch (e) {
+    console.error('[skrzynka] etykiety:', e)
+    return new Map()
+  }
+}
+
+/**
+ * Pobiera wątki, przepuszcza przez automat statusów, klasyfikator i przekazania, zapisuje.
+ * `przeliczenie` (Skrzynka 4 §7.4): tylko nowe pola, bez liczenia statusów od zera - poza
+ * przekazaniem i nieodpisanym formularzem. Zwraca liczbę zapisanych spraw.
+ */
 export async function przetworzWatki(
   g: Gmail,
   ids: string[],
-  k: { teraz: number; import: boolean; /** Status liczony od nowa z całego wątku, nie tylko z nowych wiadomości. */ odNowa?: boolean },
+  k: { teraz: number; import: boolean; przeliczenie?: boolean },
 ): Promise<number> {
   const unikalne = [...new Set(ids)]
   if (!unikalne.length) return 0
-  const [surowe, poprzednie, pomin] = await Promise.all([
+  const [surowe, poprzednie, pomin, ustawienia, etykiety] = await Promise.all([
     poKilka(unikalne, (id) =>
       g.watek(id).catch((e) => {
         // Wątek usunięty między powiadomieniem a pobraniem - nie ma czego zapisać.
@@ -78,38 +95,90 @@ export async function przetworzWatki(
     ),
     czytajSprawy(unikalne),
     pomijane(),
+    czytajUstawienia().catch(() => null),
+    nazwyEtykiet(g),
   ])
   const my = nasz()
+  const listy = ustawienia?.klasyfikacja ?? DOMYSLNA_KLASYFIKACJA
+  const zespol = ustawienia?.zespol ?? []
+  const prz = ustawienia?.przelaczniki ?? DOMYSLNE_PRZELACZNIKI
+  const prefiksy = listy.prefiksyFormularza
+  const dzialania: Dzialanie[] = []
   const watki = surowe.flatMap((s) => {
     const w = s ? odczytajWatek(s) : null
     return w?.wiadomosci.length ? [w] : []
   })
 
   const sprawaZWatku = (w: WatekZGmaila, pop: Sprawa | null): Sprawa => {
-    const ostatnia = w.wiadomosci[w.wiadomosci.length - 1]
-    const druga = drugaStrona(w, my)
+    const ws = w.wiadomosci
+    const ostatnia = ws[ws.length - 1]
+    const druga = drugaStrona(w, my, prefiksy)
     const pomijana = !!druga && (pomin.adresy.includes(druga.email) || pomin.domeny.includes(domena(druga.email)))
-    const ocena = ocenSprawe(
-      pop && !k.odNowa ? { status: pop.status, oczekujeOd: pop.oczekujeOd, nowa: pop.nowa, ostatniaKiedy: pop.ostatnia.kiedy } : null,
-      w,
-      { nasz: my, pomijana, teraz: k.teraz, import: k.import },
-    )
-    // Przeliczenie nie zapala znacznika „nowa” na sprawie, którą ktoś już obejrzał.
-    const stan = k.odNowa && pop ? { ...ocena, nowa: ocena.nowa && pop.nowa } : ocena
+    const kontekst = { nasz: my, pomijana, teraz: k.teraz, import: k.import, prefiksyFormularza: prefiksy }
+    const kier = kierunki(ws, my, prefiksy)
+
+    // Przekazanie przez DW (spec §7.4): od pierwszej nowej wiadomości; przy przeliczeniu z całej historii.
+    const nowaOd = pop && !k.przeliczenie ? ws.findIndex((m) => m.kiedy > pop.ostatnia.kiedy) : 0
+    const popPrzekazania: StanPrzekazania = pop
+      ? { przypisana: pop.przypisana, przypisanaZrodlo: pop.przypisanaZrodlo, przekazanie: k.przeliczenie ? null : pop.przekazanie }
+      : { przypisana: null, przypisanaZrodlo: null, przekazanie: null }
+    const p = ocenPrzekazanie(ws, kier, popPrzekazania, zespol, my, nowaOd < 0 ? ws.length : nowaOd)
+
+    let stan: StanSprawy
+    if (k.przeliczenie && pop) {
+      stan = { status: pop.status, oczekujeOd: pop.oczekujeOd, nowa: pop.nowa }
+      const nieodpisanyFormularz = czyFormularz(ws[0], prefiksy, my) && !kier.slice(1).includes('my')
+      if (p.przekazanie && (pop.status === 'do-odpowiedzi' || pop.status === 'czeka-na-nich')) {
+        stan = { status: 'w-toku', oczekujeOd: null, nowa: pop.nowa }
+      } else if (pop.status === 'czeka-na-nich' && nieodpisanyFormularz) {
+        stan = { status: 'do-odpowiedzi', oczekujeOd: ws[0].kiedy, nowa: pop.nowa }
+      }
+    } else {
+      const ocena = ocenSprawe(
+        pop ? { status: pop.status, oczekujeOd: pop.oczekujeOd, nowa: pop.nowa, ostatniaKiedy: pop.ostatnia.kiedy } : null,
+        w,
+        kontekst,
+      )
+      stan = stanZPrzekazaniem(ocena, p, () => ocenSprawe(null, w, { ...kontekst, import: false }))
+    }
+
+    // Kategoria (spec §8.2): ręczna wygrywa; ustalona zostaje; `nieokreslona` liczona od nowa.
+    const liczKategorie = !pop || k.przeliczenie || (!pop.kategoriaReczna && pop.kategoria === 'nieokreslona')
+    const klas = liczKategorie && !pop?.kategoriaReczna ? klasyfikuj(w, { nasz: my, listy }) : null
+    const kategoria = klas?.kategoria ?? pop!.kategoria
+    const nazwa = listy.etykiety[kategoria]
+    if (klas && nazwa && kategoria !== pop?.kategoria) {
+      // W E2 zapis etykiet jest zablokowany walidacją - prawdziwa zmiana w Gmailu przychodzi w E3.
+      if (trybDzialania(prz, 'etykieta') === 'wykonaj') throw new Error('Zapis etykiet przychodzi w E3')
+      dzialania.push({
+        kiedy: k.teraz,
+        watek: w.id,
+        rodzaj: 'etykieta',
+        szczegoly: `dodaj „${nazwa}”${KATEGORIE_SPRAW.includes(kategoria) ? '' : ', zdejmij INBOX'}`,
+        powod: `reguła ${klas.regula}`,
+        wynik: 'probnie',
+      })
+    }
+
     return {
-      // Pola Skrzynki 4 przechodzą bez zmian, dopóki klasyfikacja i przekazanie nie wejdą do synchronizacji.
-      ...PUSTE_POLA_SPRAWY,
-      ...(pop ?? {}),
       id: w.id,
-      temat: w.wiadomosci[0].temat || '(bez tematu)',
+      temat: ws[0].temat || '(bez tematu)',
       ...stan,
       kontakt: druga?.email ?? null,
       organizacja: druga ? (organizacjaZEmaila(druga.email)?.domena ?? null) : null,
-      ostatnia: { kiedy: ostatnia.kiedy, kierunek: kierunek(ostatnia, my, w.wiadomosci), fragment: ostatnia.fragment.slice(0, 200) },
-      wiadomosci: w.wiadomosci.length,
-      przypisana: pop?.przypisana ?? null,
-      kategoriaGmail: w.wiadomosci.flatMap((m) => m.etykiety).find((e) => e.startsWith('CATEGORY_')) ?? null,
+      ostatnia: { kiedy: ostatnia.kiedy, kierunek: kier[kier.length - 1], fragment: ostatnia.fragment.slice(0, 200) },
+      wiadomosci: ws.length,
+      przypisana: p.przypisana,
+      kategoriaGmail: ws.flatMap((m) => m.etykiety).find((e) => e.startsWith('CATEGORY_')) ?? null,
       zmieniono: k.teraz,
+      kategoria,
+      regula: klas?.regula ?? pop?.regula ?? null,
+      kategoriaReczna: pop?.kategoriaReczna ?? false,
+      priorytet: klas ? klas.priorytet : (pop?.priorytet ?? null),
+      przypisanaZrodlo: p.przypisanaZrodlo,
+      przekazanie: p.przekazanie,
+      formularzBezAdresu: klas ? klas.formularzBezAdresu : (pop?.formularzBezAdresu ?? false),
+      kategorieWGmailu: kategorieZEtykiet(ws.flatMap((m) => m.etykiety), etykiety, listy.etykiety),
     }
   }
 
@@ -127,12 +196,13 @@ export async function przetworzWatki(
     const zmienionaWTrakcie = teraz !== null && teraz.zmieniono !== pop?.zmieniono
     if (zmienionaWTrakcie && teraz.ostatnia.kiedy >= ostatniaKiedy) continue
     sprawy.push(sprawaZWatku(w, zmienionaWTrakcie ? teraz : pop))
-    const druga = drugaStrona(w, my)
+    const druga = drugaStrona(w, my, prefiksy)
     if (druga) kontakty.push(kontaktZAdresu(druga))
     const org = druga ? organizacjaZEmaila(druga.email) : null
     if (org) organizacje.push(org)
   }
   await zapiszWynik({ sprawy, kontakty, organizacje })
+  if (dzialania.length) await zapiszDzialania(dzialania)
   return sprawy.length
 }
 
@@ -244,14 +314,14 @@ export async function polaczSkrzynke(kod: string): Promise<'ok' | 'inne-konto' |
 }
 
 /**
- * Jednorazowo po zmianie zasad statusów (odpowiedzi zespołu z innych adresów
- * samorządu, nadawcy-automaty): sprawy „Do odpowiedzi” liczone od nowa z całych
- * wątków. Inne zakładki zostają - mogły być ustawione ręcznie.
+ * Jednorazowo po wdrożeniu Skrzynki 4 (wersja danych 4): wszystkie sprawy
+ * dostają kategorię, przekazanie i przypisanie z DW. Statusy zostają - mogły
+ * być ustawione ręcznie (wyjątki w `przetworzWatki`).
  */
-export async function przeliczDoOdpowiedzi(teraz = Date.now()): Promise<number> {
+export async function przeliczZgloszenia(teraz = Date.now()): Promise<number> {
   const g = await klientGmaila()
-  const { sprawy } = await listaSpraw('do-odpowiedzi', null)
-  const n = await zRozlaczeniem(() => przetworzWatki(g, sprawy.map((s) => s.id), { teraz, import: false, odNowa: true }))
+  const sprawy = await wszystkieSprawy()
+  const n = await zRozlaczeniem(() => przetworzWatki(g, sprawy.map((s) => s.id), { teraz, import: false, przeliczenie: true }))
   await zapiszStan({ wersjaDanych: WERSJA_DANYCH })
   return n
 }
