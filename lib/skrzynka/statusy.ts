@@ -1,5 +1,6 @@
 import { dzisWarszawa, polnocWarszawa } from '@/lib/czas'
 import { przesunDate, type Data } from '@/lib/planer/trwanie'
+import { czyFormularz } from './formularz'
 import type { Kierunek, StanSprawy, WatekZGmaila, WiadomoscMeta } from './typy'
 
 export const DNI_ALARMU = 3
@@ -14,9 +15,10 @@ const AUTOMATY = /^(no-?reply|nie-?odpowiadaj|do-?not-?reply|donotreply|mailer-d
  * Kierunek każdej wiadomości wątku. Nasze są: kontakt@ i inne adresy domeny
  * samorządu (zespół odpowiada też ze swoich skrzynek i aliasów, np. dni.adaptacyjne@).
  * Wyjątek: w wątku bez nikogo z zewnątrz członek zespołu, który go zaczął, pisze
- * do nas - jak każdy inny nadawca.
+ * do nas - jak każdy inny nadawca. Zgłoszenie z formularza (prefiks tematu z
+ * `prefiksy`) to zawsze wiadomość „oni”, choć wysyła je kontakt@.
  */
-export function kierunki(ws: WiadomoscMeta[], nasz: string): Kierunek[] {
+export function kierunki(ws: WiadomoscMeta[], nasz: string, prefiksy: string[] = []): Kierunek[] {
   const n = nasz.toLowerCase()
   const domena = `@${n.split('@')[1]}`
   const adres = (w: WiadomoscMeta) => w.od?.email.toLowerCase() ?? ''
@@ -25,6 +27,7 @@ export function kierunki(ws: WiadomoscMeta[], nasz: string): Kierunek[] {
   const wewnetrzny = ws.every((w) => zespol(adres(w)))
   return ws.map((w) => {
     const e = adres(w)
+    if (prefiksy.length && czyFormularz(w, prefiksy, n)) return 'oni'
     if (e === n) return 'my'
     if (!zespol(e)) return 'oni'
     return wewnetrzny && e === autor ? 'oni' : 'my'
@@ -32,9 +35,9 @@ export function kierunki(ws: WiadomoscMeta[], nasz: string): Kierunek[] {
 }
 
 /** Kierunek jednej wiadomości z kontekstem jej wątku. */
-export function kierunek(w: WiadomoscMeta, nasz: string, watek: WiadomoscMeta[] = [w]): Kierunek {
+export function kierunek(w: WiadomoscMeta, nasz: string, watek: WiadomoscMeta[] = [w], prefiksy: string[] = []): Kierunek {
   const i = watek.indexOf(w)
-  return kierunki(i >= 0 ? watek : [w], nasz)[i >= 0 ? i : 0]
+  return kierunki(i >= 0 ? watek : [w], nasz, prefiksy)[i >= 0 ? i : 0]
 }
 
 export function czyMasowa(w: WiadomoscMeta): boolean {
@@ -60,6 +63,8 @@ export interface KontekstOceny {
   teraz: number
   /** Pierwszy import skrzynki - stare sprawy idą do archiwum. */
   import: boolean
+  /** Prefiksy tematu formularza - takie wiadomości są od nadawcy z Reply-To, nie od nas. */
+  prefiksyFormularza?: string[]
 }
 
 /**
@@ -74,7 +79,7 @@ export function ocenSprawe(
 ): StanSprawy {
   const ws = watek.wiadomosci
   const ostatnia = ws[ws.length - 1]
-  const kier = kierunki(ws, k.nasz)
+  const kier = kierunki(ws, k.nasz, k.prefiksyFormularza)
 
   if (!poprzednia) {
     if (k.pomijana) return { status: 'pominieta', oczekujeOd: null, nowa: false }

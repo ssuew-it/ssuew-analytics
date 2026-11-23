@@ -1,3 +1,4 @@
+import { czyFormularz } from './formularz'
 import type { Adres, Kontakt, Organizacja, WatekZGmaila } from './typy'
 
 /** Skrzynki prywatne nie tworzą organizacji - inaczej „gmail.com” byłby największym partnerem. */
@@ -23,9 +24,14 @@ export function typKontaktu(email: string): 'student' | null {
   return domena(email) === STUDENCI ? 'student' : null
 }
 
-/** Pierwszy adres w wątku inny niż nasz - nadawca albo, gdy zaczęliśmy my, pierwszy odbiorca. */
-export function drugaStrona(w: WatekZGmaila, nasz: string): Adres | null {
+/**
+ * Pierwszy adres w wątku inny niż nasz - nadawca albo, gdy zaczęliśmy my, pierwszy odbiorca.
+ * Wątek z formularza: nadawca z Reply-To pierwszej wiadomości; bez niego `null`.
+ */
+export function drugaStrona(w: WatekZGmaila, nasz: string, prefiksy: string[] = []): Adres | null {
   const n = nasz.toLowerCase()
+  const pierwsza = w.wiadomosci[0]
+  if (pierwsza && prefiksy.length && czyFormularz(pierwsza, prefiksy, n)) return pierwsza.odpowiedzDo
   for (const m of w.wiadomosci) {
     for (const a of [m.od, ...m.do]) if (a && a.email !== n) return a
   }

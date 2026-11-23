@@ -46,6 +46,26 @@ describe('ocenSprawe - odpowiedzi zespołu z innych adresów samorządu', () => 
   })
 })
 
+describe('ocenSprawe - formularz', () => {
+  const PREF = ['[Formularz kontaktowy]', '[Kaizen]']
+  const formularz = (kiedy: number) => m('my', kiedy, { temat: '[Formularz kontaktowy] Pytanie', doTo: [{ email: NASZ, imie: '' }] })
+
+  it('zgłoszenie z formularza czeka na odpowiedź', () => {
+    const s = ocenSprawe(null, w(formularz(TERAZ - 1000)), { ...k, prefiksyFormularza: PREF })
+    expect(s.status).toBe('do-odpowiedzi')
+    expect(s.oczekujeOd).toBe(TERAZ - 1000)
+  })
+
+  it('formularz, potem nasza odpowiedź - czeka na nich', () => {
+    const odp = m('my', TERAZ - 500, { temat: 'Re: [Formularz kontaktowy] Pytanie' })
+    expect(ocenSprawe(null, w(formularz(TERAZ - 1000), odp), { ...k, prefiksyFormularza: PREF }).status).toBe('czeka-na-nich')
+  })
+
+  it('bez prefiksów formularz od kontakt@ jak dawniej jest nasz', () => {
+    expect(ocenSprawe(null, w(formularz(TERAZ - 1000)), k).status).toBe('czeka-na-nich')
+  })
+})
+
 describe('ocenSprawe - automaty', () => {
   it('noreply, powiadomienia i kody systemowe - Do przejrzenia', () => {
     for (const adres of ['nie-odpowiadaj@kurierbtl.pl', 'noreply@firma.pl', 'no-reply@x.pl', 'notifications@vercel.com', 'system@vercel.com', 'mailer-daemon@googlemail.com', 'do-not-reply@bank.pl', 'powiadomienia@usos.pl']) {
