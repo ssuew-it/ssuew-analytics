@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI } from '@/lib/skrzynka/domyslne'
 import { GET as ustawienia, PATCH as zmienUstawienia } from '@/app/api/skrzynka/ustawienia/route'
 import { POST as rozlacz } from '@/app/api/skrzynka/rozlacz/route'
 import { GET as kontakty } from '@/app/api/skrzynka/kontakty/route'
@@ -7,14 +8,17 @@ import { GET as organizacje, PATCH as zmienOrganizacje } from '@/app/api/skrzynk
 const { ktoPyta, dane, rozlaczSkrzynke } = vi.hoisted(() => ({
   ktoPyta: vi.fn(),
   dane: {
-    czytajUstawienia: vi.fn(), zapiszUstawienia: vi.fn(), listaKontaktow: vi.fn(), kartaKontaktu: vi.fn(),
+    czytajUstawienia: vi.fn(), zapiszUstawienia: vi.fn(), listaKontaktow: vi.fn(), kartaKontaktu: vi.fn(), skladZarzadu: vi.fn(),
     listaOrganizacji: vi.fn(), kartaOrganizacji: vi.fn(), zmienOrganizacje: vi.fn(),
   },
   rozlaczSkrzynke: vi.fn(),
 }))
 vi.mock('@/lib/auth/guard', () => ({ ktoPyta: (...a: unknown[]) => ktoPyta(...a) }))
 vi.mock('@/lib/skrzynka/dane', () => dane)
-vi.mock('@/lib/skrzynka/synchronizacja', () => ({ rozlaczSkrzynke: (...a: unknown[]) => rozlaczSkrzynke(...a) }))
+vi.mock('@/lib/skrzynka/synchronizacja', () => ({
+  rozlaczSkrzynke: (...a: unknown[]) => rozlaczSkrzynke(...a),
+  nasz: () => 'kontakt@samorzad.ue.wroc.pl',
+}))
 
 const BAZA = 'https://ssuew-analytics.vercel.app'
 const zadanie = (sciezka: string, body?: unknown) =>
@@ -24,7 +28,28 @@ const U = { stopka: 'S', pomijaneAdresy: [], pomijaneDomeny: [] }
 beforeEach(() => {
   ktoPyta.mockReset().mockResolvedValue({ uid: 'u', email: 'kontakt@samorzad.ue.wroc.pl', rola: 'owner' })
   Object.values(dane).forEach((f) => f.mockReset())
+  dane.skladZarzadu.mockResolvedValue([])
   rozlaczSkrzynke.mockReset()
+})
+
+describe('ustawienia Skrzynki 4', () => {
+  it('PATCH przełączników scala z obecnymi; zespół sprawdzany ze Składem', async () => {
+    const obecne = {
+      ...U, stopkaHtml: '', przelaczniki: DOMYSLNE_PRZELACZNIKI, zespol: [], klasyfikacja: DOMYSLNA_KLASYFIKACJA,
+    }
+    dane.czytajUstawienia.mockResolvedValue(obecne)
+    dane.skladZarzadu.mockResolvedValue(['Jula'])
+    dane.zapiszUstawienia.mockResolvedValue(obecne)
+    expect((await zmienUstawienia(zadanie('/api/skrzynka/ustawienia', { przelaczniki: { trybProbny: false } }))).status).toBe(200)
+    expect(dane.zapiszUstawienia).toHaveBeenLastCalledWith({ przelaczniki: { ...DOMYSLNE_PRZELACZNIKI, trybProbny: false } })
+    await zmienUstawienia(zadanie('/api/skrzynka/ustawienia', { klasyfikacja: { progAdresatow: 7, nadawcy: { 'systemy-ci': ['ci@x.pl'] } } }))
+    expect(dane.zapiszUstawienia).toHaveBeenLastCalledWith({
+      klasyfikacja: { ...DOMYSLNA_KLASYFIKACJA, progAdresatow: 7, nadawcy: { ...DOMYSLNA_KLASYFIKACJA.nadawcy, 'systemy-ci': ['ci@x.pl'] } },
+    })
+    const zla = await zmienUstawienia(zadanie('/api/skrzynka/ustawienia', { zespol: [{ imie: 'Ola', adresy: ['ola@samorzad.ue.wroc.pl'] }] }))
+    expect(zla.status).toBe(400)
+    expect(await zla.json()).toEqual({ error: 'Osoby Ola nie ma w Składzie zarządu.' })
+  })
 })
 
 describe('dostęp', () => {

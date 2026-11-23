@@ -221,7 +221,7 @@ export async function czytajSprawe(id: string): Promise<Sprawa | null> {
  */
 export async function zmienSprawe(
   id: string,
-  z: { status?: Status; przypisana?: string | null; nowa?: boolean },
+  z: { status?: Status; przypisana?: string | null; nowa?: boolean; kategoria?: Kategoria },
   teraz = Date.now(),
 ): Promise<Sprawa | null> {
   const ref = sprawyRef().doc(id)
@@ -231,10 +231,13 @@ export async function zmienSprawe(
     const s = naSprawe(id, d)
     const nowa: Sprawa = {
       ...s,
-      ...(z.przypisana !== undefined ? { przypisana: z.przypisana } : {}),
+      // Każda zmiana przypisania w panelu, także wyczyszczenie, jest ręczna - automat z DW jej nie rusza.
+      ...(z.przypisana !== undefined ? { przypisana: z.przypisana, przypisanaZrodlo: 'reczne' as const } : {}),
       ...(z.nowa !== undefined ? { nowa: z.nowa } : {}),
+      ...(z.kategoria !== undefined ? { kategoria: z.kategoria, kategoriaReczna: true, regula: 'reczna' } : {}),
       zmieniono: teraz,
     }
+    if (z.status) nowa.przekazanie = null
     if (z.status && z.status !== s.status) {
       nowa.status = z.status
       nowa.oczekujeOd = z.status === 'do-odpowiedzi' ? teraz : null

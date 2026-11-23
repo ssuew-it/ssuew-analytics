@@ -107,7 +107,7 @@ vi.mock('@/lib/firebase/admin', () => admin)
 
 import {
   DOMYSLNA_STOPKA, czytajSprawe, czytajSprawy, czytajStan, czytajUstawienia, dodajPomijanie, kartaKontaktu, kartaOrganizacji, kluczListy,
-  RETENCJA_DZIALAN_MS, listaDzialan, usunStareDzialania, zapiszDzialania,
+  RETENCJA_DZIALAN_MS, listaDzialan, wszystkieSprawy, usunStareDzialania, zapiszDzialania,
   liczniki, listaKontaktow, listaOrganizacji, listaSpraw, obrazSkrzynki, pomijane, rozlaczStan, skladZarzadu, usunDaneSkrzynki, uzupelnijKlucze,
   wezDzierzawe, zapiszStan, zapiszUstawienia, zapiszWynik, zmienOrganizacje, zmienSprawe, zwolnijDzierzawe,
 } from '@/lib/skrzynka/dane'
@@ -207,6 +207,34 @@ describe('ustawienia Skrzynki 4', () => {
     })
     await zapiszWynik({ sprawy: [s], kontakty: [], organizacje: [] })
     expect((await czytajSprawy(['t3'])).get('t3')).toEqual(s)
+  })
+})
+
+describe('zmiany ręczne - Skrzynka 4', () => {
+  it('zmienSprawe z przypisaniem ustawia źródło reczne, także przy wyczyszczeniu', async () => {
+    await zapiszWynik({ sprawy: [sprawa('t1', { przypisana: 'Anna', przypisanaZrodlo: 'auto' })], kontakty: [], organizacje: [] })
+    expect(await zmienSprawe('t1', { przypisana: 'Jula' })).toMatchObject({ przypisana: 'Jula', przypisanaZrodlo: 'reczne' })
+    expect(await zmienSprawe('t1', { przypisana: null })).toMatchObject({ przypisana: null, przypisanaZrodlo: 'reczne' })
+  })
+
+  it('zmienSprawe ze statusem czyści przekazanie', async () => {
+    await zapiszWynik({ sprawy: [sprawa('t1', { status: 'w-toku', oczekujeOd: null, przekazanie: { osoba: 'Anna', od: 5 } })], kontakty: [], organizacje: [] })
+    expect(await zmienSprawe('t1', { status: 'zalatwiona' })).toMatchObject({ status: 'zalatwiona', przekazanie: null })
+  })
+
+  it('zmienSprawe bez statusu zostawia przekazanie', async () => {
+    await zapiszWynik({ sprawy: [sprawa('t1', { status: 'w-toku', oczekujeOd: null, przekazanie: { osoba: 'Anna', od: 5 } })], kontakty: [], organizacje: [] })
+    expect(await zmienSprawe('t1', { nowa: false })).toMatchObject({ przekazanie: { osoba: 'Anna', od: 5 } })
+  })
+
+  it('zmienSprawe z kategorią ustawia kategoriaReczna i regułę reczna', async () => {
+    await zapiszWynik({ sprawy: [sprawa('t1', { kategoria: 'nieokreslona', regula: '10-reszta' })], kontakty: [], organizacje: [] })
+    expect(await zmienSprawe('t1', { kategoria: 'promocja' })).toMatchObject({ kategoria: 'promocja', kategoriaReczna: true, regula: 'reczna' })
+  })
+
+  it('wszystkieSprawy czyta całą kolekcję', async () => {
+    await zapiszWynik({ sprawy: [sprawa('t1'), sprawa('t2')], kontakty: [], organizacje: [] })
+    expect((await wszystkieSprawy()).map((s) => s.id).sort()).toEqual(['t1', 't2'])
   })
 })
 

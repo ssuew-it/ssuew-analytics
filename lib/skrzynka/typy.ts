@@ -242,6 +242,7 @@ export interface ZmianaSprawy {
   status?: Status
   przypisana?: string | null
   pomin?: 'adres' | 'domena'
+  kategoria?: Kategoria
 }
 
 /** Spec §2: załączniki odpowiedzi łącznie do 4 MB - żądanie do funkcji Vercela ma limit 4,5 MB. */

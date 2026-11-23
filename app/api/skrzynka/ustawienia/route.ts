@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { tylkoWlasciciel } from '@/lib/asystent/tylkoWlasciciel'
-import { czytajUstawienia, zapiszUstawienia } from '@/lib/skrzynka/dane'
-import { TYLKO_WLASCICIEL } from '@/lib/skrzynka/typy'
+import { czytajUstawienia, skladZarzadu, zapiszUstawienia } from '@/lib/skrzynka/dane'
+import { nasz } from '@/lib/skrzynka/synchronizacja'
+import { TYLKO_WLASCICIEL, type UstawieniaSkrzynki } from '@/lib/skrzynka/typy'
 import { sprawdzUstawienia } from '@/lib/skrzynka/zmiana'
 
 export const runtime = 'nodejs'
@@ -25,10 +26,27 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const { odmowa } = await tylkoWlasciciel(req, TYLKO_WLASCICIEL)
   if (odmowa) return odmowa
-  const w = sprawdzUstawienia(await req.json().catch(() => null))
-  if ('blad' in w) return NextResponse.json({ error: w.blad }, { status: 400 })
   try {
-    return NextResponse.json(await zapiszUstawienia(w.zmiana))
+    const w = sprawdzUstawienia(await req.json().catch(() => null), { sklad: await skladZarzadu().catch(() => []), nasz: nasz() })
+    if ('blad' in w) return NextResponse.json({ error: w.blad }, { status: 400 })
+    const { przelaczniki, klasyfikacja, ...reszta } = w.zmiana
+    const obecne = przelaczniki || klasyfikacja ? await czytajUstawienia() : null
+    // Przełączniki i reguły przychodzą częściowo - scalamy z obecnymi, żeby zapis nie zgubił pozostałych.
+    const pelna: Partial<UstawieniaSkrzynki> = {
+      ...reszta,
+      ...(przelaczniki && obecne ? { przelaczniki: { ...obecne.przelaczniki, ...przelaczniki } } : {}),
+      ...(klasyfikacja && obecne
+        ? {
+            klasyfikacja: {
+              ...obecne.klasyfikacja,
+              ...klasyfikacja,
+              nadawcy: { ...obecne.klasyfikacja.nadawcy, ...klasyfikacja.nadawcy },
+              etykiety: { ...obecne.klasyfikacja.etykiety, ...klasyfikacja.etykiety },
+            },
+          }
+        : {}),
+    }
+    return NextResponse.json(await zapiszUstawienia(pelna))
   } catch (e) {
     return blad(e)
   }

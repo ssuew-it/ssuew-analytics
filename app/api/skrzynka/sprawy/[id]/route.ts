@@ -62,6 +62,7 @@ export async function PATCH(req: NextRequest, { params }: Kontekst) {
     const zmiana = {
       ...(z.pomin ? { status: 'pominieta' as const } : z.status ? { status: z.status } : {}),
       ...(z.przypisana !== undefined ? { przypisana: z.przypisana } : {}),
+      ...(z.kategoria !== undefined ? { kategoria: z.kategoria } : {}),
     }
     // Sprawa mogła zniknąć między odczytem a transakcją (Rozłącz z usuwaniem danych).
     const nowa = await zmienSprawe(id, zmiana)

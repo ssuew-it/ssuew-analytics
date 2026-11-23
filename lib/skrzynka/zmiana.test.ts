@@ -40,6 +40,63 @@ describe('sprawdzUstawienia', () => {
   })
 })
 
+describe('sprawdzUstawienia - Skrzynka 4', () => {
+  const K = { sklad: SKLAD, nasz: 'kontakt@samorzad.ue.wroc.pl' }
+  const osoba = (n: object = {}) => ({ imie: 'Jula', adresy: [' Jula@Samorzad.ue.wroc.pl '], obszary: ['Juwenalia'], kategorie: ['studenci'], ...n })
+
+  it('przełączniki: częściowa zmiana; etykiety, autozwrotka i szkice zablokowane do swoich etapów', () => {
+    expect(sprawdzUstawienia({ przelaczniki: { trybProbny: false } }, K)).toEqual({ zmiana: { przelaczniki: { trybProbny: false } } })
+    expect(sprawdzUstawienia({ przelaczniki: { etykiety: true } }, K)).toEqual({ blad: 'Zapis etykiet będzie dostępny od etapu E3.' })
+    expect(sprawdzUstawienia({ przelaczniki: { autozwrotka: true } }, K)).toEqual({ blad: 'Autozwrotka będzie dostępna od etapu E4.' })
+    expect(sprawdzUstawienia({ przelaczniki: { szkice: true } }, K)).toEqual({ blad: 'Szkice w Gmailu będą dostępne od etapu E7.' })
+    expect(sprawdzUstawienia({ przelaczniki: { etykiety: false } }, K)).toEqual({ zmiana: { przelaczniki: { etykiety: false } } })
+    expect(sprawdzUstawienia({ przelaczniki: { trybProbny: 'nie' } }, K)).toEqual({ blad: 'Niepoprawne przełączniki' })
+    expect(sprawdzUstawienia({ przelaczniki: { turbo: true } }, K)).toEqual({ blad: 'Niepoprawne przełączniki' })
+  })
+
+  it('zespół: poprawny zapis z adresami małymi literami', () => {
+    expect(sprawdzUstawienia({ zespol: [osoba()] }, K)).toEqual({
+      zmiana: { zespol: [{ imie: 'Jula', adresy: ['jula@samorzad.ue.wroc.pl'], obszary: ['Juwenalia'], kategorie: ['studenci'] }] },
+    })
+  })
+
+  it('zespół: imię spoza Składu, adres spoza domeny, kontakt@, adres u dwóch osób, zła kategoria', () => {
+    expect(sprawdzUstawienia({ zespol: [osoba({ imie: 'Ola' })] }, K)).toEqual({ blad: 'Osoby Ola nie ma w Składzie zarządu.' })
+    expect(sprawdzUstawienia({ zespol: [osoba({ adresy: ['jula@gmail.com'] })] }, K)).toEqual({
+      blad: 'Adres jula@gmail.com nie jest w domenie samorzad.ue.wroc.pl.',
+    })
+    expect(sprawdzUstawienia({ zespol: [osoba({ adresy: ['kontakt@samorzad.ue.wroc.pl'] })] }, K)).toEqual({
+      blad: 'Adresu kontakt@ nie przypisuj osobie - to skrzynka całego samorządu.',
+    })
+    expect(sprawdzUstawienia({ zespol: [osoba(), osoba({ imie: 'Kuba' })] }, K)).toEqual({
+      blad: 'Adres jula@samorzad.ue.wroc.pl jest już przypisany do Jula.',
+    })
+    expect(sprawdzUstawienia({ zespol: [osoba({ kategorie: ['systemy-ci'] })] }, K)).toEqual({ blad: 'Niepoprawny Zespół' })
+    expect(sprawdzUstawienia({ zespol: [osoba({ adresy: [] })] }, K)).toEqual({ blad: 'Osoba Jula potrzebuje co najmniej jednego adresu.' })
+  })
+
+  it('klasyfikacja: listy bez pustych pozycji, próg 2-50, etykiety po kategorii', () => {
+    expect(sprawdzUstawienia({ klasyfikacja: { slowaOferty: ['oferta', ' ', 'Oferta handlowa '], progAdresatow: 6 } }, K)).toEqual({
+      zmiana: { klasyfikacja: { slowaOferty: ['oferta', 'Oferta handlowa'], progAdresatow: 6 } },
+    })
+    expect(sprawdzUstawienia({ klasyfikacja: { progAdresatow: 1 } }, K)).toEqual({ blad: 'Próg adresatów musi być liczbą od 2 do 50.' })
+    expect(sprawdzUstawienia({ klasyfikacja: { etykiety: { studenci: 'CRM/4 Studenci' } } }, K)).toEqual({
+      zmiana: { klasyfikacja: { etykiety: { studenci: 'CRM/4 Studenci' } } },
+    })
+    expect(sprawdzUstawienia({ klasyfikacja: { etykiety: { zla: 'x' } } }, K)).toEqual({ blad: 'Niepoprawne reguły kategorii' })
+    expect(sprawdzUstawienia({ klasyfikacja: { nadawcy: { 'systemy-ci': ['Notifications@GitHub.com'] } } }, K)).toEqual({
+      zmiana: { klasyfikacja: { nadawcy: { 'systemy-ci': ['notifications@github.com'] } } },
+    })
+  })
+})
+
+describe('sprawdzZmiane - kategoria', () => {
+  it('kategoria z listy przechodzi, nieznana nie', () => {
+    expect(sprawdzZmiane({ kategoria: 'promocja' }, SKLAD)).toEqual({ kategoria: 'promocja' })
+    expect(sprawdzZmiane({ kategoria: 'zla' }, SKLAD)).toBeNull()
+  })
+})
+
 describe('sprawdzUstawienia - stopka HTML', () => {
   it('czyszczona ze skryptów i zdarzeń; pusta usuwa stopkę; limit długości', () => {
     expect(sprawdzUstawienia({ stopkaHtml: '<p onclick="x()">Mikołaj</p><script>alert(1)</script><img src="https://a.pl/l.png">' }))
