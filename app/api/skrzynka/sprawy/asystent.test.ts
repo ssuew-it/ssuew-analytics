@@ -4,11 +4,14 @@ import { BladAsystenta } from '@/lib/asystent/gemini'
 import { BladSkrzynki } from '@/lib/skrzynka/google'
 import { INSTRUKCJE } from '@/lib/skrzynka/asystent'
 
-const { ktoPyta, czytajSprawe, watekPelny, zapytajGemini } = vi.hoisted(() => ({
-  ktoPyta: vi.fn(), czytajSprawe: vi.fn(), watekPelny: vi.fn(), zapytajGemini: vi.fn(),
+const { ktoPyta, czytajSprawe, czytajUstawienia, watekPelny, zapytajGemini } = vi.hoisted(() => ({
+  ktoPyta: vi.fn(), czytajSprawe: vi.fn(), czytajUstawienia: vi.fn(), watekPelny: vi.fn(), zapytajGemini: vi.fn(),
 }))
 vi.mock('@/lib/auth/guard', () => ({ ktoPyta: (...a: unknown[]) => ktoPyta(...a) }))
-vi.mock('@/lib/skrzynka/dane', () => ({ czytajSprawe: (...a: unknown[]) => czytajSprawe(...a) }))
+vi.mock('@/lib/skrzynka/dane', () => ({
+  czytajSprawe: (...a: unknown[]) => czytajSprawe(...a),
+  czytajUstawienia: (...a: unknown[]) => czytajUstawienia(...a),
+}))
 vi.mock('@/lib/skrzynka/synchronizacja', () => ({
   klientGmaila: async () => ({ watekPelny: (...a: unknown[]) => watekPelny(...a) }),
   zRozlaczeniem: <T,>(f: () => Promise<T>) => f(),
@@ -38,9 +41,19 @@ beforeEach(() => {
   czytajSprawe.mockReset().mockResolvedValue({ id: 't1', temat: 'Stoisko na Juwenaliach' })
   watekPelny.mockReset().mockResolvedValue(WATEK)
   zapytajGemini.mockReset()
+  czytajUstawienia.mockReset().mockResolvedValue({ przelaczniki: { asystent: true } })
 })
 
 describe('asystent sprawy', () => {
+  it('asystent wyłączony: POST daje 403 i nie woła Gemini', async () => {
+    czytajUstawienia.mockResolvedValue({ przelaczniki: { asystent: false } })
+    const r = await asystent(zadanie({ tryb: 'szkic' }), p)
+    expect(r.status).toBe(403)
+    expect(await r.json()).toEqual({ error: 'Asystent skrzynki jest wyłączony w Ustawieniach.' })
+    expect(zapytajGemini).not.toHaveBeenCalled()
+    expect(watekPelny).not.toHaveBeenCalled()
+  })
+
   it('bez sesji 401, zarząd 403 - nic nie idzie do Gemini', async () => {
     ktoPyta.mockResolvedValue(null)
     expect((await asystent(zadanie({ tryb: 'szkic' }), p)).status).toBe(401)

@@ -42,7 +42,7 @@ beforeEach(() => {
   Object.values(g).forEach((f) => f.mockReset())
   wyslijOdpowiedz.mockReset()
   dane.skladZarzadu.mockResolvedValue(['Jula'])
-  dane.czytajUstawienia.mockResolvedValue({ stopka: 'Stopka', pomijaneAdresy: [], pomijaneDomeny: [] })
+  dane.czytajUstawienia.mockResolvedValue({ stopka: 'Stopka', pomijaneAdresy: [], pomijaneDomeny: [], przelaczniki: { asystent: true } })
 })
 
 describe('dostęp', () => {

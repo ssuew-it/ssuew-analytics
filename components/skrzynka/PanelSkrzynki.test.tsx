@@ -142,6 +142,15 @@ describe('PanelSkrzynki', () => {
     expect(screen.queryByText('widok t1')).toBeNull()
   })
 
+  it('Dociągnij przy wyłączonej synchronizacji mówi to wprost', async () => {
+    klient.synchronizuj.mockResolvedValueOnce({ stan: 'wylaczona' })
+    panel()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Dociągnij' }))
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent('Synchronizacja jest wyłączona w Ustawieniach.')
+  })
+
   it('Dociągnij - synchronizacja i odświeżenie; błąd widać', async () => {
     klient.synchronizuj.mockResolvedValueOnce({ stan: 'zrobione', watki: 2 })
     panel()

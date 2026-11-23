@@ -180,6 +180,7 @@ export interface LicznikiSkrzynki {
 export type WynikSynchronizacji =
   | { stan: 'zrobione'; watki: number }
   | { stan: 'zajete' }
+  | { stan: 'wylaczona' }
   | { stan: 'niepolaczona' }
   | { stan: 'rozlaczona' }
 
@@ -222,6 +223,8 @@ export interface SzczegolySprawy {
   stopka: string
   /** Stopka HTML z Ustawień - pusta, gdy nie ustawiona. */
   stopkaHtml: string
+  /** Przełącznik `asystent` - wyłączony: Streść i Szkic nieaktywne. */
+  asystent: boolean
 }
 
 /** Ręczna zmiana sprawy z panelu. `pomin` = Pominięta + nadawca (adres albo domena) na listę „zawsze pomijaj”. */

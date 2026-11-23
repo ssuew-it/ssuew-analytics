@@ -13,12 +13,14 @@ import { MAKS_ZALACZNIKOW, type Sprawa } from '@/lib/skrzynka/typy'
  * Szkic od D.E.C.K. tylko wpisuje tekst do okna; miejsca do uzupełnienia
  * blokują wysyłkę, dopóki ich nie zastąpisz.
  */
-export function OknoOdpowiedzi({ sprawaId, adresat, stopka, stopkaHtml = '', onWyslano }: {
+export function OknoOdpowiedzi({ sprawaId, adresat, stopka, stopkaHtml = '', asystent = true, onWyslano }: {
   sprawaId: string
   adresat: string | null
   stopka: string
   /** Stopka HTML z Ustawień - ma pierwszeństwo w podglądzie (mail idzie wtedy też jako HTML). */
   stopkaHtml?: string
+  /** Przełącznik `asystent` z Ustawień - wyłączony: przycisk szkicu nieaktywny. */
+  asystent?: boolean
   onWyslano: (s: Sprawa) => void
 }) {
   const [tekst, setTekst] = useState('')
@@ -128,7 +130,13 @@ export function OknoOdpowiedzi({ sprawaId, adresat, stopka, stopkaHtml = '', onW
       {luki && <p className="text-deck-danger">Uzupełnij miejsca {LUKA} przed wysłaniem.</p>}
       {blad && <p role="alert" className="text-deck-danger">{blad}</p>}
       <div className="flex flex-wrap gap-1.5">
-        <button type="button" onClick={szkic} disabled={trwa || pisze} className={przycisk}>
+        <button
+          type="button"
+          onClick={szkic}
+          disabled={trwa || pisze || !asystent}
+          title={asystent ? undefined : 'Asystent wyłączony w Ustawieniach'}
+          className={przycisk}
+        >
           <Sparkles size={12} aria-hidden="true" />
           {pisze ? 'Piszę szkic…' : 'Szkic odpowiedzi'}
         </button>

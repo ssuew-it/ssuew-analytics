@@ -3,7 +3,7 @@ import { tylkoWlasciciel } from '@/lib/asystent/tylkoWlasciciel'
 import { BladAsystenta, komunikatBledu as komunikatAsystenta, zapytajGemini } from '@/lib/asystent/gemini'
 import { tresciNotatek } from '@/lib/asystent/pamiecDane'
 import { INSTRUKCJE, sprawdzTryb, tekstWatku, wiadomoscAsystenta } from '@/lib/skrzynka/asystent'
-import { czytajSprawe } from '@/lib/skrzynka/dane'
+import { czytajSprawe, czytajUstawienia } from '@/lib/skrzynka/dane'
 import { BladSkrzynki, komunikatBledu } from '@/lib/skrzynka/google'
 import { klientGmaila, nasz, zRozlaczeniem } from '@/lib/skrzynka/synchronizacja'
 import { odczytajWatekPelny } from '@/lib/skrzynka/tresc'
@@ -26,6 +26,11 @@ export async function POST(req: NextRequest, { params }: Kontekst) {
   const { id } = await params
   const tryb = sprawdzTryb(await req.json().catch(() => null))
   if (!tryb) return NextResponse.json({ error: 'Nieznany tryb asystenta' }, { status: 400 })
+  // Przełącznik `asystent` (Skrzynka 4 §7.1) blokuje model na serwerze, nie tylko w przycisku.
+  const ustawienia = await czytajUstawienia().catch(() => null)
+  if (ustawienia && !ustawienia.przelaczniki.asystent) {
+    return NextResponse.json({ error: 'Asystent skrzynki jest wyłączony w Ustawieniach.' }, { status: 403 })
+  }
   try {
     const s = await czytajSprawe(id)
     if (!s) return NextResponse.json({ error: 'Nie ma takiej sprawy' }, { status: 404 })

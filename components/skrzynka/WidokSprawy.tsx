@@ -117,7 +117,13 @@ export function WidokSprawy({ id, sklad, email, onZmiana, onZamknij }: {
         </div>
         <div className="flex flex-wrap gap-1.5">
           {dane.wiadomosci.length > 0 && (
-            <button type="button" onClick={strescz} disabled={mysli} className={`${przycisk} inline-flex items-center gap-1`}>
+            <button
+              type="button"
+              onClick={strescz}
+              disabled={mysli || !dane.asystent}
+              title={dane.asystent ? undefined : 'Asystent wyłączony w Ustawieniach'}
+              className={`${przycisk} inline-flex items-center gap-1`}
+            >
               <Sparkles size={12} aria-hidden="true" />
               {mysli ? 'Streszczam…' : 'Streść'}
             </button>
@@ -214,7 +220,7 @@ export function WidokSprawy({ id, sklad, email, onZmiana, onZamknij }: {
         ))}
       </ol>
       {dane.wiadomosci.length > 0 && (
-        <OknoOdpowiedzi key={s.id} sprawaId={s.id} adresat={dane.adresat} stopka={dane.stopka} stopkaHtml={dane.stopkaHtml} onWyslano={poWyslaniu} />
+        <OknoOdpowiedzi key={s.id} sprawaId={s.id} adresat={dane.adresat} stopka={dane.stopka} stopkaHtml={dane.stopkaHtml} asystent={dane.asystent} onWyslano={poWyslaniu} />
       )}
     </section>
   )

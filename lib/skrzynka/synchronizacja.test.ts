@@ -1,7 +1,7 @@
-import { PUSTE_POLA_SPRAWY } from '@/lib/skrzynka/domyslne'
+import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI, PUSTE_POLA_SPRAWY } from '@/lib/skrzynka/domyslne'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { WatekApi } from '@/lib/skrzynka/naglowki'
-import type { Sprawa } from '@/lib/skrzynka/typy'
+import type { Sprawa, UstawieniaSkrzynki } from '@/lib/skrzynka/typy'
 
 // vi.mock jest wynoszony nad importy - zaślepki muszą powstać w vi.hoisted, inaczej fabryka trafi na niezainicjowane stałe.
 const { dane, g, wymienKod, utworzonyZ, odwolajToken } = vi.hoisted(() => ({
@@ -52,6 +52,12 @@ function watek(id: string, wiadomosci: [od: string, kiedy: number, doKogo?: stri
   }
 }
 
+const USTAWIENIA: UstawieniaSkrzynki = {
+  stopka: '-- \nSSUEW', stopkaHtml: '', pomijaneAdresy: [], pomijaneDomeny: [],
+  przelaczniki: DOMYSLNE_PRZELACZNIKI, zespol: [], klasyfikacja: DOMYSLNA_KLASYFIKACJA,
+}
+const wylaczona = { ...USTAWIENIA, przelaczniki: { ...DOMYSLNE_PRZELACZNIKI, synchronizacja: false } }
+
 const stan = (n: object = {}) => ({
   email: NASZ, token: 'enc:refresh', historyId: '100', watchWygasa: null, ostatniaSynchronizacja: null,
   dzierzawaDo: 0, doPowtorki: false, polaczona: true, import: { trwa: false, zrobione: 0, razem: 0, strona: null }, ...n,
@@ -70,6 +76,7 @@ beforeEach(() => {
   dane.czytajStan.mockResolvedValue(stan())
   dane.wezDzierzawe.mockResolvedValue(true)
   dane.zwolnijDzierzawe.mockResolvedValue(false)
+  dane.czytajUstawienia.mockResolvedValue(USTAWIENIA)
 })
 afterEach(() => vi.unstubAllEnvs())
 
@@ -139,6 +146,13 @@ describe('przetworzWatki', () => {
 })
 
 describe('synchronizuj', () => {
+  it('synchronizuj przy wyłączonej synchronizacji nie dotyka Gmaila', async () => {
+    dane.czytajUstawienia.mockResolvedValue(wylaczona)
+    expect(await synchronizuj(TERAZ)).toEqual({ stan: 'wylaczona' })
+    expect(g.historia).not.toHaveBeenCalled()
+    expect(dane.wezDzierzawe).not.toHaveBeenCalled()
+  })
+
   it('niepołączona albo zajęta - nic nie robi', async () => {
     dane.czytajStan.mockResolvedValueOnce(null)
     expect(await synchronizuj(TERAZ)).toEqual({ stan: 'niepolaczona' })
@@ -190,6 +204,12 @@ describe('synchronizuj', () => {
 })
 
 describe('importujStrone', () => {
+  it('importujStrone przy wyłączonej synchronizacji rzuca wylaczona', async () => {
+    dane.czytajUstawienia.mockResolvedValue(wylaczona)
+    await expect(importujStrone(null, TERAZ)).rejects.toMatchObject({ rodzaj: 'wylaczona' })
+    expect(g.listaWatkow).not.toHaveBeenCalled()
+  })
+
   it('strona po stronie; stare wątki do archiwum; postęp w stanie', async () => {
     g.listaWatkow.mockResolvedValueOnce({ threads: [{ id: 'stary' }, { id: 'nowy' }], nextPageToken: 'p2', resultSizeEstimate: 230 })
     g.watek.mockImplementation(async (id: string) => watek(id, [['anna@firma.pl', id === 'stary' ? TERAZ - 40 * 86_400_000 : TERAZ - 86_400_000]]))

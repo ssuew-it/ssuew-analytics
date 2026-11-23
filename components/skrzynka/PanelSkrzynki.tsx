@@ -115,8 +115,9 @@ export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz 
     setTrwa(true)
     setBladDociagania(null)
     try {
-      await klientSkrzynki.synchronizuj()
-      poZmianie()
+      const w = await klientSkrzynki.synchronizuj()
+      if (w.stan === 'wylaczona') setBladDociagania('Synchronizacja jest wyłączona w Ustawieniach.')
+      else poZmianie()
     } catch (e) {
       setBladDociagania((e as Error).message)
     } finally {

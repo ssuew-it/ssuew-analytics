@@ -32,6 +32,7 @@ const D = (n: Partial<Sprawa> = {}): SzczegolySprawy => ({
   adresat: 'anna@firma.pl',
   stopka: '-- \nSamorząd Studentów UEW',
   stopkaHtml: '',
+  asystent: true,
 })
 
 async function widok(d: SzczegolySprawy = D()) {
@@ -47,6 +48,16 @@ async function widok(d: SzczegolySprawy = D()) {
 beforeEach(() => Object.values(klient).forEach((f) => f.mockReset()))
 
 describe('WidokSprawy', () => {
+  it('asystent wyłączony: Streść i Szkic odpowiedzi nieaktywne z wyjaśnieniem', async () => {
+    await widok({ ...D(), asystent: false })
+    const strescz = screen.getByRole('button', { name: 'Streść' })
+    expect(strescz).toBeDisabled()
+    expect(strescz).toHaveAttribute('title', 'Asystent wyłączony w Ustawieniach')
+    const szkic = screen.getByRole('button', { name: 'Szkic odpowiedzi' })
+    expect(szkic).toBeDisabled()
+    expect(szkic).toHaveAttribute('title', 'Asystent wyłączony w Ustawieniach')
+  })
+
   it('nagłówek, link do Gmaila, wiadomości: HTML w izolowanej ramce, tekst jako tekst, załącznik do pobrania', async () => {
     await widok()
     expect(klient.sprawa).toHaveBeenCalledWith('t1')

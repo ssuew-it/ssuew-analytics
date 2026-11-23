@@ -6,7 +6,7 @@ vi.mock('@/lib/gas/client', () => ({ gasList: vi.fn() }))
 vi.mock('@/lib/firebase/admin', () => ({
   odprawaRef: vi.fn(), propozycjeRef: vi.fn(), semestrRef: vi.fn(), wydarzeniaRef: vi.fn(), ustawieniaRef: vi.fn(),
 }))
-const skrzynka = vi.hoisted(() => ({ liczniki: vi.fn(), obrazSkrzynki: vi.fn() }))
+const skrzynka = vi.hoisted(() => ({ liczniki: vi.fn(), obrazSkrzynki: vi.fn(), czytajUstawienia: vi.fn() }))
 vi.mock('@/lib/skrzynka/dane', () => skrzynka)
 const dziennik = vi.hoisted(() => ({ czytajKsiege: vi.fn() }))
 vi.mock('@/lib/dziennik/dane', () => dziennik)
@@ -74,6 +74,7 @@ describe('pobierzObrazOrbity', () => {
 })
 
 describe('pobierzObrazSkrzynki', () => {
+  beforeEach(() => skrzynka.czytajUstawienia.mockResolvedValue({ przelaczniki: { asystent: true } }))
   const OBRAZ = { liczby: { doOdpowiedzi: 1, poTerminie: 0, doPrzejrzenia: 0, czekaNaNich: 0, wToku: 0 }, poTerminie: [], aktywneOrganizacje: [] }
 
   it('liczniki z kokpitu albo pobrane na miejscu', async () => {
@@ -85,6 +86,14 @@ describe('pobierzObrazSkrzynki', () => {
     skrzynka.liczniki.mockResolvedValue(l)
     await pobierzObrazSkrzynki(6)
     expect(skrzynka.liczniki).toHaveBeenCalledWith(6)
+  })
+
+  it('asystent skrzynki wyłączony - sekcja null, bez liczników', async () => {
+    skrzynka.czytajUstawienia.mockResolvedValueOnce({ przelaczniki: { asystent: false } })
+    skrzynka.liczniki.mockClear()
+    skrzynka.obrazSkrzynki.mockClear()
+    expect(await pobierzObrazSkrzynki(8)).toBeNull()
+    expect(skrzynka.obrazSkrzynki).not.toHaveBeenCalled()
   })
 
   it('błąd liczników - null zamiast wyjątku', async () => {

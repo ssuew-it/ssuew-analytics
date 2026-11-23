@@ -7,7 +7,7 @@ import type { Wydarzenie } from '@/lib/planer/typy'
 import type { Czlonek, Kohorta, KpiMetric, Projekt, Rekrutacja } from '@/types'
 import type { Rola } from '@/lib/auth/role'
 import type { WynikStrony } from '@/lib/strony/model'
-import { liczniki, obrazSkrzynki } from '@/lib/skrzynka/dane'
+import { czytajUstawienia, liczniki, obrazSkrzynki } from '@/lib/skrzynka/dane'
 import type { LicznikiSkrzynki, ObrazSkrzynki } from '@/lib/skrzynka/typy'
 import { czytajKsiege } from '@/lib/dziennik/dane'
 import { obrazDziennika, type PozycjaDziennikaAsystenta } from '@/lib/dziennik/obraz'
@@ -113,7 +113,10 @@ export function pobierzObrazOrbity(dzis: Data): Promise<ObrazOrbity | null> {
  * błędzie sekcja jest `null`, a odprawa i czat działają dalej. Kokpit podaje
  * liczniki, które i tak pobrał dla kafelka.
  */
-export function pobierzObrazSkrzynki(teraz: number, l?: Promise<LicznikiSkrzynki | null>): Promise<ObrazSkrzynki | null> {
+export async function pobierzObrazSkrzynki(teraz: number, l?: Promise<LicznikiSkrzynki | null>): Promise<ObrazSkrzynki | null> {
+  // Przełącznik `asystent` (Skrzynka 4 §7.1) wyłącza też sekcję skrzynki w odprawie i czacie.
+  const u = await czytajUstawienia().catch(() => null)
+  if (u && !u.przelaczniki.asystent) return null
   return (l ?? liczniki(teraz))
     .then((x) => obrazSkrzynki(teraz, x))
     .catch((e) => {

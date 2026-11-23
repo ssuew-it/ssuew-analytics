@@ -9,7 +9,8 @@ import { przygotujOdpowiedz, zbudujMail, type PlikWysylki } from './mime'
 import { odczytajWatek } from './naglowki'
 import { domena, drugaStrona, kontaktZAdresu, organizacjaZEmaila } from './kontakty'
 import { kierunek, ocenSprawe } from './statusy'
-import { WERSJA_DANYCH, type Kontakt, type Organizacja, type Sprawa, type WatekZGmaila, type WynikSynchronizacji } from './typy'
+import { DOMYSLNE_PRZELACZNIKI } from './domyslne'
+import { WERSJA_DANYCH, type Przelaczniki, type Kontakt, type Organizacja, type Sprawa, type WatekZGmaila, type WynikSynchronizacji } from './typy'
 
 export const ZAPYTANIE_IMPORTU = 'newer_than:365d'
 const RUNDY = 3
@@ -29,6 +30,11 @@ function temat(): string {
 }
 
 const gmailZeStanu = (s: StanSkrzynki) => utworzGmail(odszyfruj(s.token))
+
+/** Przełączniki z Ustawień; nieczytelne - wartości bezpieczne (synchronizacja działa, tryb próbny włączony). */
+export async function przelaczniki(): Promise<Przelaczniki> {
+  return (await czytajUstawienia().catch(() => null))?.przelaczniki ?? DOMYSLNE_PRZELACZNIKI
+}
 
 /** Kilka zapytań do Gmaila naraz, ale nie sto - limit Gmail API liczy się na minutę. */
 async function poKilka<T, W>(lista: T[], f: (x: T) => Promise<W>): Promise<W[]> {
@@ -159,6 +165,7 @@ async function zmienioneWatki(g: Gmail, od: string): Promise<{ ids: string[]; no
 
 /** Jedyna droga zmian w bazie poza importem. Woła ją push, cron, wejście do panelu i „Dociągnij”. */
 export async function synchronizuj(teraz = Date.now()): Promise<WynikSynchronizacji> {
+  if (!(await przelaczniki()).synchronizacja) return { stan: 'wylaczona' }
   const stan = await czytajStan()
   if (!stan?.polaczona || !stan.historyId) return { stan: 'niepolaczona' }
   if (!(await wezDzierzawe(teraz))) return { stan: 'zajete' }
@@ -191,6 +198,7 @@ export async function importujStrone(
   strona: string | null,
   teraz = Date.now(),
 ): Promise<{ nastepnaStrona: string | null; zrobione: number; razem: number }> {
+  if (!(await przelaczniki()).synchronizacja) throw new BladSkrzynki('wylaczona', 'Synchronizacja wyłączona w Ustawieniach')
   const stan = await czytajStan()
   if (!stan?.polaczona) throw new BladSkrzynki('rozlaczona', 'Skrzynka nie jest połączona')
   return zRozlaczeniem(async () => {

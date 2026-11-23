@@ -25,7 +25,7 @@ const czyLimit = (status: number, tresc: string) =>
 const czekaj = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export type RodzajBledu =
-  | 'rozlaczona' | 'historia-za-stara' | 'brak-watku' | 'limit' | 'konfiguracja' | 'brak-zgody' | 'brak-adresata' | 'inny'
+  | 'rozlaczona' | 'historia-za-stara' | 'brak-watku' | 'limit' | 'konfiguracja' | 'brak-zgody' | 'brak-adresata' | 'wylaczona' | 'inny'
 
 export class BladSkrzynki extends Error {
   readonly rodzaj: RodzajBledu
@@ -44,6 +44,7 @@ export function komunikatBledu(e: unknown): { status: number; error: string } {
   if (e instanceof BladSkrzynki && e.rodzaj === 'brak-zgody') {
     return { status: 403, error: 'Skrzynka nie ma zgody na wysyłkę - w Ustawieniach rozłącz ją i połącz ponownie, zaznaczając wszystkie uprawnienia.' }
   }
+  if (e instanceof BladSkrzynki && e.rodzaj === 'wylaczona') return { status: 409, error: 'Synchronizacja jest wyłączona w Ustawieniach skrzynki.' }
   if (e instanceof BladSkrzynki && e.rodzaj === 'brak-adresata') return { status: 400, error: 'W tym wątku nie ma do kogo odpowiedzieć - napisz z Gmaila.' }
   console.error('[skrzynka]', e)
   return { status: 502, error: 'Gmail nie odpowiedział - spróbuj ponownie.' }
