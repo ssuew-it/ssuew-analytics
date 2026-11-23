@@ -1,6 +1,6 @@
 import { dzisWarszawa } from '@/lib/czas'
 import { poTerminie } from './statusy'
-import type { Sprawa, Status, TypOrganizacji, Zalacznik } from './typy'
+import type { Kategoria, Sprawa, Status, TypOrganizacji, Zalacznik } from './typy'
 
 export const ETYKIETY_STATUSOW: Record<Status, string> = {
   'do-odpowiedzi': 'Do odpowiedzi',
@@ -18,6 +18,21 @@ export const ETYKIETY_TYPOW: Record<TypOrganizacji, string> = {
   'organizacja-studencka': 'Organizacja studencka',
   media: 'Media',
   inne: 'Inne',
+}
+
+/** Krótkie nazwy kategorii w panelu (Skrzynka 4). */
+export const ETYKIETY_KATEGORII: Record<Kategoria, string> = {
+  uczelnia: 'uczelnia',
+  promocja: 'promocja',
+  oferta: 'oferta',
+  studenci: 'studenci',
+  nieokreslona: 'bez kategorii',
+  wewnetrzna: 'wewnętrzna',
+  'systemy-ci': 'GitHub',
+  'systemy-kody': 'kody',
+  'systemy-google': 'Google',
+  newsletter: 'newsletter',
+  'blad-doreczenia': 'zwrot',
 }
 
 /** Kolejność zakładek: od tego, co wymaga ruchu, do archiwum. */

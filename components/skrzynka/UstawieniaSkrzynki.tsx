@@ -5,6 +5,12 @@ import { X } from 'lucide-react'
 import { bezpiecznyHtml } from '@/lib/skrzynka/html'
 import { klientSkrzynki } from '@/lib/skrzynka/klient'
 import type { UstawieniaSkrzynki as Ustawienia } from '@/lib/skrzynka/typy'
+import type { ZmianaUstawien } from '@/lib/skrzynka/zmiana'
+import { DziennikDzialan } from './DziennikDzialan'
+import { KlasyfikacjaSkrzynki } from './KlasyfikacjaSkrzynki'
+import { PrzelacznikiSkrzynki } from './PrzelacznikiSkrzynki'
+import { ZespolSkrzynki } from './ZespolSkrzynki'
+import { ZgodnoscEtykiet } from './ZgodnoscEtykiet'
 
 /** Ze schowka: sam wycinek między znacznikami Fragment (Windows, Chrome), bez `<html>` i `<body>`. */
 function wycinekSchowka(html: string): string {
@@ -17,7 +23,14 @@ function wycinekSchowka(html: string): string {
  * Stopka odpowiedzi, listy „zawsze pomijaj” i „Rozłącz”. Każda zmiana listy
  * zapisuje się od razu - serwer sprawdza adresy i nie przyjmie domeny gmail.com.
  */
-export function UstawieniaSkrzynki({ kalendarz = false, dysk = false }: { kalendarz?: boolean; dysk?: boolean }) {
+export function UstawieniaSkrzynki({ kalendarz = false, dysk = false, sklad = [], email = '' }: {
+  kalendarz?: boolean
+  dysk?: boolean
+  /** Skład zarządu z Planera - do wyboru osób w Zespole. */
+  sklad?: string[]
+  /** Adres kontakt@ - linki do wątków w Gmailu. */
+  email?: string
+}) {
   const router = useRouter()
   const [u, setU] = useState<Ustawienia | null>(null)
   const [stopka, setStopka] = useState('')
@@ -47,7 +60,7 @@ export function UstawieniaSkrzynki({ kalendarz = false, dysk = false }: { kalend
     }
   }, [])
 
-  async function zapisz(z: Partial<Ustawienia>, potem?: () => void) {
+  async function zapisz(z: ZmianaUstawien, potem?: () => void) {
     setTrwa(true)
     setBlad(null)
     setInfo(null)
@@ -191,6 +204,31 @@ export function UstawieniaSkrzynki({ kalendarz = false, dysk = false }: { kalend
           </button>
         </form>
       </div>
+
+      <section aria-label="Przełączniki" className="space-y-2">
+        <h3 className={naglowek}>Przełączniki</h3>
+        <PrzelacznikiSkrzynki p={u.przelaczniki} zapisz={(z) => zapisz(z)} trwa={trwa} />
+      </section>
+
+      <section aria-label="Zespół i obszary" className="space-y-2">
+        <h3 className={naglowek}>Zespół i obszary</h3>
+        <ZespolSkrzynki zespol={u.zespol} sklad={sklad} zapisz={zapisz} trwa={trwa} />
+      </section>
+
+      <section aria-label="Reguły kategorii" className="space-y-2">
+        <h3 className={naglowek}>Reguły kategorii</h3>
+        <KlasyfikacjaSkrzynki k={u.klasyfikacja} zapisz={(z) => zapisz(z)} trwa={trwa} />
+      </section>
+
+      <section aria-label="Zgodność z etykietami" className="space-y-2">
+        <h3 className={naglowek}>Zgodność z etykietami</h3>
+        <ZgodnoscEtykiet email={email} />
+      </section>
+
+      <section aria-label="Dziennik działań" className="space-y-2">
+        <h3 className={naglowek}>Dziennik działań</h3>
+        <DziennikDzialan />
+      </section>
 
       <section aria-label="Kalendarz Samorządowicza" className="space-y-2">
         <h3 className={naglowek}>Kalendarz Samorządowicza</h3>

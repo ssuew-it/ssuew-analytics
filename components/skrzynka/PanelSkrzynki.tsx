@@ -203,7 +203,7 @@ export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz 
           </div>
 
           {ustawienia ? (
-            <UstawieniaSkrzynki kalendarz={kalendarz} dysk={dysk} />
+            <UstawieniaSkrzynki kalendarz={kalendarz} dysk={dysk} sklad={sklad} email={email} />
           ) : (
             <>
               {szukane ? (
