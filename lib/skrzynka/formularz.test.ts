@@ -9,7 +9,7 @@ const PREFIKSY = DOMYSLNA_KLASYFIKACJA.prefiksyFormularza
 
 const wiad = (od: string, temat: string, n: Partial<WiadomoscMeta> = {}): WiadomoscMeta => ({
   id: 'm1', kiedy: 1, od: { email: od, imie: '' }, do: [{ email: NASZ, imie: '' }], doTo: [{ email: NASZ, imie: '' }], dw: [],
-  odpowiedzDo: null, nadawcaDelegat: null, listaId: false, bezAutoodpowiedzi: false, temat, etykiety: ['INBOX'], masowa: false, fragment: '', ...n,
+  odpowiedzDo: null, nadawcaDelegat: null, listaId: false, listaWypisu: false, bezAutoodpowiedzi: false, temat, etykiety: ['INBOX'], masowa: false, fragment: '', ...n,
 })
 
 describe('czyFormularz', () => {

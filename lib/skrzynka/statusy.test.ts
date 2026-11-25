@@ -7,7 +7,7 @@ const TERAZ = Date.UTC(2026, 9, 14, 10)
 
 function m(kto: 'my' | 'oni', kiedy: number, extra: Partial<WiadomoscMeta> = {}): WiadomoscMeta {
   const od = kto === 'my' ? { email: NASZ, imie: 'Samorząd' } : { email: 'anna@firma.pl', imie: 'Anna' }
-  return { id: `m${kiedy}`, kiedy, od, do: [], doTo: [], dw: [], odpowiedzDo: null, nadawcaDelegat: null, listaId: false, bezAutoodpowiedzi: false, temat: 'Współpraca', etykiety: ['INBOX'], masowa: false, fragment: '', ...extra }
+  return { id: `m${kiedy}`, kiedy, od, do: [], doTo: [], dw: [], odpowiedzDo: null, nadawcaDelegat: null, listaId: false, listaWypisu: false, bezAutoodpowiedzi: false, temat: 'Współpraca', etykiety: ['INBOX'], masowa: false, fragment: '', ...extra }
 }
 const w = (...wiadomosci: WiadomoscMeta[]): WatekZGmaila => ({ id: 't1', wiadomosci })
 const k = { nasz: NASZ, pomijana: false, teraz: TERAZ, import: false }
@@ -92,6 +92,13 @@ describe('ocenSprawe - nowy wątek', () => {
   it('kategoria Gmaila albo nagłówek listy - Do przejrzenia', () => {
     expect(ocenSprawe(null, w(m('oni', 100, { etykiety: ['INBOX', 'CATEGORY_PROMOTIONS'] })), k).status).toBe('do-przejrzenia')
     expect(ocenSprawe(null, w(m('oni', 100, { masowa: true })), k)).toEqual({ status: 'do-przejrzenia', oczekujeOd: null, nowa: true })
+  })
+
+  it('bezPrzegladu: masowy początek nie daje Do przejrzenia - status z rozmowy', () => {
+    const masowy = (...ws: WiadomoscMeta[]) => w(m('oni', 100, { masowa: true }), ...ws)
+    expect(ocenSprawe(null, masowy(m('my', 200)), { ...k, bezPrzegladu: true }).status).toBe('czeka-na-nich')
+    expect(ocenSprawe(null, masowy(), { ...k, bezPrzegladu: true })).toEqual({ status: 'do-odpowiedzi', oczekujeOd: 100, nowa: true })
+    expect(ocenSprawe(null, masowy(m('my', 200)), { ...k, bezPrzegladu: true, pomijana: true }).status).toBe('pominieta')
   })
 
   it('pomijany nadawca - Pominięta, nawet gdy to reklama', () => {

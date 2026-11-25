@@ -12,7 +12,7 @@ function wiad(od: string, n: Partial<WiadomoscMeta> = {}): WiadomoscMeta {
   const dw = n.dw ?? []
   return {
     id: 'm', kiedy: 1, od: a(od), do: [...doTo, ...dw], doTo, dw, odpowiedzDo: null, nadawcaDelegat: null, listaId: false,
-    bezAutoodpowiedzi: false, temat: 'Pytanie', etykiety: ['INBOX'], masowa: false, fragment: '', ...n,
+    listaWypisu: false, bezAutoodpowiedzi: false, temat: 'Pytanie', etykiety: ['INBOX'], masowa: false, fragment: '', ...n,
   }
 }
 const watek = (...wiadomosci: WiadomoscMeta[]): WatekZGmaila => ({ id: 't1', wiadomosci: wiadomosci.map((m, i) => ({ ...m, id: `m${i}`, kiedy: i + 1 })) })
@@ -56,8 +56,14 @@ describe('klasyfikuj', () => {
   })
 
   it('List-Unsubscribe albo kategoria Promocje - newsletter', () => {
-    expect(kat(watek(wiad('news@sklep.pl', { masowa: true })))).toEqual(['newsletter', '5-newsletter'])
+    expect(kat(watek(wiad('news@sklep.pl', { masowa: true, listaWypisu: true })))).toEqual(['newsletter', '5-newsletter'])
+    expect(kat(watek(wiad('news@sklep.pl', { masowa: true, listaId: true })))).toEqual(['newsletter', '5-newsletter'])
     expect(kat(watek(wiad('news@sklep.pl', { etykiety: ['INBOX', 'CATEGORY_PROMOTIONS'] })))).toEqual(['newsletter', '5-newsletter'])
+  })
+
+  it('autoodpowiedź albo Precedence: bulk bez List-Unsubscribe i List-Id - nie newsletter (E3 zdjęłoby jej INBOX)', () => {
+    // `masowa` obejmuje też Auto-Submitted i Precedence - reguła 5 (spec §8.2) ich nie wymienia.
+    expect(kat(watek(wiad('jan@firma.pl', { masowa: true })))).toEqual(['nieokreslona', '10-reszta'])
   })
 
   it('pracownik uczelni z List-Unsubscribe (uczelniany newsletter) - uczelnia, nie newsletter', () => {

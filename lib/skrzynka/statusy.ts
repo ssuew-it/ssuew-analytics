@@ -65,6 +65,11 @@ export interface KontekstOceny {
   import: boolean
   /** Prefiksy tematu formularza - takie wiadomości są od nadawcy z Reply-To, nie od nas. */
   prefiksyFormularza?: string[]
+  /**
+   * Wątek jest już rozmową (było przekazanie przez DW) - masowy początek
+   * nie odsyła go do przejrzenia, status wynika z kolejności wiadomości.
+   */
+  bezPrzegladu?: boolean
 }
 
 /**
@@ -85,7 +90,7 @@ export function ocenSprawe(
     if (k.pomijana) return { status: 'pominieta', oczekujeOd: null, nowa: false }
     if (k.import && k.teraz - ostatnia.kiedy > ARCHIWUM_MS) return { status: 'zalatwiona', oczekujeOd: null, nowa: false }
     const pierwszaIch = ws.find((_, i) => kier[i] === 'oni')
-    if (pierwszaIch && czyMasowa(pierwszaIch)) return { status: 'do-przejrzenia', oczekujeOd: null, nowa: true }
+    if (!k.bezPrzegladu && pierwszaIch && czyMasowa(pierwszaIch)) return { status: 'do-przejrzenia', oczekujeOd: null, nowa: true }
     const od = poczatekCzekania(ws, kier)
     return od === null ? { status: 'czeka-na-nich', oczekujeOd: null, nowa: false } : doOdpowiedzi(od)
   }

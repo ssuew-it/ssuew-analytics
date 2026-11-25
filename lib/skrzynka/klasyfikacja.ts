@@ -63,7 +63,8 @@ export function klasyfikuj(w: WatekZGmaila, k: { nasz: string; listy: ListyKlasy
   }
   if (zawiera(m.temat, k.listy.slowaKodow)) return wynik('systemy-kody', '4-systemy')
 
-  if (m.masowa || m.listaId || m.etykiety.includes('CATEGORY_PROMOTIONS')) return wynik('newsletter', '5-newsletter')
+  // Tylko nagłówki z reguły 5 - nie cała flaga `masowa`: autoodpowiedź (Auto-Submitted) to nie newsletter, a E3 zdejmuje newsletterom INBOX.
+  if (m.listaWypisu || m.listaId || m.etykiety.includes('CATEGORY_PROMOTIONS')) return wynik('newsletter', '5-newsletter')
   if (domena === STUDENCI) return wynik('studenci', '6-studenci')
   if (zawiera(`${m.temat} ${m.fragment}`, k.listy.slowaPromocji)) return wynik('promocja', '8-promocja')
 

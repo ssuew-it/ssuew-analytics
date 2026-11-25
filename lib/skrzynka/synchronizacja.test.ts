@@ -237,8 +237,8 @@ const ANNA = 'anna@samorzad.ue.wroc.pl'
 const STUDENT = '202015@student.ue.wroc.pl'
 const ZESPOL = [{ imie: 'Anna', adresy: [ANNA], obszary: ['Dni Adaptacyjne'], kategorie: [] }]
 
-/** Wątek z pełną kontrolą nad nagłówkami: To, Cc, temat, Reply-To, etykiety. */
-function watekZ(id: string, ws: { od: string; kiedy: number; to?: string; cc?: string; temat?: string; replyTo?: string; etykiety?: string[] }[]): WatekApi {
+/** Wątek z pełną kontrolą nad nagłówkami: To, Cc, temat, Reply-To, etykiety, dowolne inne. */
+function watekZ(id: string, ws: { od: string; kiedy: number; to?: string; cc?: string; temat?: string; replyTo?: string; etykiety?: string[]; naglowki?: { name: string; value: string }[] }[]): WatekApi {
   return {
     id,
     messages: ws.map((m, i) => ({
@@ -253,6 +253,7 @@ function watekZ(id: string, ws: { od: string; kiedy: number; to?: string; cc?: s
           { name: 'Subject', value: m.temat ?? 'Obecność na Dniach Adaptacyjnych' },
           ...(m.cc ? [{ name: 'Cc', value: m.cc }] : []),
           ...(m.replyTo ? [{ name: 'Reply-To', value: m.replyTo }] : []),
+          ...(m.naglowki ?? []),
         ],
       },
     })),
@@ -342,6 +343,40 @@ describe('przetworzWatki - kategorie i przekazania', () => {
     await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
     expect(zapisane().sprawy[0].kategorieWGmailu).toEqual([])
   })
+
+  it('błąd listy etykiet zostawia zapisane kategorieWGmailu - nie czyści porównania', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    dane.czytajSprawy.mockResolvedValue(new Map([['t1', zapisanaZ('t1', { kategoria: 'studenci', kategorieWGmailu: ['studenci'] })]]))
+    g.etykiety.mockRejectedValue(new Error('labels'))
+    g.watek.mockResolvedValue(watekZ('t1', [{ od: STUDENT, kiedy: 100, etykiety: ['Label_5'] }, { od: STUDENT, kiedy: 200, etykiety: ['Label_5'] }]))
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    expect(zapisane().sprawy[0].kategorieWGmailu).toEqual(['studenci'])
+  })
+
+  it('tryb „wykonaj” etykiet (ręczna edycja Firestore) nie zatrzymuje synchronizacji - wpis błędu, Gmail bez zmian', async () => {
+    dane.czytajUstawienia.mockResolvedValue({ ...USTAWIENIA, przelaczniki: { ...DOMYSLNE_PRZELACZNIKI, trybProbny: false, etykiety: true } })
+    g.watek.mockResolvedValue(watekZ('t1', [{ od: STUDENT, kiedy: 100 }]))
+    expect(await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })).toBe(1)
+    expect(zapisane().sprawy[0].kategoria).toBe('studenci')
+    expect(dane.zapiszDzialania.mock.calls.at(-1)![0]).toEqual([expect.objectContaining({
+      rodzaj: 'etykieta', wynik: 'blad', powod: 'reguła 6-studenci - zapis etykiet przychodzi w E3',
+    })])
+  })
+
+  it('koniec przekazania na wątku z masowym początkiem - czeka-na-nich, nie do-przejrzenia', async () => {
+    const FIRMA = 'marketing@firma.pl'
+    const wypis = [{ name: 'List-Unsubscribe', value: '<mailto:wypisz@firma.pl>' }]
+    dane.czytajUstawienia.mockResolvedValue({ ...USTAWIENIA, zespol: ZESPOL })
+    dane.czytajSprawy.mockResolvedValue(new Map([['t1', zapisanaZ('t1', {
+      status: 'w-toku', oczekujeOd: null, kontakt: FIRMA, przypisana: 'Anna', przypisanaZrodlo: 'auto', przekazanie: { osoba: 'Anna', od: 200 },
+      ostatnia: { kiedy: 200, kierunek: 'my', fragment: '' }, wiadomosci: 2,
+    })]]))
+    g.watek.mockResolvedValue(watekZ('t1', [
+      { od: FIRMA, kiedy: 100, naglowki: wypis }, { od: NASZ, kiedy: 200, to: FIRMA, cc: ANNA }, { od: ANNA, kiedy: 300, to: FIRMA, cc: NASZ },
+    ]))
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    expect(zapisane().sprawy[0]).toMatchObject({ status: 'czeka-na-nich', przekazanie: null })
+  })
 })
 
 describe('przeliczZgloszenia', () => {
@@ -405,7 +440,7 @@ describe('przeliczZgloszenia', () => {
   it('przeliczZgloszenia zapisuje wersjaDanych 4', async () => {
     ustaw([zapisanaZ('t1')], { t1: watekZ('t1', [{ od: STUDENT, kiedy: 100 }]) })
     expect(await przeliczZgloszenia(TERAZ)).toBe(1)
-    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ wersjaDanych: 4, przeliczenieOd: null })
+    expect(dane.zapiszStan).toHaveBeenCalledWith({ wersjaDanych: 4, przeliczenieOd: null })
   })
 
   it('przeliczZgloszenia idzie partiami: postęp po każdej partii, przy końcu budżetu przerywa, kolejne wejście rusza dalej', async () => {
@@ -413,13 +448,35 @@ describe('przeliczZgloszenia', () => {
     ustaw(sprawy, Object.fromEntries(sprawy.map((s) => [s.id, watekZ(s.id, [{ od: STUDENT, kiedy: 100 }])])))
     expect(await przeliczZgloszenia(TERAZ, { partia: 2, budzetMs: 0 })).toBe(2)
     expect(dane.zapiszWynik).toHaveBeenCalledTimes(1)
-    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ przeliczenieOd: 't2' })
+    expect(dane.zapiszStan).toHaveBeenCalledWith({ przeliczenieOd: 't2' })
     expect(dane.zapiszStan).not.toHaveBeenCalledWith(expect.objectContaining({ wersjaDanych: 4 }))
 
     dane.czytajStan.mockResolvedValue(stan({ przeliczenieOd: 't2' }))
     expect(await przeliczZgloszenia(TERAZ, { partia: 2, budzetMs: 0 })).toBe(1)
     expect(zapisane().sprawy.map((s) => s.id)).toEqual(['t3'])
-    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ wersjaDanych: 4, przeliczenieOd: null })
+    expect(dane.zapiszStan).toHaveBeenCalledWith({ wersjaDanych: 4, przeliczenieOd: null })
+  })
+
+  it('przeliczZgloszenia bierze dzierżawę synchronizacji i zwalnia ją na końcu', async () => {
+    ustaw([zapisanaZ('t1')], { t1: watekZ('t1', [{ od: STUDENT, kiedy: 100 }]) })
+    await przeliczZgloszenia(TERAZ)
+    expect(dane.wezDzierzawe).toHaveBeenCalledTimes(1)
+    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ dzierzawaDo: 0 })
+  })
+
+  it('przeliczZgloszenia przy zajętej dzierżawie nic nie czyta i nie zwalnia cudzej dzierżawy', async () => {
+    ustaw([zapisanaZ('t1')], { t1: watekZ('t1', [{ od: STUDENT, kiedy: 100 }]) })
+    dane.wezDzierzawe.mockResolvedValue(false)
+    expect(await przeliczZgloszenia(TERAZ)).toBe(0)
+    expect(g.watek).not.toHaveBeenCalled()
+    expect(dane.zapiszStan).not.toHaveBeenCalled()
+  })
+
+  it('przeliczZgloszenia zwalnia dzierżawę także po błędzie Gmaila', async () => {
+    ustaw([zapisanaZ('t1')], {})
+    g.watek.mockRejectedValue(new BladSkrzynki('limit', '429'))
+    await expect(przeliczZgloszenia(TERAZ)).rejects.toMatchObject({ rodzaj: 'limit' })
+    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ dzierzawaDo: 0 })
   })
 
   it('niepołączona skrzynka - błąd, wersja danych bez zmian', async () => {

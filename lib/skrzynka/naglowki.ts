@@ -86,6 +86,7 @@ export function odczytajWatek(w: WatekApi): WatekZGmaila {
       const dw = odczytajAdresy(h('Cc'))
       const sender = odczytajAdresy(h('Sender'))[0] ?? null
       const listaId = Boolean(h('List-Id').trim())
+      const listaWypisu = Boolean(h('List-Unsubscribe').trim())
       return {
         id: m.id,
         kiedy: Number(m.internalDate) || 0,
@@ -96,10 +97,11 @@ export function odczytajWatek(w: WatekApi): WatekZGmaila {
         odpowiedzDo: odczytajAdresy(h('Reply-To'))[0] ?? null,
         nadawcaDelegat: sender && sender.email !== od?.email ? sender : null,
         listaId,
+        listaWypisu,
         bezAutoodpowiedzi: Boolean(h('X-Auto-Response-Suppress').trim()),
         temat: dekodujNaglowek(h('Subject')).trim(),
         etykiety: m.labelIds ?? [],
-        masowa: Boolean(h('List-Unsubscribe')) || listaId || precedence === 'bulk' || precedence === 'list' || czyAutomat(h('Auto-Submitted')),
+        masowa: listaWypisu || listaId || precedence === 'bulk' || precedence === 'list' || czyAutomat(h('Auto-Submitted')),
         fragment: dekodujEncje(m.snippet ?? ''),
       }
     })

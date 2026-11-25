@@ -63,13 +63,17 @@ export async function klientGmaila(): Promise<Gmail> {
   return gmailZeStanu(stan)
 }
 
-/** Nazwy etykiet po ID; błąd Gmaila nie zatrzymuje synchronizacji - porównanie z etykietami po prostu poczeka. */
-async function nazwyEtykiet(g: Gmail): Promise<Map<string, string>> {
+/**
+ * Nazwy etykiet po ID. Błąd Gmaila nie zatrzymuje synchronizacji: `null` -
+ * nazw nie znamy, więc sprawy zachowują dotychczasowe `kategorieWGmailu`
+ * (pusta mapa udawałaby, że ręcznych etykiet nie ma).
+ */
+async function nazwyEtykiet(g: Gmail): Promise<Map<string, string> | null> {
   try {
     return new Map(((await g.etykiety()).labels ?? []).map((l) => [l.id, l.name]))
   } catch (e) {
     console.error('[skrzynka] etykiety:', e)
-    return new Map()
+    return null
   }
 }
 
@@ -146,7 +150,8 @@ export async function przetworzWatki(
         w,
         kontekst,
       )
-      stan = stanZPrzekazaniem(ocena, p, () => ocenSprawe(null, w, { ...kontekst, import: false }))
+      // Po przekazaniu wątek jest rozmową - masowy początek (np. firma z newslettera) nie odsyła go do przejrzenia.
+      stan = stanZPrzekazaniem(ocena, p, () => ocenSprawe(null, w, { ...kontekst, import: false, bezPrzegladu: true }))
     }
 
     // Kategoria (spec §8.2): ręczna wygrywa; ustalona zostaje; `nieokreslona` liczona od nowa.
@@ -155,15 +160,16 @@ export async function przetworzWatki(
     const kategoria = klas?.kategoria ?? pop!.kategoria
     const nazwa = listy.etykiety[kategoria]
     if (klas && nazwa && kategoria !== pop?.kategoria) {
-      // W E2 zapis etykiet jest zablokowany walidacją - prawdziwa zmiana w Gmailu przychodzi w E3.
-      if (trybDzialania(prz, 'etykieta') === 'wykonaj') throw new Error('Zapis etykiet przychodzi w E3')
+      // W E2 nie ma zapisu etykiet (Ustawienia go nie przepuszczą). „Wykonaj” po ręcznej edycji
+      // Firestore trafia do dziennika jako błąd - synchronizacja idzie dalej, Gmail bez zmian.
+      const bezZapisu = trybDzialania(prz, 'etykieta') === 'wykonaj'
       dzialania.push({
         kiedy: k.teraz,
         watek: w.id,
         rodzaj: 'etykieta',
         szczegoly: `dodaj „${nazwa}”${KATEGORIE_SPRAW.includes(kategoria) ? '' : ', zdejmij INBOX'}`,
-        powod: `reguła ${klas.regula}`,
-        wynik: 'probnie',
+        powod: bezZapisu ? `reguła ${klas.regula} - zapis etykiet przychodzi w E3` : `reguła ${klas.regula}`,
+        wynik: bezZapisu ? 'blad' : 'probnie',
       })
     }
 
@@ -185,7 +191,7 @@ export async function przetworzWatki(
       przypisanaZrodlo: p.przypisanaZrodlo,
       przekazanie: p.przekazanie,
       formularzBezAdresu: klas ? klas.formularzBezAdresu : (pop?.formularzBezAdresu ?? false),
-      kategorieWGmailu: kategorieZEtykiet(ws.flatMap((m) => m.etykiety), etykiety, listy.etykiety),
+      kategorieWGmailu: etykiety ? kategorieZEtykiet(ws.flatMap((m) => m.etykiety), etykiety, listy.etykiety) : (pop?.kategorieWGmailu ?? []),
     }
   }
 
@@ -242,7 +248,11 @@ async function zmienioneWatki(g: Gmail, od: string): Promise<{ ids: string[]; no
 
 /** Jedyna droga zmian w bazie poza importem. Woła ją push, cron, wejście do panelu i „Dociągnij”. */
 export async function synchronizuj(teraz = Date.now()): Promise<WynikSynchronizacji> {
-  if (!(await przelaczniki()).synchronizacja) return { stan: 'wylaczona' }
+  if (!(await przelaczniki()).synchronizacja) {
+    // Inaczej w logach Vercela nie widać, czemu push przychodzi, a sprawy stoją.
+    console.log('[skrzynka] synchronizacja wyłączona w Ustawieniach - pomijam')
+    return { stan: 'wylaczona' }
+  }
   const stan = await czytajStan()
   if (!stan?.polaczona || !stan.historyId) return { stan: 'niepolaczona' }
   if (!(await wezDzierzawe(teraz))) return { stan: 'zajete' }
@@ -330,24 +340,34 @@ export async function przeliczZgloszenia(
   o: { partia: number; budzetMs: number } = { partia: PARTIA_PRZELICZENIA, budzetMs: BUDZET_PRZELICZENIA_MS },
 ): Promise<number> {
   // Wyłączona synchronizacja = nic nie czyta Gmaila (spec §7.1); przeliczenie poczeka na jej włączenie.
-  if (!(await przelaczniki()).synchronizacja) return 0
-  const g = await klientGmaila()
-  const stan = await czytajStan()
-  // Setki wątków nie mieszczą się w jednym wywołaniu funkcji (60 s): partie po kolei, postęp po każdej,
-  // kolejne wejście do /skrzynka rusza od zapamiętanego miejsca.
-  const od = stan?.przeliczenieOd ?? ''
-  const ids = (await wszystkieSprawy()).map((s) => s.id).filter((id) => id > od).sort()
-  const start = Date.now()
-  let n = 0
-  for (let i = 0; i < ids.length; i += o.partia) {
-    const partia = ids.slice(i, i + o.partia)
-    n += await zRozlaczeniem(() => przetworzWatki(g, partia, { teraz, import: false, przeliczenie: true }))
-    if (i + o.partia >= ids.length) break
-    await zapiszStan({ przeliczenieOd: partia[partia.length - 1] })
-    if (Date.now() - start >= o.budzetMs) return n
+  if (!(await przelaczniki()).synchronizacja) {
+    console.log('[skrzynka] synchronizacja wyłączona w Ustawieniach - przeliczenie czeka')
+    return 0
   }
-  await zapiszStan({ wersjaDanych: WERSJA_DANYCH, przeliczenieOd: null })
-  return n
+  const g = await klientGmaila()
+  // Ta sama dzierżawa co synchronizacja: wejście do /skrzynka rusza oba naraz, a dwie karty - dwa przeliczenia.
+  // Zajęta - przeliczenie ruszy przy kolejnym wejściu; pominięta synchronizacja dociągnie zmiany z historii Gmaila.
+  if (!(await wezDzierzawe(Date.now()))) return 0
+  try {
+    const stan = await czytajStan()
+    // Setki wątków nie mieszczą się w jednym wywołaniu funkcji (60 s): partie po kolei, postęp po każdej,
+    // kolejne wejście do /skrzynka rusza od zapamiętanego miejsca.
+    const od = stan?.przeliczenieOd ?? ''
+    const ids = (await wszystkieSprawy()).map((s) => s.id).filter((id) => id > od).sort()
+    const start = Date.now()
+    let n = 0
+    for (let i = 0; i < ids.length; i += o.partia) {
+      const partia = ids.slice(i, i + o.partia)
+      n += await zRozlaczeniem(() => przetworzWatki(g, partia, { teraz, import: false, przeliczenie: true }))
+      if (i + o.partia >= ids.length) break
+      await zapiszStan({ przeliczenieOd: partia[partia.length - 1] })
+      if (Date.now() - start >= o.budzetMs) return n
+    }
+    await zapiszStan({ wersjaDanych: WERSJA_DANYCH, przeliczenieOd: null })
+    return n
+  } finally {
+    await zapiszStan({ dzierzawaDo: 0 })
+  }
 }
 
 /** Partia przeliczenia i budżet czasu jednego wywołania - z zapasem do limitu 60 s funkcji Vercela. */

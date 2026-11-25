@@ -16,7 +16,7 @@ const NIC: StanPrzekazania = { przypisana: null, przypisanaZrodlo: null, przekaz
 function wiad(od: string, kiedy: number, doTo: string[], dw: string[] = [], n: Partial<WiadomoscMeta> = {}): WiadomoscMeta {
   return {
     id: `m${kiedy}`, kiedy, od: a(od), do: [...doTo, ...dw].map(a), doTo: doTo.map(a), dw: dw.map(a), odpowiedzDo: null, nadawcaDelegat: null,
-    listaId: false, bezAutoodpowiedzi: false, temat: 'Obecność', etykiety: [], masowa: false, fragment: '', ...n,
+    listaId: false, listaWypisu: false, bezAutoodpowiedzi: false, temat: 'Obecność', etykiety: [], masowa: false, fragment: '', ...n,
   }
 }
 const ocen = (ws: WiadomoscMeta[], pop = NIC, od = 0, zespol = ZESPOL) => ocenPrzekazanie(ws, kierunki(ws, NASZ), pop, zespol, NASZ, od)

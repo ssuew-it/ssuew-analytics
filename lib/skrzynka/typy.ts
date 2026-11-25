@@ -103,11 +103,13 @@ export interface WiadomoscMeta {
   /** Sender różny od From - delegat, który wysłał z konta kontakt@. */
   nadawcaDelegat: Adres | null
   listaId: boolean
+  /** List-Unsubscribe - z `listaId` i Promocjami Gmaila wyznacza newsletter (spec Skrzynki 4 §8.2, reguła 5). */
+  listaWypisu: boolean
   /** X-Auto-Response-Suppress - nadawca prosi o brak automatycznych odpowiedzi. */
   bezAutoodpowiedzi: boolean
   temat: string
   etykiety: string[]
-  /** `List-Unsubscribe`, `List-Id` albo `Precedence: bulk/list` - poczta masowa. */
+  /** `List-Unsubscribe`, `List-Id`, `Precedence: bulk/list` albo `Auto-Submitted` - poczta masowa (statusy: do przejrzenia). */
   masowa: boolean
   fragment: string
 }
