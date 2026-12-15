@@ -36,7 +36,8 @@ export function KlasyfikacjaSkrzynki({ k, zapisz, trwa }: { k: ListyKlasyfikacji
         slowaKodow: l('slowaKodow'),
         nadawcy: { 'systemy-ci': l('systemy-ci'), 'systemy-kody': l('systemy-kody'), 'systemy-google': l('systemy-google') },
         progAdresatow: Number(prog),
-        etykiety: Object.fromEntries(Object.entries(etykiety).filter(([, v]) => v?.trim())),
+        // Wszystkie pola, także puste - inaczej wyczyszczona nazwa wracałaby z zapisanych ustawień.
+        etykiety: Object.fromEntries(ETYKIETOWANE.map((kat) => [kat, (etykiety[kat] ?? '').trim()])),
       },
     })
   }
@@ -63,6 +64,7 @@ export function KlasyfikacjaSkrzynki({ k, zapisz, trwa }: { k: ListyKlasyfikacji
         <input aria-label="Próg adresatów oferty" type="number" min={2} max={50} value={prog} onChange={(e) => setProg(e.target.value)} className="deck-input w-20 rounded-md px-2 py-1" />
       </label>
       <h4 className="pt-1 text-[12px] font-semibold text-deck-text">Nazwy etykiet w Gmailu</h4>
+      <p className="text-[11.5px] text-deck-muted">Puste pole - ta kategoria nie dostaje etykiety.</p>
       <div className="grid gap-1.5 sm:grid-cols-2">
         {ETYKIETOWANE.map((kat) => (
           <label key={kat} className="flex items-center gap-2">

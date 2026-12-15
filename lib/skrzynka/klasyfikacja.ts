@@ -75,7 +75,8 @@ export function klasyfikuj(w: WatekZGmaila, k: { nasz: string; listy: ListyKlasy
 
 /** Ręczne etykiety wątku (ID) na kategorie - po nazwach z `labels.list` i z Ustawień. */
 export function kategorieZEtykiet(etykietyId: string[], nazwy: Map<string, string>, etykiety: ListyKlasyfikacji['etykiety']): Kategoria[] {
-  const poNazwie = new Map(Object.entries(etykiety).map(([kat, nazwa]) => [nazwa, kat as Kategoria]))
+  // Pusta nazwa (kategoria bez etykiety) nie może dopasować etykiety, której nazwy nie znamy.
+  const poNazwie = new Map(Object.entries(etykiety).filter(([, nazwa]) => nazwa).map(([kat, nazwa]) => [nazwa, kat as Kategoria]))
   const wynik = etykietyId.flatMap((id) => {
     const kat = poNazwie.get(nazwy.get(id) ?? '')
     return kat ? [kat] : []

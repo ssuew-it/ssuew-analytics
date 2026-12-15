@@ -40,6 +40,18 @@ export function dniPrzekazania(p: Przekazanie, teraz: number): number {
   return Math.max(0, Math.floor((teraz - p.od) / 86_400_000))
 }
 
+/** Znacznik w wierszu listy: „dziś”, „1 dzień”, „3 dni”. */
+export function czasPrzekazania(p: Przekazanie, teraz: number): string {
+  const n = dniPrzekazania(p, teraz)
+  return n === 0 ? 'dziś' : n === 1 ? '1 dzień' : `${n} dni`
+}
+
+/** W karcie sprawy po „od” (dopełniacz): „od dziś”, „od 1 dnia”, „od 3 dni”. */
+export function odKiedyPrzekazanie(p: Przekazanie, teraz: number): string {
+  const n = dniPrzekazania(p, teraz)
+  return n === 0 ? 'od dziś' : n === 1 ? 'od 1 dnia' : `od ${n} dni`
+}
+
 /** Kolejność zakładek: od tego, co wymaga ruchu, do archiwum. */
 export const ZAKLADKI: Status[] = ['do-odpowiedzi', 'w-toku', 'czeka-na-nich', 'do-przejrzenia', 'zalatwiona', 'pominieta']
 

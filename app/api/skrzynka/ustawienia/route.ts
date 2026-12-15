@@ -27,7 +27,11 @@ export async function PATCH(req: NextRequest) {
   const { odmowa } = await tylkoWlasciciel(req, TYLKO_WLASCICIEL)
   if (odmowa) return odmowa
   try {
-    const w = sprawdzUstawienia(await req.json().catch(() => null), { sklad: await skladZarzadu().catch(() => []), nasz: nasz() })
+    const body: unknown = await req.json().catch(() => null)
+    // Zespół: osoby już zapisane mogą zostać, choć wypadły ze Składu - walidacja musi znać obecny Zespół.
+    const zZespolem = !!body && typeof body === 'object' && 'zespol' in body
+    const [sklad, przed] = await Promise.all([skladZarzadu().catch(() => [] as string[]), zZespolem ? czytajUstawienia() : null])
+    const w = sprawdzUstawienia(body, { sklad, nasz: nasz(), obecni: przed?.zespol.map((o) => o.imie) ?? [] })
     if ('blad' in w) return NextResponse.json({ error: w.blad }, { status: 400 })
     const { przelaczniki, klasyfikacja, ...reszta } = w.zmiana
     const obecne = przelaczniki || klasyfikacja ? await czytajUstawienia() : null

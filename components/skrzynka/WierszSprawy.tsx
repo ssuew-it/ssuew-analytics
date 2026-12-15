@@ -1,7 +1,7 @@
 'use client'
 import type { ReactNode } from 'react'
 import { poTerminie } from '@/lib/skrzynka/statusy'
-import { ETYKIETY_KATEGORII, ETYKIETY_STATUSOW, dniPrzekazania, kiedyKrotko } from '@/lib/skrzynka/widok'
+import { ETYKIETY_KATEGORII, ETYKIETY_STATUSOW, czasPrzekazania, kiedyKrotko } from '@/lib/skrzynka/widok'
 import type { Sprawa } from '@/lib/skrzynka/typy'
 
 /**
@@ -54,7 +54,7 @@ export function WierszSprawy({ s, teraz, wybrana, onWybierz, zStatusem = false, 
           {s.nowa && <span className="text-deck-accent">nowa</span>}
           {s.przekazanie ? (
             <span className="text-deck-muted">
-              u: {s.przekazanie.osoba} · {dniPrzekazania(s.przekazanie, teraz)} dni
+              u: {s.przekazanie.osoba} · {czasPrzekazania(s.przekazanie, teraz)}
             </span>
           ) : (
             s.przypisana && <span className="text-deck-muted">{s.przypisana}</span>

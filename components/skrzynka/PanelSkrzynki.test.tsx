@@ -142,9 +142,16 @@ describe('PanelSkrzynki', () => {
     expect(screen.queryByText('widok t1')).toBeNull()
   })
 
-  it('tryb próbny: notka w prawym panelu', () => {
+  it('tryb próbny: notka w prawym panelu i osobno na wąskim ekranie (prawy panel jest tam ukryty)', () => {
     panel({ trybProbny: true })
-    expect(screen.getByText('Tryb próbny: zmiany w Gmailu trafiają tylko do dziennika.')).toBeInTheDocument()
+    const notki = screen.getAllByText('Tryb próbny: zmiany w Gmailu trafiają tylko do dziennika.')
+    expect(notki).toHaveLength(2)
+    expect(notki.filter((n) => n.classList.contains('lg:hidden'))).toHaveLength(1)
+  })
+
+  it('bez trybu próbnego żadnej notki', () => {
+    panel({ trybProbny: false })
+    expect(screen.queryByText('Tryb próbny: zmiany w Gmailu trafiają tylko do dziennika.')).not.toBeInTheDocument()
   })
 
   it('Dociągnij przy wyłączonej synchronizacji mówi to wprost', async () => {

@@ -79,7 +79,14 @@ function sprawdzPrzelaczniki(x: unknown): { z: Partial<Przelaczniki> } | { blad:
   return { z: o as Partial<Przelaczniki> }
 }
 
-function sprawdzZespol(x: unknown, k: { sklad: string[]; nasz: string }): { z: OsobaZespolu[] } | { blad: string } {
+export interface KontekstUstawien {
+  sklad: string[]
+  nasz: string
+  /** Imiona zapisane już w Zespole - mogą zostać, choć wypadły ze Składu. */
+  obecni?: string[]
+}
+
+function sprawdzZespol(x: unknown, k: KontekstUstawien): { z: OsobaZespolu[] } | { blad: string } {
   if (!Array.isArray(x) || x.length > MAKS_OSOB) return { blad: 'Niepoprawny Zespół' }
   const domena = k.nasz.toLowerCase().split('@')[1] ?? ''
   const czyje = new Map<string, string>()
@@ -92,7 +99,8 @@ function sprawdzZespol(x: unknown, k: { sklad: string[]; nasz: string }): { z: O
     const dobreKategorie = Array.isArray(kategorie) && kategorie.every((c) => KATEGORIE_SPRAW.includes(c as Kategoria))
     if (!o || typeof o.imie !== 'string' || !adresy || adresy.length > MAKS_NA_OSOBE || !obszary || !dobreKategorie) return { blad: 'Niepoprawny Zespół' }
     const imie = o.imie.trim()
-    if (!k.sklad.includes(imie)) return { blad: `Osoby ${imie} nie ma w Składzie zarządu.` }
+    // Kto już jest w Zespole, a wypadł ze Składu („nieaktualne”), może zostać - inaczej jedna taka osoba blokuje każdy zapis.
+    if (!k.sklad.includes(imie) && !k.obecni?.includes(imie)) return { blad: `Osoby ${imie} nie ma w Składzie zarządu.` }
     if (wynik.some((w) => w.imie === imie)) return { blad: `Osoba ${imie} jest już w Zespole.` }
     if (!adresy.length) return { blad: `Osoba ${imie} potrzebuje co najmniej jednego adresu.` }
     for (const a of adresy) {
@@ -140,7 +148,8 @@ function sprawdzKlasyfikacje(x: unknown): { z: NonNullable<ZmianaUstawien['klasy
     if (!e) return zla
     const etykiety: Partial<Record<Kategoria, string>> = {}
     for (const [klucz, v] of Object.entries(e)) {
-      if (!KATEGORIE.includes(klucz as Kategoria) || typeof v !== 'string' || !v.trim() || v.length > MAKS_ETYKIETY) return zla
+      // Pusta nazwa = kategoria bez etykiety w Gmailu (zapis etykiet ją pomija).
+      if (!KATEGORIE.includes(klucz as Kategoria) || typeof v !== 'string' || v.length > MAKS_ETYKIETY) return zla
       etykiety[klucz as Kategoria] = v.trim()
     }
     z.etykiety = etykiety
@@ -151,11 +160,11 @@ function sprawdzKlasyfikacje(x: unknown): { z: NonNullable<ZmianaUstawien['klasy
 /**
  * Walidacja PATCH ustawień skrzynki. Domeny skrzynek prywatnych (gmail.com)
  * i studentów nie da się pominąć w całości - jak przy „Pomiń zawsze” w sprawie.
- * Zespół: imiona ze Składu zarządu, adresy z domeny samorządu, każdy adres u jednej osoby.
+ * Zespół: imiona ze Składu zarządu (albo już zapisane w Zespole), adresy z domeny samorządu, każdy adres u jednej osoby.
  */
 export function sprawdzUstawienia(
   body: unknown,
-  k: { sklad: string[]; nasz: string } = { sklad: [], nasz: '' },
+  k: KontekstUstawien = { sklad: [], nasz: '' },
 ): { zmiana: ZmianaUstawien } | { blad: string } {
   if (!body || typeof body !== 'object') return { blad: 'Niepoprawne ustawienia' }
   const x = body as Record<string, unknown>

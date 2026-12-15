@@ -4,7 +4,7 @@ import { ExternalLink, Paperclip, Sparkles } from 'lucide-react'
 import { TekstAsystenta } from '@/components/deck/TekstAsystenta'
 import { klientSkrzynki } from '@/lib/skrzynka/klient'
 import { useTeraz } from '@/lib/useTeraz'
-import { ETYKIETY_KATEGORII, ETYKIETY_STATUSOW, dniPrzekazania, adresZalacznika, linkGmail, pelnaData, rozmiar } from '@/lib/skrzynka/widok'
+import { ETYKIETY_KATEGORII, ETYKIETY_STATUSOW, odKiedyPrzekazanie, adresZalacznika, linkGmail, pelnaData, rozmiar } from '@/lib/skrzynka/widok'
 import { KATEGORIE, MAKS_POBRANIA, type Kategoria, type Sprawa, type Status, type SzczegolySprawy, type WiadomoscPelna, type ZmianaSprawy } from '@/lib/skrzynka/typy'
 import { OknoOdpowiedzi } from './OknoOdpowiedzi'
 import { TrescWiadomosci } from './TrescWiadomosci'
@@ -120,7 +120,7 @@ export function WidokSprawy({ id, sklad, email, onZmiana, onZamknij }: {
             <p className="flex flex-wrap gap-2 font-mono text-[9.5px] uppercase tracking-[0.12em]">
               {s.przekazanie && (
                 <span className="text-deck-muted">
-                  u: {s.przekazanie.osoba}, od {dniPrzekazania(s.przekazanie, teraz)} dni
+                  u: {s.przekazanie.osoba}, {odKiedyPrzekazanie(s.przekazanie, teraz)}
                 </span>
               )}
               {s.priorytet === 'wysoki' && <span className="text-deck-warn">pilne</span>}

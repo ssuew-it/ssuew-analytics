@@ -204,6 +204,8 @@ export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz 
             </button>
             {bladDociagania && <span role="alert" className="text-deck-danger">{bladDociagania}</span>}
           </div>
+          {/* Panel „Stan skrzynki” z tą samą notką jest tylko na szerokim ekranie - na telefonie mówi to ten wiersz. */}
+          {trybProbny && <p className="text-[11.5px] text-deck-warn lg:hidden">Tryb próbny: zmiany w Gmailu trafiają tylko do dziennika.</p>}
 
           {ustawienia ? (
             <UstawieniaSkrzynki kalendarz={kalendarz} dysk={dysk} sklad={sklad} email={email} />
