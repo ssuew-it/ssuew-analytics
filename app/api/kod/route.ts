@@ -4,7 +4,12 @@ import { isConfigured } from '@/lib/gas/config'
 import { rozpatrzKod } from '@/lib/auth/kody'
 import { podpiszSesjeKodu } from '@/lib/auth/session'
 
-const TRZYDZIESCI_DNI_S = 30 * 24 * 60 * 60
+const DZIEN_S = 24 * 60 * 60
+const TRZYDZIESCI_DNI_S = 30 * DZIEN_S
+// Znak urządzenia nie może wygasać razem z sesją: kto nie wejdzie przez
+// miesiąc, traciłby przeglądarkę, a jego kod wyglądałby na przypisany do
+// obcego sprzętu. 400 dni to najdłużej, ile Chrome pozwala żyć ciasteczku.
+const CZTERYSTA_DNI_S = 400 * DZIEN_S
 
 const KOMUNIKAT = {
   nieznany: 'Taki kod nie istnieje',
@@ -12,13 +17,13 @@ const KOMUNIKAT = {
   'inne-urzadzenie': 'Ten kod jest już przypisany do innego urządzenia',
 } as const
 
-function ciasteczko(res: NextResponse, nazwa: string, wartosc: string) {
+function ciasteczko(res: NextResponse, nazwa: string, wartosc: string, maxAge: number) {
   res.cookies.set(nazwa, wartosc, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/',
-    maxAge: TRZYDZIESCI_DNI_S,
+    maxAge,
   })
 }
 
@@ -59,8 +64,13 @@ export async function POST(req: NextRequest) {
   ])
 
   const res = NextResponse.json({ rola: 'board', etykieta: wynik.kod.etykieta })
-  ciasteczko(res, 'deck_kod', await podpiszSesjeKodu({ kod: wynik.kod.kod, urzadzenie: wynik.urzadzenie }))
-  ciasteczko(res, 'deck_device', wynik.urzadzenie)
+  ciasteczko(
+    res,
+    'deck_kod',
+    await podpiszSesjeKodu({ kod: wynik.kod.kod, urzadzenie: wynik.urzadzenie }),
+    TRZYDZIESCI_DNI_S,
+  )
+  ciasteczko(res, 'deck_device', wynik.urzadzenie, CZTERYSTA_DNI_S)
   return res
 }
 
