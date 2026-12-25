@@ -151,6 +151,9 @@ w *Authentication → Users* - rejestracja własna jest wyłączona.
 jako jedyny widzi Orbitę) i `DECK_BOARD_EMAILS`. Reszta zarządu wchodzi **kodem** z zakładki
 `kody` w arkuszu - kod wiąże się z przeglądarką przy pierwszym użyciu i od tej pory tylko ona
 nim wejdzie. Kod zawsze daje rolę `board`; pełne uprawnienia wymagają hasła.
+Ustawienie `aktywny` na `FALSE` (albo usunięcie wiersza) kończy też trwające sesje tego kodu,
+najpóźniej po kilku minutach. Imię pod komentarzami i propozycjami bierze się z kolumny
+`etykieta`. Z jednego adresu można pomylić kod 20 razy na kwadrans.
 
 **`DECK_SESSION_SECRET`** podpisuje bilety sesji kodowych. Minimum 32 znaki - bez niego
 aplikacja odmawia działania zamiast po cichu wpuszczać kogokolwiek.
@@ -211,4 +214,6 @@ w polach `warning`.
 | `npm run build` | build produkcyjny |
 | `npm run start` | uruchomienie buildu |
 | `npm run lint` | ESLint |
-| `npm test` | vitest |
+| `npm test` | vitest, oba projekty |
+| `npx vitest run --project serwer` | logika i trasy API (`*.test.ts`), bez przeglądarki - szybkie |
+| `npx vitest run --project ekran` | komponenty (`*.test.tsx`) w jsdom |
