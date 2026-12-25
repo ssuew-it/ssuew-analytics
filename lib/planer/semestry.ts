@@ -1,3 +1,4 @@
+import { dzisWarszawa } from '@/lib/czas'
 import type { Miesiac, Semestr } from './typy'
 
 export type TypSemestru = 'Z' | 'L'
@@ -44,8 +45,8 @@ export function opisSemestru(rokAkademicki: number, typ: TypSemestru): Semestr {
  * kalendarzowego (rok akademicki 2026/2027 to zima `2026Z`).
  */
 export function biezacySemestr(data: Date): Semestr {
-  const m = data.getMonth() + 1
-  const y = data.getFullYear()
+  // Data z Warszawy: serwer liczy w UTC i w nocy przełomu semestru wybrałby stary.
+  const { miesiac: m, rok: y } = dzisWarszawa(data)
   if (m >= 9) return opisSemestru(y, 'Z')
   if (m <= 2) return opisSemestru(y - 1, 'Z')
   return opisSemestru(y - 1, 'L')

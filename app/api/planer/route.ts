@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { ktoPyta } from '@/lib/auth/guard'
-import { obrazPlanera, stanSesji } from '@/lib/planer/obraz'
+import { komentarzeSemestru, obrazPlanera, stanSesji } from '@/lib/planer/obraz'
+import { dniWMiesiacu } from '@/lib/planer/daty'
+import { naWydarzenie } from '@/lib/planer/mapowanie'
+import type { Wydarzenie } from '@/lib/planer/typy'
 import { sprawdzWydarzenie } from '@/lib/planer/walidacja'
 import type { Pytajacy } from '@/lib/auth/guard'
 import {
@@ -9,25 +12,50 @@ import {
 
 export const runtime = 'nodejs'
 
+const MAX_KOMENTARZ = 2000
+
+/** Oba trafiają do ścieżki Firestore - ukośnik w środku wskazałby inną kolekcję. */
+const poprawnySemestr = (x: unknown): x is string => typeof x === 'string' && /^\d{4}[ZL]$/.test(x)
+const poprawneId = (x: unknown): x is string => typeof x === 'string' && /^[^/]{1,200}$/.test(x) && !/^\.{1,2}$/.test(x)
+
+const odmowa = (error: string, status: number) => NextResponse.json({ error }, { status })
+
+/** Komunikat bazy zdradza nazwę projektu i nic nie mówi człowiekowi - zostaje w logach. */
+function awaria(e: unknown) {
+  console.error('[planer]', e)
+  return odmowa('Planer chwilowo nie działa - spróbuj ponownie', 500)
+}
+
+async function znajdzWydarzenie(semestr: string, id: unknown): Promise<Wydarzenie | NextResponse> {
+  if (!poprawneId(id)) return odmowa('Brak wydarzenia', 400)
+  const dane = (await wydarzeniaRef(semestr).doc(id).get()).data()
+  return dane ? naWydarzenie(id, dane) : odmowa('Tego wydarzenia już nie ma', 404)
+}
+
+function poprawnyDzien(w: Wydarzenie, dzien: unknown): dzien is number {
+  return typeof dzien === 'number' && Number.isInteger(dzien) && dzien >= 1 && dzien <= dniWMiesiacu(w.rok, w.miesiac)
+}
+
 /**
  * Odczyt Planera dla osób wchodzących kodem: nie mają konta Firebase, więc
  * reguły Firestore ich nie wpuszczą. `zasob=sesja` to tani odczyt jednego
  * dokumentu - odpytujemy nim poza sesją, żeby zauważyć jej start.
+ * `zasob=komentarze` to same rozmowy.
  */
 export async function GET(req: NextRequest) {
   const kto = await ktoPyta(req)
   if (!kto) return NextResponse.json({ error: 'Wymagane logowanie' }, { status: 401 })
 
   const semestrId = req.nextUrl.searchParams.get('semestr')
-  if (!semestrId) return NextResponse.json({ error: 'Brak semestru' }, { status: 400 })
+  if (!poprawnySemestr(semestrId)) return odmowa('Brak semestru', 400)
 
   try {
-    if (req.nextUrl.searchParams.get('zasob') === 'sesja') {
-      return NextResponse.json({ sesja: await stanSesji(semestrId) })
-    }
+    const zasob = req.nextUrl.searchParams.get('zasob')
+    if (zasob === 'sesja') return NextResponse.json({ sesja: await stanSesji(semestrId) })
+    if (zasob === 'komentarze') return NextResponse.json({ komentarze: await komentarzeSemestru(semestrId) })
     return NextResponse.json(await obrazPlanera(semestrId))
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 })
+    return awaria(e)
   }
 }
 
@@ -47,20 +75,23 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}))
   const { semestr, akcja } = body
-  if (!semestr || typeof akcja !== 'string') {
+  if (!poprawnySemestr(semestr) || typeof akcja !== 'string') {
     return NextResponse.json({ error: 'Brak semestru albo akcji' }, { status: 400 })
   }
 
   try {
     if (akcja === 'propozycja-przeniesienia') {
+      const w = await znajdzWydarzenie(semestr, body.wydarzenieId)
+      if (w instanceof NextResponse) return w
+      if (!poprawnyDzien(w, body.naDzien)) return odmowa('Niepoprawny dzień miesiąca', 400)
       await propozycjeRef(semestr).add({
         rodzaj: 'przeniesienie',
         autor: kto.email,
         utworzone: Date.now(),
-        wydarzenieId: body.wydarzenieId,
-        zDnia: body.zDnia,
+        wydarzenieId: w.id,
+        zDnia: w.dzien,
         naDzien: body.naDzien,
-        tytulWydarzenia: body.tytulWydarzenia ?? '',
+        tytulWydarzenia: w.tytul,
       })
       return NextResponse.json({ ok: true }, { status: 201 })
     }
@@ -88,10 +119,9 @@ export async function POST(req: NextRequest) {
         await wydarzeniaRef(semestr).add({ ...s.wydarzenie, zmienione: Date.now() })
         return NextResponse.json({ ok: true }, { status: 201 })
       }
-      if (typeof body.wydarzenieId !== 'string' || !body.wydarzenieId) {
-        return NextResponse.json({ error: 'Brak wydarzenia do zmiany' }, { status: 400 })
-      }
-      await wydarzeniaRef(semestr).doc(body.wydarzenieId).update({ ...s.wydarzenie, zmienione: Date.now() })
+      const w = await znajdzWydarzenie(semestr, body.wydarzenieId)
+      if (w instanceof NextResponse) return w
+      await wydarzeniaRef(semestr).doc(w.id).update({ ...s.wydarzenie, zmienione: Date.now() })
       return NextResponse.json({ ok: true })
     }
 
@@ -101,7 +131,10 @@ export async function POST(req: NextRequest) {
       if (!wolno) {
         return NextResponse.json({ error: 'Sesja Operacyjna nie jest włączona' }, { status: 403 })
       }
-      await wydarzeniaRef(semestr).doc(body.wydarzenieId).update({
+      const w = await znajdzWydarzenie(semestr, body.wydarzenieId)
+      if (w instanceof NextResponse) return w
+      if (!poprawnyDzien(w, body.naDzien)) return odmowa('Niepoprawny dzień miesiąca', 400)
+      await wydarzeniaRef(semestr).doc(w.id).update({
         dzien: body.naDzien,
         zmienione: Date.now(),
       })
@@ -110,11 +143,12 @@ export async function POST(req: NextRequest) {
 
     if (akcja === 'komentarz') {
       const tresc = typeof body.tresc === 'string' ? body.tresc.trim() : ''
-      if (!tresc || !body.wydarzenieId) {
-        return NextResponse.json({ error: 'Pusty komentarz' }, { status: 400 })
-      }
+      if (!tresc) return odmowa('Pusty komentarz', 400)
+      if (tresc.length > MAX_KOMENTARZ) return odmowa(`Komentarz jest za długi (do ${MAX_KOMENTARZ} znaków)`, 400)
+      const w = await znajdzWydarzenie(semestr, body.wydarzenieId)
+      if (w instanceof NextResponse) return w
       await komentarzeRef(semestr).add({
-        wydarzenieId: body.wydarzenieId,
+        wydarzenieId: w.id,
         tresc,
         autor: kto.email,
         utworzone: Date.now(),
@@ -135,6 +169,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: 'Nieznana akcja' }, { status: 400 })
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 })
+    return awaria(e)
   }
 }

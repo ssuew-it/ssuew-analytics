@@ -1,7 +1,14 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { biezacySemestr, idSemestru, nazwaSemestru, miesiaceSemestru, opisSemestru } from '@/lib/planer/semestry'
 
 describe('biezacySemestr', () => {
+  it('północ w Warszawie, nie w UTC, zmienia semestr', () => {
+    // 1 marca 00:30 w Warszawie to jeszcze 28 lutego w UTC - tak liczy serwer Vercela.
+    vi.stubEnv('TZ', 'UTC')
+    expect(biezacySemestr(new Date(Date.UTC(2027, 1, 28, 23, 30))).id).toBe('2026L')
+    vi.unstubAllEnvs()
+  })
+
   it('październik to zima bieżącego roku akademickiego', () => {
     expect(biezacySemestr(new Date(2026, 9, 2)).id).toBe('2026Z')
   })

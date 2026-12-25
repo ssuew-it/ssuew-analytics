@@ -129,6 +129,27 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo }: Props) 
     if (Array.isArray(d.sklad)) setSklad(d.sklad)
   }, [semestr.id])
 
+  const odswiezKomentarze = useCallback(async () => {
+    const r = await fetch(`/api/planer?semestr=${semestr.id}&zasob=komentarze`)
+    if (!r.ok) throw new Error(`odpowiedź ${r.status}`)
+    const d = await r.json()
+    if (Array.isArray(d.komentarze)) setKomentarze(d.komentarze)
+  }, [semestr.id])
+
+  // Rozmowy osób na kodzie: na wejściu (kropki przy wydarzeniach), przy otwarciu
+  // panelu i co 15 sekund, dopóki panel jest otwarty.
+  const wybraneId = wybrane?.id
+  useEffect(() => {
+    if (naZywo) return
+    const krok = () => {
+      if (!document.hidden) odswiezKomentarze().catch((e) => console.warn('Rozmowy niedostępne:', (e as Error).message))
+    }
+    krok()
+    if (!wybraneId) return
+    const id = setInterval(krok, 15_000)
+    return () => clearInterval(id)
+  }, [naZywo, wybraneId, odswiezKomentarze])
+
   // Poza sesją co minutę sprawdzamy wyłącznie, czy się zaczęła; w trakcie
   // sesji co 15 sekund pobieramy cały obraz - wtedy opóźnienie naprawdę
   // przeszkadza. Tylko przy widocznej karcie.
@@ -231,6 +252,20 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo }: Props) 
     if (!wybrane) return
     if (wlascicielem) await dodajKomentarz(semestr.id, wybrane.id, tresc, kto)
     else await zglosKomentarz(semestr.id, wybrane.id, tresc)
+    // Komentarz już zapisany - nieudane odświeżenie nie może wyglądać na błąd wysyłki.
+    if (!naZywo) await odswiezKomentarze().catch(() => {})
+  }
+
+  /** Akcje właściciela idą wprost do bazy; bez tego odmowa kończyłaby się ciszą. */
+  async function wykonaj(akcja: () => Promise<void>): Promise<boolean> {
+    try {
+      await akcja()
+      setBlad(null)
+      return true
+    } catch (e) {
+      setBlad(`Nie udało się zapisać: ${(e as Error).message}`)
+      return false
+    }
   }
 
   async function zapisz(dane: NoweWydarzenie, powtorzenia = 1) {
@@ -273,8 +308,7 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo }: Props) 
   async function usun(id: string) {
     // Usunięcia nie da się cofnąć, a kliknięcie kosza jest o milimetr od zapisu.
     if (!window.confirm('Usunąć to wydarzenie? Tego nie da się cofnąć.')) return
-    await usunWydarzenie(semestr.id, id)
-    setWybrane(null)
+    if (await wykonaj(() => usunWydarzenie(semestr.id, id))) setWybrane(null)
   }
 
   function dodajWDniu(dzien: number) {
@@ -363,7 +397,7 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo }: Props) 
       <BanerSesji
         stan={sesja}
         mozeWylaczyc={wlascicielem}
-        onWylacz={() => ustawTrybWspolny(semestr.id, false, kto)}
+        onWylacz={() => void wykonaj(() => ustawTrybWspolny(semestr.id, false, kto))}
       />
 
       <Obecnosc znaki={znaki} />
@@ -393,7 +427,7 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo }: Props) 
           {!sesja.wlaczony && (
             <button
               type="button"
-              onClick={() => ustawTrybWspolny(semestr.id, true, kto)}
+              onClick={() => void wykonaj(() => ustawTrybWspolny(semestr.id, true, kto))}
               className="deck-chip flex items-center gap-2 rounded-lg px-3 py-1.5 text-[11.5px] text-deck-muted transition hover:text-deck-accent"
             >
               <Radio size={13} /> Włącz Sesję Operacyjną
@@ -406,8 +440,8 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo }: Props) 
         <Skrzynka
           propozycje={propozycje}
           wydarzenia={wydarzenia}
-          onPrzyjmij={(p) => przyjmijPropozycje(semestr.id, p)}
-          onOdrzuc={(id) => odrzucPropozycje(semestr.id, id)}
+          onPrzyjmij={(p) => void wykonaj(() => przyjmijPropozycje(semestr.id, p))}
+          onOdrzuc={(id) => void wykonaj(() => odrzucPropozycje(semestr.id, id))}
         />
       )}
 

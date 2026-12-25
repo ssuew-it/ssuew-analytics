@@ -8,19 +8,25 @@ const dodajKomentarz = vi.fn()
 const zapiszObecnosc = vi.fn()
 const wydarzeniaDocs = vi.fn((): { id: string; data: () => Record<string, unknown> }[] => [])
 const dodajWydarzenie = vi.fn()
+const komentarzeDocs = vi.fn((): { id: string; data: () => Record<string, unknown> }[] => [])
+/** Wydarzenie w bazie; `undefined` = nie ma takiego. */
+const wydarzenieDane = vi.fn((): Record<string, unknown> | undefined => undefined)
 const skladDane = vi.fn((): Record<string, unknown> | undefined => undefined)
 
 vi.mock('@/lib/auth/guard', () => ({ ktoPyta: (...a: unknown[]) => ktoPyta(...a) }))
 vi.mock('@/lib/firebase/admin', () => ({
   propozycjeRef: () => ({ add: (d: unknown) => dodajPropozycje(d) }),
   wydarzeniaRef: () => ({
-    doc: (id: string) => ({ update: (d: unknown) => zmienDzien(id, d) }),
+    doc: (id: string) => ({
+      update: (d: unknown) => zmienDzien(id, d),
+      get: async () => ({ id, data: () => wydarzenieDane() }),
+    }),
     add: (d: unknown) => dodajWydarzenie(d),
     get: async () => ({ docs: wydarzeniaDocs() }),
   }),
   semestrRef: () => ({ get: async () => ({ data: () => ({ trybWspolny: trybWspolny() }) }) }),
   ustawieniaRef: () => ({ get: async () => ({ data: () => skladDane() }) }),
-  komentarzeRef: () => ({ add: (d: unknown) => dodajKomentarz(d) }),
+  komentarzeRef: () => ({ add: (d: unknown) => dodajKomentarz(d), get: async () => ({ docs: komentarzeDocs() }) }),
   obecnoscRef: () => ({ doc: (uid: string) => ({ set: (d: unknown) => zapiszObecnosc(uid, d) }) }),
 }))
 
@@ -31,6 +37,11 @@ function zada(body: unknown) {
 const PRZENIESIENIE = {
   semestr: '2026Z', akcja: 'propozycja-przeniesienia',
   wydarzenieId: 'w1', zDnia: 7, naDzien: 9, tytulWydarzenia: 'ZEBRANIE',
+}
+
+const NOWE = {
+  tytul: 'SKS', kategoria: 'SSUEW', rok: 2026, miesiac: 10, dzien: 8,
+  godzina: '19:00', sala: null, osoby: ['Jula'],
 }
 
 describe('POST /api/planer', () => {
@@ -44,6 +55,7 @@ describe('POST /api/planer', () => {
     zapiszObecnosc.mockReset()
     wydarzeniaDocs.mockReset().mockReturnValue([])
     dodajWydarzenie.mockReset()
+    wydarzenieDane.mockReset().mockReturnValue({ tytul: 'ZEBRANIE', kategoria: 'ZEBRANIA', rok: 2026, miesiac: 11, dzien: 7 })
     skladDane.mockReset().mockReturnValue(undefined)
   })
 
@@ -89,6 +101,61 @@ describe('POST /api/planer', () => {
     expect(res.status).toBe(200)
   })
 
+  it.each([
+    ['semestr ze ścieżką w środku', { semestr: '2026Z/wydarzenia/x' }],
+    ['wydarzenie ze ścieżką w środku', { wydarzenieId: 'a/b/c' }],
+    ['dzień spoza miesiąca', { naDzien: 31 }],
+    ['dzień, który nie jest liczbą', { naDzien: '9' }],
+  ])('odrzuca %s', async (_, zmiana) => {
+    ktoPyta.mockResolvedValue({ uid: 'u1', email: 'a@b.c', rola: 'owner' })
+    const { POST } = await import('@/app/api/planer/route')
+    for (const akcja of ['przenies', 'propozycja-przeniesienia']) {
+      expect((await POST(zada({ ...PRZENIESIENIE, akcja, ...zmiana }))).status).toBe(400)
+    }
+    expect(zmienDzien).not.toHaveBeenCalled()
+    expect(dodajPropozycje).not.toHaveBeenCalled()
+  })
+
+  it('nieistniejące wydarzenie to 404, a nie surowy błąd bazy', async () => {
+    wydarzenieDane.mockReturnValue(undefined)
+    ktoPyta.mockResolvedValue({ uid: 'u1', email: 'a@b.c', rola: 'owner' })
+    const { POST } = await import('@/app/api/planer/route')
+    for (const tresc of [
+      PRZENIESIENIE,
+      { ...PRZENIESIENIE, akcja: 'przenies' },
+      { ...PRZENIESIENIE, akcja: 'komentarz', tresc: 'hej' },
+      { ...PRZENIESIENIE, akcja: 'zmien', wydarzenie: NOWE },
+    ]) {
+      expect((await POST(zada(tresc))).status).toBe(404)
+    }
+  })
+
+  it('tytuł i dotychczasowy dzień propozycji bierze z bazy, nie z żądania', async () => {
+    ktoPyta.mockResolvedValue({ uid: 'kod:111222', email: 'Jula', rola: 'board' })
+    const { POST } = await import('@/app/api/planer/route')
+    await POST(zada({ ...PRZENIESIENIE, tytulWydarzenia: 'PODMIENIONY', zDnia: 1 }))
+    expect(dodajPropozycje).toHaveBeenCalledWith(expect.objectContaining({ tytulWydarzenia: 'ZEBRANIE', zDnia: 7 }))
+  })
+
+  it('zbyt długi komentarz to 400', async () => {
+    ktoPyta.mockResolvedValue({ uid: 'kod:111222', email: 'Jula', rola: 'board' })
+    const { POST } = await import('@/app/api/planer/route')
+    const res = await POST(zada({ semestr: '2026Z', akcja: 'komentarz', wydarzenieId: 'w1', tresc: 'a'.repeat(2001) }))
+    expect(res.status).toBe(400)
+  })
+
+  it('błąd bazy trafia do logów, a nie do przeglądarki', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    ktoPyta.mockResolvedValue({ uid: 'u1', email: 'a@b.c', rola: 'owner' })
+    zmienDzien.mockRejectedValue(new Error('projects/tajny-projekt/databases'))
+    const { POST } = await import('@/app/api/planer/route')
+    const res = await POST(zada({ ...PRZENIESIENIE, akcja: 'przenies' }))
+    expect(res.status).toBe(500)
+    expect((await res.json()).error).not.toContain('tajny-projekt')
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
+  })
+
   it('nieznana akcja to 400', async () => {
     ktoPyta.mockResolvedValue({ uid: 'u1', email: 'a@b.c', rola: 'owner' })
     const { POST } = await import('@/app/api/planer/route')
@@ -129,11 +196,6 @@ describe('POST /api/planer', () => {
       expect.objectContaining({ kto: 'Jula', patrzyNa: 'w1' }),
     )
   })
-
-  const NOWE = {
-    tytul: 'SKS', kategoria: 'SSUEW', rok: 2026, miesiac: 10, dzien: 8,
-    godzina: '19:00', sala: null, osoby: ['Jula'],
-  }
 
   it('zarząd bez sesji nie dodaje wprost', async () => {
     ktoPyta.mockResolvedValue({ uid: 'kod:482913', email: 'Jula', rola: 'board' })
@@ -214,6 +276,21 @@ describe('GET /api/planer', () => {
     expect(dane.wydarzenia[0].id).toBe('w1')
     expect(dane.sesja.wlaczony).toBe(true)
     expect(dane.sklad).toEqual(['Jula', 'Kuba'])
+  })
+
+  it('zasob=komentarze zwraca rozmowy - osoby na kodzie nie mają subskrypcji', async () => {
+    komentarzeDocs.mockReturnValue([
+      { id: 'k1', data: () => ({ wydarzenieId: 'w1', tresc: 'hej', autor: 'Jula', utworzone: 5 }) },
+    ])
+    const { GET } = await import('@/app/api/planer/route')
+    const dane = await (await GET(pyta('/api/planer?semestr=2026Z&zasob=komentarze'))).json()
+    expect(dane).toEqual({ komentarze: [{ id: 'k1', wydarzenieId: 'w1', tresc: 'hej', autor: 'Jula', utworzone: 5 }] })
+    expect(wydarzeniaDocs).not.toHaveBeenCalled()
+  })
+
+  it('zły semestr to 400', async () => {
+    const { GET } = await import('@/app/api/planer/route')
+    expect((await GET(pyta('/api/planer?semestr=a/b'))).status).toBe(400)
   })
 
   it('zasob=sesja zwraca sam stan sesji - bez czytania kalendarza', async () => {

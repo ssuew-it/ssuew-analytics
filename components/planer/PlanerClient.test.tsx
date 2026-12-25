@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { POLA_DOMYSLNE, type Semestr, type Wydarzenie } from '@/lib/planer/typy'
 
@@ -23,6 +23,7 @@ vi.mock('@/lib/planer/serwer', () => ({
 vi.mock('@/lib/planer/sklad', () => ({ subskrybujSklad: nic, zapiszSklad: vi.fn() }))
 
 import { PlanerClient } from '@/components/planer/PlanerClient'
+import { ustawTrybWspolny } from '@/lib/planer/zapis'
 
 const SEMESTR: Semestr = {
   id: '2026Z',
@@ -42,6 +43,7 @@ const planer = (rola: 'owner' | 'board' = 'owner') =>
 afterEach(() => {
   vi.useRealTimers()
   firestore.wydarzenia = null
+  vi.unstubAllGlobals()
 })
 
 describe('PlanerClient', () => {
@@ -61,6 +63,29 @@ describe('PlanerClient', () => {
     act(() => firestore.wydarzenia?.([ZEBRANIE]))
     expect(screen.getByText('Listopad 2026')).toBeInTheDocument()
     expect(screen.queryByText('Październik 2026')).not.toBeInTheDocument()
+  })
+
+  it('osoba na kodzie widzi rozmowę pobraną z serwera', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(Date.UTC(2026, 10, 17, 12)))
+    const pobierz = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ komentarze: [{ id: 'k', wydarzenieId: '1', tresc: 'przełóżmy', autor: 'Jula', utworzone: 5 }] }),
+    })
+    vi.stubGlobal('fetch', pobierz)
+    render(<PlanerClient semestr={SEMESTR} rola="board" kto="Jula" naZywo={false}
+      poczatkowy={{ wydarzenia: [ZEBRANIE], sesja: { wlaczony: false, od: null, przez: null }, sklad: [] }} />)
+    fireEvent.click(screen.getAllByText('ZEBRANIE ZARZĄDU')[0])
+    expect(await screen.findByText('przełóżmy')).toBeInTheDocument()
+    expect(pobierz.mock.calls[0][0]).toContain('zasob=komentarze')
+  })
+
+  it('nieudane włączenie sesji pokazuje błąd zamiast ciszy', async () => {
+    vi.mocked(ustawTrybWspolny).mockRejectedValueOnce(new Error('brak uprawnień'))
+    planer('owner')
+    act(() => firestore.wydarzenia?.([ZEBRANIE]))
+    fireEvent.click(screen.getByRole('button', { name: /Włącz Sesję/ }))
+    expect(await screen.findByText(/brak uprawnień/)).toBeInTheDocument()
   })
 
   it('zarząd nie widzi przycisku wysyłki do kalendarza; właściciel widzi', () => {
