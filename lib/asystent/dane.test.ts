@@ -4,9 +4,10 @@ import type { StatystykiStrony } from '@/lib/strony/model'
 // `dane.ts` ciągnie arkusz i Firestore - tu potrzebna jest tylko czysta `daneProjektu`.
 const gasList = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/gas/client', () => ({ gasList }))
-vi.mock('@/lib/firebase/admin', () => ({
-  odprawaRef: vi.fn(), propozycjeRef: vi.fn(), semestrRef: vi.fn(), wydarzeniaRef: vi.fn(), ustawieniaRef: vi.fn(),
+const admin = vi.hoisted(() => ({
+  odprawaRef: vi.fn(), propozycjeRef: vi.fn(), semestrRef: vi.fn(), wydarzeniaRef: vi.fn(), ustawieniaRef: vi.fn(), komentarzeRef: vi.fn(),
 }))
+vi.mock('@/lib/firebase/admin', () => admin)
 const skrzynka = vi.hoisted(() => ({ liczniki: vi.fn(), obrazSkrzynki: vi.fn(), czytajUstawienia: vi.fn() }))
 vi.mock('@/lib/skrzynka/dane', () => skrzynka)
 const dziennik = vi.hoisted(() => ({ czytajKsiege: vi.fn() }))
@@ -16,7 +17,7 @@ vi.mock('@/lib/orbita/dane', () => orbita)
 const gemini = vi.hoisted(() => ({ zapytajGemini: vi.fn() }))
 vi.mock('@/lib/asystent/gemini', async (oryginal) => ({ ...(await oryginal<object>()), zapytajGemini: gemini.zapytajGemini }))
 
-import { daneProjektu, odswiezOdpraweWTle, pobierzArkusz, pobierzObrazDziennika, pobierzObrazOrbity, pobierzObrazSkrzynki } from '@/lib/asystent/dane'
+import { daneProjektu, odswiezOdpraweWTle, pobierzArkusz, pobierzObrazDziennika, pobierzObrazOrbity, pobierzObrazSkrzynki, pobierzPlaner } from '@/lib/asystent/dane'
 import type { ZapisanaOdprawa } from '@/lib/asystent/odprawa'
 
 describe('daneProjektu', () => {
@@ -37,6 +38,19 @@ describe('daneProjektu', () => {
     expect(d.skrzynka).toBeNull()
     expect(d.dziennik).toBeNull()
     expect(d.orbita).toBeNull()
+  })
+})
+
+describe('pobierzPlaner', () => {
+  it('łączy bieżący semestr z następnym - na przełomie lutego i marca nic nie znika', async () => {
+    const wydarzenie = (id: string) => ({ docs: [{ id, data: () => ({ tytul: id, kategoria: 'ZEBRANIA', rok: 2027, miesiac: 3, dzien: 2 }) }] })
+    admin.wydarzeniaRef.mockImplementation((s: string) => ({ get: async () => wydarzenie(`w-${s}`) }))
+    admin.semestrRef.mockImplementation((s: string) => ({ get: async () => ({ data: () => ({ trybWspolny: s === '2026L' }) }) }))
+    admin.ustawieniaRef.mockReturnValue({ get: async () => ({ data: () => ({ osoby: ['Jula'] }) }) })
+    admin.propozycjeRef.mockImplementation((s: string) => ({ count: () => ({ get: async () => ({ data: () => ({ count: s === '2026L' ? 2 : 0 }) }) }) }))
+    const p = await pobierzPlaner('2026Z', 'owner')
+    expect(p.wydarzenia.map((w) => w.id)).toEqual(['w-2026Z', 'w-2026L'])
+    expect(p).toMatchObject({ ok: true, propozycje: 2, semestrPropozycji: '2026L', sklad: ['Jula'], sesja: { wlaczony: true } })
   })
 })
 

@@ -4,8 +4,8 @@ import { dzisWarszawa, polnocWarszawa } from '@/lib/czas'
 import { BladKalendarza, wpisyKalendarza, wykonajPlan } from '@/lib/kalendarz/google'
 import { porownaj, wybierz, type PlanKalendarza } from '@/lib/kalendarz/porownanie'
 import { obrazPlanera } from '@/lib/planer/obraz'
-import { biezacySemestr } from '@/lib/planer/semestry'
-import type { Miesiac, Semestr } from '@/lib/planer/typy'
+import { biezacySemestr, kolejnySemestr, miesiacNaTekst as naTekst, semestrMiesiaca } from '@/lib/planer/semestry'
+import type { Miesiac } from '@/lib/planer/typy'
 import { czytajStan } from '@/lib/skrzynka/dane'
 import { BladSkrzynki, komunikatBledu, odswiezDostep } from '@/lib/skrzynka/google'
 import { odszyfruj } from '@/lib/skrzynka/szyfr'
@@ -19,31 +19,29 @@ const NIEPOLACZONY = 'Kalendarz niepołączony - połącz go w Ustawieniach skrz
 class Niepolaczony extends Error {}
 class ZlyMiesiac extends Error {}
 
-const dwie = (n: number) => String(n).padStart(2, '0')
-const naTekst = (m: Miesiac) => `${m.y}-${dwie(m.m)}`
 const nastepny = (m: Miesiac): Miesiac => (m.m === 12 ? { m: 1, y: m.y + 1 } : { m: m.m + 1, y: m.y })
 
-/**
- * Miesiąc wysyłki: podany (musi należeć do semestru) albo domyślny - następny,
- * a gdy go już nie ma w semestrze, bieżący, w ostateczności pierwszy.
- */
-function wybranyMiesiac(semestr: Semestr, tekst: unknown, teraz: Date): Miesiac {
-  const wSemestrze = (t: string) => semestr.miesiace.find((m) => naTekst(m) === t)
-  if (tekst !== null && tekst !== undefined) {
-    const m = typeof tekst === 'string' ? wSemestrze(tekst) : undefined
-    if (!m) throw new ZlyMiesiac()
-    return m
-  }
-  const dzis = dzisWarszawa(teraz)
-  const biezacy = { m: dzis.miesiac, y: dzis.rok }
-  return wSemestrze(naTekst(nastepny(biezacy))) ?? wSemestrze(naTekst(biezacy)) ?? semestr.miesiace[0]
+/** Miesiące do wysyłki: bieżący semestr i następny, żeby w lutym dało się wysłać marzec. */
+function miesiaceWysylki(teraz: Date): Miesiac[] {
+  const semestr = biezacySemestr(teraz)
+  return [...semestr.miesiace, ...kolejnySemestr(semestr.id, 1)!.miesiace]
 }
 
-/** Plan zmian liczony zawsze na serwerze - z Planera bieżącego semestru i tego, co dziś jest w kalendarzu w wybranym miesiącu. */
+/** Miesiąc wysyłki: podany (musi być na liście) albo domyślny - następny. */
+function wybranyMiesiac(miesiace: Miesiac[], tekst: unknown, teraz: Date): Miesiac {
+  const dzis = dzisWarszawa(teraz)
+  const szukany = tekst ?? naTekst(nastepny({ m: dzis.miesiac, y: dzis.rok }))
+  const m = miesiace.find((x) => naTekst(x) === szukany)
+  if (!m) throw new ZlyMiesiac()
+  return m
+}
+
+/** Plan zmian liczony zawsze na serwerze - z Planera semestru, do którego należy miesiąc, i tego, co dziś jest w kalendarzu w wybranym miesiącu. */
 async function policz(miesiacTekst: unknown) {
   const teraz = new Date()
-  const semestr = biezacySemestr(teraz)
-  const miesiac = wybranyMiesiac(semestr, miesiacTekst, teraz)
+  const miesiace = miesiaceWysylki(teraz)
+  const miesiac = wybranyMiesiac(miesiace, miesiacTekst, teraz)
+  const semestr = semestrMiesiaca(miesiac)
   const stan = await czytajStan()
   if (!stan?.polaczona || !stan.kalendarz) throw new Niepolaczony()
   const po = nastepny(miesiac)
@@ -54,7 +52,7 @@ async function policz(miesiacTekst: unknown) {
   const [obraz, wpisy] = await Promise.all([obrazPlanera(semestr.id), wpisyKalendarza(dostep, semestr.id, od, do_)])
   return {
     semestr: semestr.id,
-    miesiace: semestr.miesiace.map(naTekst),
+    miesiace: miesiace.map(naTekst),
     miesiac: naTekst(miesiac),
     dostep,
     plan: porownaj(obraz.wydarzenia, wpisy, semestr.id, miesiac) as PlanKalendarza,
@@ -62,7 +60,7 @@ async function policz(miesiacTekst: unknown) {
 }
 
 function blad(e: unknown): NextResponse {
-  if (e instanceof ZlyMiesiac) return NextResponse.json({ error: 'Ten miesiąc nie należy do bieżącego semestru.' }, { status: 400 })
+  if (e instanceof ZlyMiesiac) return NextResponse.json({ error: 'Tego miesiąca nie da się jeszcze wysłać - wybierz inny z listy.' }, { status: 400 })
   if (e instanceof Niepolaczony) return NextResponse.json({ error: NIEPOLACZONY }, { status: 409 })
   if (e instanceof BladKalendarza) {
     if (e.rodzaj === 'brak-zgody') return NextResponse.json({ error: NIEPOLACZONY }, { status: 409 })

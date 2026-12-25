@@ -1,6 +1,7 @@
 import { gasList } from '@/lib/gas/client'
 import { obrazPlanera } from '@/lib/planer/obraz'
 import { odprawaRef, propozycjeRef } from '@/lib/firebase/admin'
+import { kolejnySemestr } from '@/lib/planer/semestry'
 import { SESJA_WYLACZONA, type StanSesjiWspolnej } from '@/lib/planer/stan'
 import { dzisWarszawa } from '@/lib/czas'
 import type { Wydarzenie } from '@/lib/planer/typy'
@@ -37,6 +38,8 @@ export interface StanPlanera {
   sklad: string[]
   propozycje: number
   ok: boolean
+  /** Semestr, w którym czekają propozycje - inny niż bieżący, gdy zarząd planuje naprzód. */
+  semestrPropozycji?: string
 }
 
 /** Arkusz - wolny (1-3 s przy pustym cache), nigdy nie rzuca. */
@@ -60,17 +63,34 @@ export async function pobierzArkusz(): Promise<DaneArkusza> {
   return { rekrutacje, kohorty, punkty, projekty, czlonkowie, zawiodly, czasMs: zawiodly.length === 5 ? null : Date.now() - start }
 }
 
-/** Planer z Firestore - szybki, nigdy nie rzuca. Propozycje liczymy tylko właścicielowi. */
+/**
+ * Planer z Firestore - szybki, nigdy nie rzuca. Propozycje liczymy tylko
+ * właścicielowi. Razem z następnym semestrem: pod koniec lutego „najbliższe
+ * 21 dni” to już marzec, a planowanie kolejnych miesięcy zaczyna się wcześniej.
+ */
 export async function pobierzPlaner(semestrId: string, rola: Rola): Promise<StanPlanera> {
+  const semestry = [semestrId, kolejnySemestr(semestrId, 1)?.id].filter((x): x is string => !!x)
   const [obraz, propozycje] = await Promise.all([
-    obrazPlanera(semestrId)
-      .then((o) => ({ ...o, ok: true }))
-      .catch(() => ({ wydarzenia: [] as Wydarzenie[], sesja: SESJA_WYLACZONA, sklad: [] as string[], ok: false })),
+    Promise.all(semestry.map(obrazPlanera))
+      .then((o) => ({
+        wydarzenia: o.flatMap((x) => x.wydarzenia),
+        sesja: (o.find((x) => x.sesja.wlaczony) ?? o[0]).sesja,
+        sklad: o[0].sklad,
+        ok: true,
+      }))
+      .catch((e) => {
+        console.error('[planer] odczyt:', e)
+        return { wydarzenia: [] as Wydarzenie[], sesja: SESJA_WYLACZONA, sklad: [] as string[], ok: false }
+      }),
     rola === 'owner'
-      ? propozycjeRef(semestrId).count().get().then((s) => s.data().count).catch(() => 0)
-      : Promise.resolve(0),
+      ? Promise.all(semestry.map((id) => propozycjeRef(id).count().get().then((s) => s.data().count))).catch(() => [0])
+      : Promise.resolve([0]),
   ])
-  return { ...obraz, propozycje }
+  return {
+    ...obraz,
+    propozycje: propozycje.reduce((a, b) => a + b, 0),
+    semestrPropozycji: semestry[propozycje.findIndex((n) => n > 0)] ?? semestrId,
+  }
 }
 
 export function daneProjektu(

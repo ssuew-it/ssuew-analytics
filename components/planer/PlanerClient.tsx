@@ -1,7 +1,8 @@
 'use client'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Inbox, ListChecks, Plus, Radio, Users } from 'lucide-react'
-import { KLUCZE_KATEGORII, type Kategoria, type Semestr, type Wydarzenie } from '@/lib/planer/typy'
+import { KLUCZE_KATEGORII, type Kategoria, type Miesiac, type Semestr, type Wydarzenie } from '@/lib/planer/typy'
 import {
   dodajWydarzenie, odrzucPropozycje, przyjmijPropozycje, subskrybujPropozycje,
   dodajKomentarz, subskrybujKomentarze, subskrybujObecnosc,
@@ -28,6 +29,7 @@ import { Watek } from './Watek'
 import { dniWMiesiacu } from '@/lib/planer/daty'
 import { dzisWarszawa } from '@/lib/czas'
 import { terminyCoTydzien } from '@/lib/planer/powtarzanie'
+import { adresMiesiaca } from '@/lib/planer/semestry'
 import { nachodziNaMiesiac } from '@/lib/planer/trwanie'
 import { SESJA_WYLACZONA } from '@/lib/planer/stan'
 import { subskrybujSklad, zapiszSklad } from '@/lib/planer/sklad'
@@ -52,9 +54,16 @@ type Props = {
   poczatkowy: ObrazPlanera | null
   /** Osoby na kodzie nie mają konta Firebase, więc nie subskrybują Firestore. */
   naZywo: boolean
+  /** Miesiąc z adresu - po przejściu strzałką z sąsiedniego semestru. */
+  start?: Miesiac | null
+  /** Miesiące tuż za krańcami semestru; `null` - dalej Planer nie sięga. */
+  poprzedni?: Miesiac | null
+  nastepny?: Miesiac | null
 }
 
-export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo }: Props) {
+const STRZALKA = 'deck-chip grid h-8 w-8 place-items-center rounded-lg text-deck-muted disabled:opacity-40'
+
+export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo, start = null, poprzedni = null, nastepny = null }: Props) {
   const wlascicielem = rola === 'owner'
   const [wydarzenia, setWydarzenia] = useState<Wydarzenie[]>(poczatkowy?.wydarzenia ?? [])
   // Bez tego przed pierwszą odpowiedzią Firestore widać „semestr jest pusty”.
@@ -64,9 +73,12 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo }: Props) 
   // W trakcie semestru zaczynamy od bieżącego miesiąca (Warszawa), nie od pierwszego.
   const [indeksMiesiaca, setIndeksMiesiaca] = useState(() => {
     const dzis = dzisWarszawa(new Date())
-    const i = semestr.miesiace.findIndex((x) => x.m === dzis.miesiac && x.y === dzis.rok)
+    const cel = start ?? { m: dzis.miesiac, y: dzis.rok }
+    const i = semestr.miesiace.findIndex((x) => x.m === cel.m && x.y === cel.y)
     return i >= 0 ? i : 0
   })
+  /** Siatka mimo braku wydarzeń: kto przyszedł strzałką, chce zobaczyć miesiąc. */
+  const [pokazPusty, setPokazPusty] = useState(start !== null)
   const [aktywne, setAktywne] = useState<Set<Kategoria>>(new Set(KLUCZE_KATEGORII))
   const [osoba, setOsoba] = useState('')
   const [wybrane, setWybrane] = useState<Wydarzenie | null>(null)
@@ -377,7 +389,7 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo }: Props) 
     )
   }
 
-  if (semestrPusty && !panelOtwarty) {
+  if (semestrPusty && !panelOtwarty && !pokazPusty) {
     return (
       <div className="space-y-3">
         {bladPaska}
@@ -385,6 +397,7 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo }: Props) 
           nazwaSemestru={semestr.nazwa}
           mozeEdytowac={wlascicielem}
           onDodaj={dodajZPaska}
+          onPokaz={() => setPokazPusty(true)}
         />
       </div>
     )
@@ -467,27 +480,39 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo }: Props) 
 
       {widok === 'miesiac' && (
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            aria-label="Poprzedni miesiąc"
-            disabled={indeksMiesiaca === 0}
-            onClick={() => setIndeksMiesiaca((i) => i - 1)}
-            className="deck-chip grid h-8 w-8 place-items-center rounded-lg text-deck-muted disabled:opacity-40"
-          >
-            <ChevronLeft size={15} />
-          </button>
+          {indeksMiesiaca === 0 && poprzedni ? (
+            <Link href={adresMiesiaca(poprzedni)} aria-label="Poprzedni miesiąc" className={STRZALKA}>
+              <ChevronLeft size={15} />
+            </Link>
+          ) : (
+            <button
+              type="button"
+              aria-label="Poprzedni miesiąc"
+              disabled={indeksMiesiaca === 0}
+              onClick={() => setIndeksMiesiaca((i) => i - 1)}
+              className={STRZALKA}
+            >
+              <ChevronLeft size={15} />
+            </button>
+          )}
           <div className="text-sm font-semibold text-deck-text">
             {NAZWY[miesiac.m - 1]} {miesiac.y}
           </div>
-          <button
-            type="button"
-            aria-label="Następny miesiąc"
-            disabled={indeksMiesiaca === semestr.miesiace.length - 1}
-            onClick={() => setIndeksMiesiaca((i) => i + 1)}
-            className="deck-chip grid h-8 w-8 place-items-center rounded-lg text-deck-muted disabled:opacity-40"
-          >
-            <ChevronRight size={15} />
-          </button>
+          {indeksMiesiaca === semestr.miesiace.length - 1 && nastepny ? (
+            <Link href={adresMiesiaca(nastepny)} aria-label="Następny miesiąc" className={STRZALKA}>
+              <ChevronRight size={15} />
+            </Link>
+          ) : (
+            <button
+              type="button"
+              aria-label="Następny miesiąc"
+              disabled={indeksMiesiaca === semestr.miesiace.length - 1}
+              onClick={() => setIndeksMiesiaca((i) => i + 1)}
+              className={STRZALKA}
+            >
+              <ChevronRight size={15} />
+            </button>
+          )}
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
             <button
               type="button"

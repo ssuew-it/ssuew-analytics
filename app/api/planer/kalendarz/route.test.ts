@@ -73,20 +73,27 @@ describe('/api/planer/kalendarz', () => {
     expect(wykonajPlan).not.toHaveBeenCalled()
   })
 
-  it('GET bez miesiąca - następny miesiąc semestru i lista miesięcy', async () => {
+  it('GET bez miesiąca - następny miesiąc i lista miesięcy bieżącego i kolejnego semestru', async () => {
     const d = await (await GET(zadanie())).json()
     expect(d.semestr).toBe('2026Z')
     expect(d.miesiac).toBe('2026-12')
-    expect(d.miesiace).toEqual(['2026-10', '2026-11', '2026-12', '2027-01', '2027-02'])
+    expect(d.miesiace).toEqual([
+      '2026-10', '2026-11', '2026-12', '2027-01', '2027-02',
+      '2027-03', '2027-04', '2027-05', '2027-06', '2027-07', '2027-08', '2027-09',
+    ])
     expect(d.plan.dodaj).toEqual([])
     const [, , od, do_] = wpisyKalendarza.mock.calls[0]
     expect(new Date(od).toISOString()).toBe('2026-11-30T23:00:00.000Z')
     expect(new Date(do_).toISOString()).toBe('2026-12-31T23:00:00.000Z')
   })
 
-  it('w lutym (ostatni miesiąc semestru) - domyślnie bieżący', async () => {
+  it('w lutym (ostatni miesiąc semestru) - domyślnie marzec, z wydarzeniami semestru letniego', async () => {
     vi.setSystemTime(new Date(Date.UTC(2027, 1, 10, 12)))
-    expect((await (await GET(zadanie())).json()).miesiac).toBe('2027-02')
+    const d = await (await GET(zadanie())).json()
+    expect(d.miesiac).toBe('2027-03')
+    expect(d.semestr).toBe('2026L')
+    expect(obrazPlanera).toHaveBeenCalledWith('2026L')
+    expect(wpisyKalendarza.mock.calls[0][1]).toBe('2026L')
   })
 
   it('GET - plan wybranego miesiąca z bieżącego semestru', async () => {
@@ -104,10 +111,10 @@ describe('/api/planer/kalendarz', () => {
     expect(wykonajPlan).not.toHaveBeenCalled()
   })
 
-  it('miesiąc spoza semestru albo zły zapis - 400', async () => {
-    expect((await GET(zadanie('?miesiac=2027-05'))).status).toBe(400)
+  it('miesiąc spoza Planera albo zły zapis - 400', async () => {
+    expect((await GET(zadanie('?miesiac=2028-05'))).status).toBe(400)
     expect((await GET(zadanie('?miesiac=grudzien'))).status).toBe(400)
-    expect((await wyslij({ miesiac: '2027-05', wybrane: [] })).status).toBe(400)
+    expect((await wyslij({ miesiac: '2028-05', wybrane: [] })).status).toBe(400)
     expect((await wyslij({ miesiac: '2026-11', wybrane: 'dodaj:w1' })).status).toBe(400)
     expect((await wyslij(null)).status).toBe(400)
     expect(wykonajPlan).not.toHaveBeenCalled()

@@ -5,6 +5,8 @@ type Props = {
   nazwaSemestru: string
   mozeEdytowac: boolean
   onDodaj: () => void
+  /** Siatka miesięcy mimo braku wydarzeń. */
+  onPokaz: () => void
 }
 
 /**
@@ -12,7 +14,7 @@ type Props = {
  * Ten ekran mówi, co się właśnie stanie i od czego zacząć - pojawia się tylko
  * wtedy, gdy w całym semestrze nie ma jeszcze ani jednego wydarzenia.
  */
-export function PustySemestr({ nazwaSemestru, mozeEdytowac, onDodaj }: Props) {
+export function PustySemestr({ nazwaSemestru, mozeEdytowac, onDodaj, onPokaz }: Props) {
   return (
     <div className="deck-card rounded-lg p-8 text-center">
       <div className="mx-auto grid h-12 w-12 place-items-center rounded-lg border border-deck-accent/35 bg-deck-accent/12 text-deck-accent">
@@ -56,6 +58,13 @@ export function PustySemestr({ nazwaSemestru, mozeEdytowac, onDodaj }: Props) {
           ktoś zacznie go wypełniać.
         </p>
       )}
+      <button
+        type="button"
+        onClick={onPokaz}
+        className="deck-chip mt-3 rounded-lg px-4 py-2 text-[12px] text-deck-muted transition hover:text-deck-text"
+      >
+        Pokaż miesiące
+      </button>
     </div>
   )
 }

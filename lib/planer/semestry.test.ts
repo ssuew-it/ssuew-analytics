@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { biezacySemestr, idSemestru, nazwaSemestru, miesiaceSemestru, opisSemestru } from '@/lib/planer/semestry'
+import {
+  biezacySemestr, idSemestru, kolejnySemestr, nazwaSemestru, miesiaceSemestru, opisSemestru, semestrMiesiaca, semestryDoWyboru, wybranySemestr,
+} from '@/lib/planer/semestry'
 
 describe('biezacySemestr', () => {
   it('północ w Warszawie, nie w UTC, zmienia semestr', () => {
@@ -21,8 +23,10 @@ describe('biezacySemestr', () => {
     expect(biezacySemestr(new Date(2027, 2, 1)).id).toBe('2026L')
   })
 
-  it('wrzesień to już planowanie kolejnej zimy', () => {
-    expect(biezacySemestr(new Date(2027, 8, 1)).id).toBe('2027Z')
+  it('wakacje i wrzesień należą do lata, październik zaczyna zimę', () => {
+    expect(biezacySemestr(new Date(2027, 6, 15)).id).toBe('2026L')
+    expect(biezacySemestr(new Date(2027, 8, 30)).id).toBe('2026L')
+    expect(biezacySemestr(new Date(2027, 9, 1)).id).toBe('2027Z')
   })
 })
 
@@ -44,15 +48,44 @@ describe('semestry', () => {
     ])
   })
 
-  it('letni trwa od marca do czerwca', () => {
-    expect(miesiaceSemestru(2026, 'L')).toEqual([
-      { m: 3, y: 2027 }, { m: 4, y: 2027 }, { m: 5, y: 2027 }, { m: 6, y: 2027 },
-    ])
+  it('letni trwa od marca do września - razem z wakacjami', () => {
+    expect(miesiaceSemestru(2026, 'L')).toEqual([3, 4, 5, 6, 7, 8, 9].map((m) => ({ m, y: 2027 })))
+  })
+
+  it('każdy miesiąc należy do dokładnie jednego semestru', () => {
+    for (let m = 1; m <= 12; m++) {
+      const s = semestrMiesiaca({ m, y: 2027 })
+      expect(s.miesiace).toContainEqual({ m, y: 2027 })
+      const obok = [kolejnySemestr(s.id, -1)!, kolejnySemestr(s.id, 1)!]
+      for (const o of obok) expect(o.miesiace).not.toContainEqual({ m, y: 2027 })
+    }
   })
 
   it('składa gotowy opis semestru', () => {
     const s = opisSemestru(2026, 'Z')
     expect(s).toMatchObject({ id: '2026Z', nazwa: 'Zimowy 2026/2027', archiwalny: false })
     expect(s.miesiace).toHaveLength(5)
+  })
+})
+
+describe('wybór semestru', () => {
+  const TERAZ = new Date(Date.UTC(2026, 11, 25, 12))
+
+  it('sąsiednie semestry idą na przemian, zły identyfikator to null', () => {
+    expect(kolejnySemestr('2026Z', 1)?.id).toBe('2026L')
+    expect(kolejnySemestr('2026L', 1)?.id).toBe('2027Z')
+    expect(kolejnySemestr('2027Z', -1)?.id).toBe('2026L')
+    expect(kolejnySemestr('../x', 1)).toBeNull()
+  })
+
+  it('do wyboru od pierwszego semestru Planera do dwóch następnych po bieżącym', () => {
+    expect(semestryDoWyboru(TERAZ).map((s) => s.id)).toEqual(['2026Z', '2026L', '2027Z'])
+    expect(semestryDoWyboru(new Date(Date.UTC(2027, 10, 5))).map((s) => s.id)).toEqual(['2026Z', '2026L', '2027Z', '2027L', '2028Z'])
+  })
+
+  it('semestr z adresu tylko z listy, inaczej bieżący', () => {
+    expect(wybranySemestr('2026L', TERAZ).id).toBe('2026L')
+    expect(wybranySemestr('2035Z', TERAZ).id).toBe('2026Z')
+    expect(wybranySemestr(undefined, TERAZ).id).toBe('2026Z')
   })
 })

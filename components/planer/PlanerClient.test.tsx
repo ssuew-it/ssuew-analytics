@@ -65,6 +65,21 @@ describe('PlanerClient', () => {
     expect(screen.queryByText('Październik 2026')).not.toBeInTheDocument()
   })
 
+  it('na krańcu semestru strzałka prowadzi do sąsiedniego semestru, od razu na właściwy miesiąc', () => {
+    render(<PlanerClient semestr={SEMESTR} rola="owner" kto="k" poczatkowy={null} naZywo start={{ m: 2, y: 2027 }} nastepny={{ m: 3, y: 2027 }} />)
+    act(() => firestore.wydarzenia?.([ZEBRANIE]))
+    expect(screen.getByText('Luty 2027')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Następny miesiąc' })).toHaveAttribute('href', '/planer?semestr=2026L&miesiac=2027-03')
+    expect(screen.getByRole('button', { name: 'Poprzedni miesiąc' })).toBeEnabled()
+  })
+
+  it('pusty semestr można otworzyć i obejrzeć jego miesiące', () => {
+    planer()
+    act(() => firestore.wydarzenia?.([]))
+    fireEvent.click(screen.getByRole('button', { name: 'Pokaż miesiące' }))
+    expect(screen.getByRole('button', { name: 'Następny miesiąc' })).toBeInTheDocument()
+  })
+
   it('osoba na kodzie widzi rozmowę pobraną z serwera', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(Date.UTC(2026, 10, 17, 12)))
