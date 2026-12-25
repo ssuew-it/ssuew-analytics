@@ -17,6 +17,8 @@ export interface DaneAnalityki {
   kpiRazem: number
   alerty: number
   czasArkuszaMs: number | null
+  /** Zakładki arkusza, których nie dało się odczytać. */
+  zawiodly: string[]
 }
 
 export function naAnalityke(a: DaneArkusza): DaneAnalityki {
@@ -36,5 +38,6 @@ export function naAnalityke(a: DaneArkusza): DaneAnalityki {
     kpiRazem: serie.filter((s) => s.punkty.length > 0).length,
     alerty: buildAlerts(a.rekrutacje, a.kohorty, serie).length,
     czasArkuszaMs: a.czasMs,
+    zawiodly: a.zawiodly,
   }
 }

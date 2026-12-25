@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   // GAS_URL, więc rozróżnienie musi przyjść stąd - inaczej pusta lista prawdziwych
   // członków byłaby nie do odróżnienia od trybu demonstracyjnego.
   if (!isConfigured) {
-    return NextResponse.json({ error: 'Arkusz nie jest skonfigurowany' }, { status: 503 })
+    return NextResponse.json({ error: 'Arkusz nie jest skonfigurowany', brakArkusza: true }, { status: 503 })
   }
   try {
     return NextResponse.json(await gasList('czlonkowie'))

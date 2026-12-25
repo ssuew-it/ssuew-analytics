@@ -16,7 +16,7 @@ function dane(nadpisz: Partial<DaneProjektu> = {}): DaneProjektu {
   return {
     rekrutacje: [], kohorty: [], punkty: [], projekty: [], czlonkowie: [],
     semestr: { id: '2026Z', nazwa: 'Zimowy 2026/2027' },
-    wydarzenia: [], sesja: { wlaczony: false, od: null, przez: null }, sklad: [], propozycje: 0, notatki: [], strony: [], skrzynka: null, dziennik: null, orbita: null,
+    wydarzenia: [], sesja: { wlaczony: false, od: null, przez: null }, sklad: [], propozycje: 0, notatki: [], strony: [], skrzynka: null, dziennik: null, orbita: null, braki: [],
     ...nadpisz,
   }
 }
@@ -25,6 +25,10 @@ describe('zbudujKontekst', () => {
   it('ten sam stan danych daje ten sam obraz', () => {
     const d = dane({ wydarzenia: [w({ id: 'a', tytul: 'Zebranie' })] })
     expect(zbudujKontekst(d, DZIS)).toEqual(zbudujKontekst(d, DZIS))
+  })
+
+  it('mówi modelowi, czego nie udało się odczytać', () => {
+    expect(zbudujKontekst(dane({ braki: ['KPI'] }), DZIS).nieodczytane).toEqual(['KPI'])
   })
 
   it('bez danych - puste sekcje, nie wyjątek', () => {

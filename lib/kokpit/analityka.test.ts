@@ -22,6 +22,7 @@ const ARKUSZ: DaneArkusza = {
   projekty: [],
   czlonkowie: [],
   czasMs: 30,
+  zawiodly: ['Projekty'],
 }
 
 describe('naAnalityke (kafelek kokpitu)', () => {
@@ -29,6 +30,10 @@ describe('naAnalityke (kafelek kokpitu)', () => {
     const a = naAnalityke(ARKUSZ)
     expect(a.edycja).toBe("J'26")
     expect(a.konwersja).toBeCloseTo((44 / 183) * 100, 5)
+  })
+
+  it('przekazuje nazwy nieodczytanych zakładek', () => {
+    expect(naAnalityke(ARKUSZ).zawiodly).toEqual(['Projekty'])
   })
 
   it('retencja - średnia ukończonych kohort, jak w Analityce', () => {

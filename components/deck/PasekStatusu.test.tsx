@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, it, expect } from 'vitest'
 import { PasekStatusu, type DanePaska } from '@/components/deck/PasekStatusu'
 
-const DANE: DanePaska = { czasArkuszaMs: 420, firestoreOk: true, metryki: 28, alerty: 0 }
+const DANE: DanePaska = { czasArkuszaMs: 420, firestoreOk: true, metryki: 28, alerty: 0, zawiodly: [] }
 const stan = (nazwa: string) => document.querySelector(`[data-segment="${nazwa}"]`)?.getAttribute('data-stan')
 
 describe('PasekStatusu', () => {
@@ -25,6 +25,12 @@ describe('PasekStatusu', () => {
     rerender(<PasekStatusu kodem godzina="14:32" dane={{ ...DANE, czasArkuszaMs: null, firestoreOk: false }} />)
     expect(stan('arkusz')).toBe('blad')
     expect(stan('firestore')).toBe('blad')
+  })
+
+  it('nieodczytana zakładka jest nazwana, a nie schowana za zielonym czasem', () => {
+    render(<PasekStatusu kodem={false} godzina="14:32" dane={{ ...DANE, zawiodly: ['KPI', 'Retencja'] }} />)
+    expect(stan('arkusz')).toBe('blad')
+    expect(screen.getByText('nieodczytane: KPI, Retencja')).toBeInTheDocument()
   })
 
   it('zanim dane dopłyną - „łączę…” i kropki w oczekiwaniu', () => {

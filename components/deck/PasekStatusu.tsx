@@ -8,6 +8,8 @@ export interface DanePaska {
   firestoreOk: boolean
   metryki: number
   alerty: number
+  /** Zakładki arkusza, których nie dało się odczytać. */
+  zawiodly: string[]
 }
 
 /** Arkusz wolniejszy niż 3 s to już odczuwalne czekanie. */
@@ -54,7 +56,7 @@ function Segment({ nazwa, stan, etykieta, wartosc, indeks }: {
 export function PasekStatusu({ kodem, godzina, dane }: { kodem: boolean; godzina: string; dane: DanePaska | null }) {
   const arkusz: StanKropki = !dane
     ? 'czeka'
-    : dane.czasArkuszaMs === null ? 'blad' : dane.czasArkuszaMs > WOLNY_ARKUSZ_MS ? 'uwaga' : 'ok'
+    : dane.czasArkuszaMs === null || dane.zawiodly.length ? 'blad' : dane.czasArkuszaMs > WOLNY_ARKUSZ_MS ? 'uwaga' : 'ok'
 
   return (
     <div
@@ -70,7 +72,7 @@ export function PasekStatusu({ kodem, godzina, dane }: { kodem: boolean; godzina
         nazwa="arkusz"
         stan={arkusz}
         etykieta="arkusz"
-        wartosc={!dane ? 'łączę…' : dane.czasArkuszaMs === null ? 'brak' : czas(dane.czasArkuszaMs)}
+        wartosc={!dane ? 'łączę…' : dane.czasArkuszaMs === null ? 'brak' : dane.zawiodly.length ? `nieodczytane: ${dane.zawiodly.join(', ')}` : czas(dane.czasArkuszaMs)}
       />
       <Segment
         indeks={1}

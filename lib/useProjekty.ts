@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { Projekt } from '@/types'
 import { fetchZSesja } from '@/lib/auth/odnow'
+import { bladOdpowiedzi } from '@/lib/bladOdpowiedzi'
 
 type Stan = { projekty: Projekt[]; loading: boolean; blad: string | null }
 
@@ -11,10 +12,7 @@ async function pobierzProjekty(): Promise<Omit<Stan, 'loading'>> {
     // Pusta zakładka to pusty moduł, a nie dane demo. Kondycji projektów nie
     // da się pokazać na wymyślonych liczbach - cała jej wartość polega na tym,
     // że mówi o prawdziwych projektach, a zmyślony alarm byłby gorszy niż brak.
-    if (!res.ok) {
-      const tresc = await res.json().catch(() => null)
-      throw new Error(tresc?.error ?? `HTTP ${res.status}`)
-    }
+    if (!res.ok) throw await bladOdpowiedzi(res)
     const dane = await res.json()
     return { projekty: Array.isArray(dane) ? dane : [], blad: null }
   } catch (e) {
@@ -43,7 +41,7 @@ export function useProjekty() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error(await res.text())
+    if (!res.ok) throw await bladOdpowiedzi(res)
     await fetchAll()
   }
 

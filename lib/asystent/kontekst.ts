@@ -36,6 +36,8 @@ export interface DaneProjektu {
   dziennik: PozycjaDziennikaAsystenta[] | null
   /** Etapy Orbity na dziś i czekające; `null` - zadań nie dało się odczytać. */
   orbita: ObrazOrbity | null
+  /** Działy, których nie dało się odczytać - ich listy są puste, ale to nie zero. */
+  braki: string[]
 }
 
 /** Ile dni Planera widzi asystent. */
@@ -188,6 +190,8 @@ export function zbudujKontekst(d: DaneProjektu, dzis: Data) {
     dziennik: d.dziennik,
     orbita: d.orbita,
     notatki: d.notatki,
+    // Tylko gdy coś zawiodło: stały pusty klucz zmieniłby ślad i wymusił nową odprawę.
+    ...(d.braki.length ? { nieodczytane: d.braki } : {}),
   }
 }
 

@@ -2,31 +2,32 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { Czlonek } from '@/types'
 import { fetchZSesja } from '@/lib/auth/odnow'
+import { bladOdpowiedzi } from '@/lib/bladOdpowiedzi'
 
-type Stan = { czlonkowie: Czlonek[]; usingDemo: boolean; loading: boolean }
+type Stan = { czlonkowie: Czlonek[]; usingDemo: boolean; loading: boolean; blad: string | null }
 
 async function pobierzCzlonkow(): Promise<Omit<Stan, 'loading'>> {
   try {
     const res = await fetchZSesja('/api/czlonkowie')
     // Podłączony arkusz + pusta zakładka = pusta siatka (dodajesz prawdziwych
     // członków), a NIE zaślepione demo. Demo pokazujemy tylko wtedy, gdy arkusza
-    // w ogóle nie ma - a to trasa sygnalizuje kodem 503, bo przeglądarka nie widzi
-    // GAS_URL ani GAS_TOKEN i sama tego rozstrzygnąć nie może.
-    const brakArkusza = res.status === 503
-    const data = res.ok ? await res.json() : []
-    const live = Array.isArray(data) && data.length > 0
-    return {
-      czlonkowie: live ? data : brakArkusza ? DEMO_CZLONKOWIE : [],
-      usingDemo: !live && brakArkusza,
+    // w ogóle nie ma - a to trasa mówi wprost, bo przeglądarka nie widzi GAS_URL.
+    // Sam kod 503 nie wystarcza: tak samo odpowiada chwilowo zajęty arkusz.
+    if (!res.ok) {
+      const tresc = await res.clone().json().catch(() => null)
+      if (tresc?.brakArkusza === true) return { czlonkowie: DEMO_CZLONKOWIE, usingDemo: true, blad: null }
+      throw await bladOdpowiedzi(res)
     }
-  } catch {
-    return { czlonkowie: DEMO_CZLONKOWIE, usingDemo: true }
+    const data = await res.json()
+    return { czlonkowie: Array.isArray(data) ? data : [], usingDemo: false, blad: null }
+  } catch (e) {
+    return { czlonkowie: [], usingDemo: false, blad: e instanceof Error ? e.message : 'Nie udało się pobrać członków' }
   }
 }
 
 export function useCzlonkowie() {
-  const [stan, setStan] = useState<Stan>({ czlonkowie: [], usingDemo: false, loading: true })
-  const { czlonkowie, usingDemo, loading } = stan
+  const [stan, setStan] = useState<Stan>({ czlonkowie: [], usingDemo: false, loading: true, blad: null })
+  const { czlonkowie, usingDemo, loading, blad } = stan
 
   const fetchAll = useCallback(async () => {
     setStan({ ...(await pobierzCzlonkow()), loading: false })
@@ -46,7 +47,7 @@ export function useCzlonkowie() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error(await res.text())
+    if (!res.ok) throw await bladOdpowiedzi(res)
     await fetchAll()
   }
 
@@ -57,10 +58,10 @@ export function useCzlonkowie() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, ...patch }),
     })
-    if (!res.ok) throw new Error(await res.text())
+    if (!res.ok) throw await bladOdpowiedzi(res)
   }
 
-  return { czlonkowie, loading, usingDemo, addCzlonek, updateCzlonek, refresh: fetchAll }
+  return { czlonkowie, loading, usingDemo, blad, addCzlonek, updateCzlonek, refresh: fetchAll }
 }
 
 // Dane demo - ZAŚLEPIONE (bez prawdziwych nazwisk). Realne nazwiska tylko w Supabase.

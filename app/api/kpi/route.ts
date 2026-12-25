@@ -41,13 +41,13 @@ export async function POST(req: NextRequest) {
   // Tryb wsadowy: tablica metryk (np. caly nowy rocznik naraz).
   const body = await req.json()
   const wchodzace: Record<string, unknown>[] = Array.isArray(body) ? body : [body]
-  const poprawne = wchodzace.filter(kompletny).map(wybierz)
-  if (!poprawne.length) {
-    return NextResponse.json(
-      { error: Array.isArray(body) ? 'Brak prawidłowych wierszy' : 'Brakujące pola' },
-      { status: 400 },
-    )
+  // Zapis samych pełnych wierszy wyglądałby na sukces, a część rocznika by przepadła.
+  const niepelne = wchodzace.filter((w) => !kompletny(w))
+  if (!wchodzace.length || niepelne.length) {
+    const nazwy = niepelne.map((w) => w?.nazwa).filter(Boolean).join(', ')
+    return NextResponse.json({ error: nazwy ? `Niepełne dane: ${nazwy}. Nic nie zapisano.` : 'Brakujące pola' }, { status: 400 })
   }
+  const poprawne = wchodzace.map(wybierz)
 
   try {
     const wiersze = await gasWrite('kpi_punkty', 'insert', poprawne)

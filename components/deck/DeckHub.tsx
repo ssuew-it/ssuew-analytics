@@ -222,6 +222,8 @@ function KafelekAnalyticsZDanymi({ analityka }: { analityka: Promise<DaneAnality
 }
 
 function KafelekAnalytics({ dane }: { dane: DaneAnalityki | null }) {
+  // Projekty i Członkowie nie zasilają tego kafelka.
+  const braki = dane?.zawiodly.filter((n) => ['Rekrutacje', 'Retencja', 'KPI'].includes(n)) ?? []
   return (
     <DeckTile
       stan="zywy"
@@ -250,6 +252,11 @@ function KafelekAnalytics({ dane }: { dane: DaneAnalityki | null }) {
           />
           <Statystyka etykieta="alerty" wartosc={dane?.alerty ?? null} miejsca={0} jednostka="otwarte" />
         </div>
+        {braki.length > 0 && (
+          <p className="text-[11.5px] leading-relaxed text-deck-danger">
+            Nie udało się odczytać: {braki.join(', ')}. Zera powyżej to brak danych, nie wynik.
+          </p>
+        )}
       </div>
     </DeckTile>
   )
@@ -476,7 +483,7 @@ function PasekZDanymi({ kodem, godzina, analityka, planer }: {
   useEffect(() => {
     let aktualny = true
     void Promise.all([analityka, planer]).then(([a, p]) => {
-      if (aktualny) setDane({ czasArkuszaMs: a.czasArkuszaMs, firestoreOk: p.ok, metryki: a.kpiRazem, alerty: a.alerty })
+      if (aktualny) setDane({ czasArkuszaMs: a.czasArkuszaMs, firestoreOk: p.ok, metryki: a.kpiRazem, alerty: a.alerty, zawiodly: a.zawiodly })
     })
     return () => {
       aktualny = false

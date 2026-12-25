@@ -6,7 +6,7 @@ vi.mock('@/lib/auth/guard', () => ({ ktoPyta: (...a: unknown[]) => ktoPyta(...a)
 vi.mock('@/lib/asystent/pamiecDane', () => ({ tresciNotatek: async () => [] }))
 vi.mock('@/lib/strony/dane', () => ({ statystykiStron: async () => [] }))
 vi.mock('@/lib/asystent/dane', () => ({
-  pobierzArkusz: async () => ({ rekrutacje: [], kohorty: [], punkty: [], projekty: [], czlonkowie: [], czasMs: 1 }),
+  pobierzArkusz: async () => ({ rekrutacje: [], kohorty: [], punkty: [], projekty: [], czlonkowie: [], czasMs: 1, zawiodly: [] }),
   pobierzPlaner: async () => ({ wydarzenia: [], sesja: { wlaczony: false, od: null, przez: null }, sklad: [], propozycje: 0, ok: true }),
   daneProjektu: (a: object, p: object, _s: object, _n: object, _st: object, skrzynka: object) => ({ ...a, ...p, skrzynka, semestr: { id: '2026Z', nazwa: 'Z' } }),
   zbudujKontekst: (d: { skrzynka: object }) => ({ meta: { data: '02.10.2026', dzienTygodnia: 'piątek' }, skrzynka: d.skrzynka }),

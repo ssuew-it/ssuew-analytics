@@ -3,6 +3,7 @@ import { createContext, useState, useEffect, useCallback, useContext, useMemo } 
 import type { Rekrutacja, Kohorta, KpiMetric } from '@/types'
 import { serieZWierszy } from '@/lib/kpi/serie'
 import { fetchZSesja } from '@/lib/auth/odnow'
+import { bladOdpowiedzi } from '@/lib/bladOdpowiedzi'
 
 export type ZrodloDanych = 'live' | 'demo'
 export type Zbior = 'rekrutacje' | 'kpi' | 'kohorty'
@@ -27,10 +28,7 @@ type Pobrany<T> = { dane: T[]; zrodlo: ZrodloDanych; blad: string | null }
 async function pobierz<T>(zbior: Zbior, demo: T[]): Promise<Pobrany<T>> {
   try {
     const res = await fetchZSesja(`/api/${zbior}`)
-    if (!res.ok) {
-      const tresc = await res.json().catch(() => null)
-      throw new Error(tresc?.error ?? `HTTP ${res.status}`)
-    }
+    if (!res.ok) throw await bladOdpowiedzi(res)
     const dane = await res.json()
     if (Array.isArray(dane) && dane.length > 0) return { dane, zrodlo: 'live', blad: null }
     return { dane: demo, zrodlo: 'demo', blad: null }
@@ -99,7 +97,7 @@ export function useAnalyticsZrodlo() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error(await res.text())
+    if (!res.ok) throw await bladOdpowiedzi(res)
     await fetchAll()
   }
 
@@ -109,7 +107,7 @@ export function useAnalyticsZrodlo() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error(await res.text())
+    if (!res.ok) throw await bladOdpowiedzi(res)
     await fetchAll()
   }
 
@@ -119,7 +117,7 @@ export function useAnalyticsZrodlo() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error(await res.text())
+    if (!res.ok) throw await bladOdpowiedzi(res)
     await fetchAll()
   }
 
@@ -130,7 +128,7 @@ export function useAnalyticsZrodlo() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payloads),
     })
-    if (!res.ok) throw new Error(await res.text())
+    if (!res.ok) throw await bladOdpowiedzi(res)
     await fetchAll()
   }
 
@@ -141,7 +139,7 @@ export function useAnalyticsZrodlo() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, ...patch }),
     })
-    if (!res.ok) throw new Error(await res.text())
+    if (!res.ok) throw await bladOdpowiedzi(res)
     await fetchAll()
   }
 

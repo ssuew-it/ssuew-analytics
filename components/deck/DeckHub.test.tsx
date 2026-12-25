@@ -22,7 +22,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }
 vi.mock('@/lib/auth/useAuth', () => ({ useAuth: () => ({ wyloguj }) }))
 
 const ANALITYKA: DaneAnalityki = {
-  konwersja: 24.04, edycja: "J'26", retencja: 3.81, kpiWzrosty: 13, kpiPorownywalne: 20, kpiRazem: 28, alerty: 2, czasArkuszaMs: 420,
+  konwersja: 24.04, edycja: "J'26", retencja: 3.81, kpiWzrosty: 13, kpiPorownywalne: 20, kpiRazem: 28, alerty: 2, czasArkuszaMs: 420, zawiodly: [],
 }
 const PLANER: DanePlanera = { propozycje: 0, sesja: { wlaczony: false, od: null, przez: null }, najblizsze: [], ok: true }
 const STRONY: PodsumowanieStron = {
@@ -193,6 +193,11 @@ describe('DeckHub', () => {
       planer: { sesja: { wlaczony: true, od: Date.now() - 5 * 60_000, przez: 'ja' } },
     })
     expect(await screen.findByRole('link', { name: /Sesja Operacyjna trwa/ })).toHaveAttribute('href', '/planer')
+  })
+
+  it('kafelek Analytics nie pokazuje zer, gdy arkusz nie oddał danych', async () => {
+    await hub({ analityka: { zawiodly: ['Rekrutacje', 'KPI'], konwersja: 0, kpiWzrosty: 0 } })
+    expect(screen.getByText(/Nie udało się odczytać: Rekrutacje, KPI/)).toBeInTheDocument()
   })
 
   it('baner sesji nie czeka na arkusz', async () => {

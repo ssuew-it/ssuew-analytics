@@ -27,6 +27,8 @@ export interface DaneArkusza {
   czlonkowie: Czlonek[]
   /** Czas odpowiedzi arkusza; `null`, gdy wszystkie zakładki zawiodły. */
   czasMs: number | null
+  /** Nazwy zakładek, których nie dało się odczytać - ich listy są puste, ale to nie zero. */
+  zawiodly: string[]
 }
 
 export interface StanPlanera {
@@ -40,19 +42,22 @@ export interface StanPlanera {
 /** Arkusz - wolny (1-3 s przy pustym cache), nigdy nie rzuca. */
 export async function pobierzArkusz(): Promise<DaneArkusza> {
   const start = Date.now()
-  let bledy = 0
-  const bezpiecznie = <T,>(p: Promise<T[]>) => p.catch(() => {
-    bledy++
+  const zepsute = new Set<string>()
+  const bezpiecznie = <T,>(nazwa: string, p: Promise<T[]>) => p.catch((e) => {
+    console.error(`[arkusz] ${nazwa}:`, e)
+    zepsute.add(nazwa)
     return [] as T[]
   })
   const [rekrutacje, kohorty, punkty, projekty, czlonkowie] = await Promise.all([
-    bezpiecznie(gasList('rekrutacje')),
-    bezpiecznie(gasList('kohorty')),
-    bezpiecznie(gasList('kpi_punkty')),
-    bezpiecznie(gasList('projekty')),
-    bezpiecznie(gasList('czlonkowie')),
+    bezpiecznie('Rekrutacje', gasList('rekrutacje')),
+    bezpiecznie('Retencja', gasList('kohorty')),
+    bezpiecznie('KPI', gasList('kpi_punkty')),
+    bezpiecznie('Projekty', gasList('projekty')),
+    bezpiecznie('Członkowie', gasList('czlonkowie')),
   ])
-  return { rekrutacje, kohorty, punkty, projekty, czlonkowie, czasMs: bledy === 5 ? null : Date.now() - start }
+  // Kolejność stała, a nie kolejność awarii - od listy zależy ślad odprawy.
+  const zawiodly = ['Rekrutacje', 'Retencja', 'KPI', 'Projekty', 'Członkowie'].filter((n) => zepsute.has(n))
+  return { rekrutacje, kohorty, punkty, projekty, czlonkowie, zawiodly, czasMs: zawiodly.length === 5 ? null : Date.now() - start }
 }
 
 /** Planer z Firestore - szybki, nigdy nie rzuca. Propozycje liczymy tylko właścicielowi. */
@@ -85,6 +90,7 @@ export function daneProjektu(
     skrzynka,
     dziennik,
     orbita,
+    braki: [...a.zawiodly, ...(p.ok ? [] : ['Planer'])],
   }
 }
 
@@ -184,8 +190,8 @@ export async function odswiezOdpraweWTle(w: {
     // Sprawdzona przed obrazem skrzynki, żeby nie czytać spraw na darmo.
     if (zapisana && w.teraz.getTime() - zapisana.utworzono < GODZINA_MS) return
     const [a, p, notatki, strony] = await Promise.all([w.arkusz, w.planer, w.notatki, w.strony])
-    // Odprawa z pustego arkusza albo bez Planera byłaby o niczym - poczekamy.
-    if (a.czasMs === null || !p.ok) return
+    // Odprawa z dziurawych danych zastąpiłaby dobrą wczorajszą - poczekamy.
+    if (a.czasMs === null || a.zawiodly.length || !p.ok) return
     const [skrzynka, dziennik, orbita] = await Promise.all([w.skrzynka(), w.dziennik, w.orbita])
     const k = zbudujKontekst(daneProjektu(a, p, w.semestr, notatki, strony, skrzynka, dziennik, orbita), dzisWarszawa(w.teraz))
     if (!czyOdswiezyc(zapisana, sladKontekstu(k), k.meta.data, w.teraz.getTime())) return

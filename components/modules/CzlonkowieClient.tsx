@@ -3,8 +3,10 @@ import { useMemo, useState } from 'react'
 import { useCzlonkowie } from '@/lib/useCzlonkowie'
 import { useAnalyticsData } from '@/lib/useAnalyticsData'
 import { useAuth } from '@/lib/auth/useAuth'
-import { kolejneSemestry, memberStatusCounts, survivalFromMembers } from '@/lib/stats'
-import type { Czlonek, CzlonekStatus, Sezon } from '@/types'
+import { memberStatusCounts, survivalFromMembers } from '@/lib/stats'
+import { semestrySiatki } from '@/lib/semestrySiatki'
+import { dzisWarszawa } from '@/lib/czas'
+import type { Czlonek, CzlonekStatus } from '@/types'
 import { BentoCard } from '@/components/ui/BentoCard'
 import { ModuleSkeleton } from '@/components/ui/ModuleSkeleton'
 
@@ -18,14 +20,8 @@ const STATUS_COLOR: Record<CzlonekStatus, string> = {
 }
 const CELL_COLOR = ['#21262D', '#2EE6A6', '#8B7CF6']
 
-function colsForCohort(sezon: Sezon, rok: number) {
-  const all = kolejneSemestry(sezon, rok, 12)
-  const idx = all.findIndex((s) => s.label === "W'27")
-  return idx >= 0 ? all.slice(0, idx + 1) : all.slice(0, 6)
-}
-
 export default function CzlonkowieClient() {
-  const { czlonkowie, loading, usingDemo, updateCzlonek, addCzlonek } = useCzlonkowie()
+  const { czlonkowie, loading, usingDemo, blad, updateCzlonek, addCzlonek } = useCzlonkowie()
   const { kohorty } = useAnalyticsData()
   const [wybranaEdycja, setEdycja] = useState('')
   const [rows, setRows] = useState<Czlonek[]>([])
@@ -59,9 +55,11 @@ export default function CzlonkowieClient() {
   if (loading) return <ModuleSkeleton variant="czlonkowie" />
 
   const cohort = cohortList.find((c) => c.edycja === edycja)
-  const cols = cohort ? colsForCohort(cohort.sezon, cohort.rok) : []
+  const zapisane = Math.max(0, ...rows.map((r) => r.aktywnosc.length))
+  const cols = cohort ? semestrySiatki(cohort.sezon, cohort.rok, dzisWarszawa(new Date()), zapisane) : []
   const editable = rola === 'owner' && !usingDemo
-  const canAdd = rola === 'owner'
+  // Bez wczytanej listy nie widać, kto już w niej jest - łatwo o duplikat.
+  const canAdd = rola === 'owner' && !blad
   const counts = memberStatusCounts(rows)
   const survival = survivalFromMembers(rows)
   const avgSigma = rows.length
@@ -104,13 +102,18 @@ export default function CzlonkowieClient() {
       })
       setNewName('')
       setStatusMsg('Dodano członka kohorty.')
-    } catch {
-      setStatusMsg('Nie udało się dodać członka.')
+    } catch (e) {
+      setStatusMsg(`Nie udało się dodać członka: ${(e as Error).message}`)
     }
   }
 
   return (
     <div className="space-y-3">
+      {blad && (
+        <div role="alert" className="rounded-lg border border-deck-danger-border bg-deck-danger-bg/70 px-3 py-2 text-[11px] text-deck-danger">
+          Nie udało się wczytać członków: {blad}. Liczby poniżej są puste z tego powodu.
+        </div>
+      )}
       <div className="flex items-center gap-3 flex-wrap">
         <select
           value={edycja}
@@ -123,7 +126,7 @@ export default function CzlonkowieClient() {
         </select>
         <span className="text-[11px] text-deck-muted">{rows.length} członków</span>
         {usingDemo && <span className="text-[10px] text-deck-warn">dane pokazowe - siatka tylko do odczytu</span>}
-        {!usingDemo && rola !== 'owner' && <span className="text-[10px] text-deck-warn">podglad - edycja tylko dla wlasciciela</span>}
+        {!usingDemo && rola !== 'owner' && <span className="text-[10px] text-deck-warn">podgląd - edycja tylko dla właściciela</span>}
         {statusMsg && <span className="text-[10px] text-deck-muted">{statusMsg}</span>}
       </div>
 

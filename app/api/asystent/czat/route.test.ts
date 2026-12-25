@@ -13,7 +13,7 @@ vi.mock('@/lib/asystent/gemini', async (oryginal) => ({
 }))
 vi.mock('@/lib/strony/dane', () => ({ statystykiStron: async () => [] }))
 vi.mock('@/lib/asystent/dane', () => ({
-  pobierzArkusz: async () => ({ rekrutacje: [], kohorty: [], punkty: [], projekty: [], czlonkowie: [], czasMs: 1 }),
+  pobierzArkusz: async () => ({ rekrutacje: [], kohorty: [], punkty: [], projekty: [], czlonkowie: [], czasMs: 1, zawiodly: [] }),
   pobierzPlaner: async () => ({ wydarzenia: [], sesja: { wlaczony: false, od: null, przez: null }, sklad: [], propozycje: 0, ok: true }),
   daneProjektu: (_a: object, _p: object, _s: object, notatki: string[], _st: object, skrzynka: object) => ({ notatki, skrzynka }),
   zbudujKontekst: (d: { notatki: string[]; skrzynka: object }) => ({
