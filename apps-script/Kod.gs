@@ -183,6 +183,8 @@ function doPost(e) {
     // moglyby trafic w ten sam wiersz albo zgubic jeden z nich.
     if (!lock.tryLock(20000)) throw new Odmowa(503, 'Arkusz zajety, sprobuj ponownie');
 
+    nadajBrakujaceId(body.t);
+
     let wynik;
     if (op === 'insert') {
       wynik = wstaw(body.t, tabela, wiersze);
@@ -332,18 +334,52 @@ function sortuj(wiersze, klucze) {
 
 function wstaw(nazwa, tabela, wiersze) {
   const ark = arkusz(nazwa);
-  const klucze = Object.keys(tabela.kolumny);
-  const zapisane = [];
-  const doDopisania = [];
+  const naglowki = ark.getDataRange().getValues()[0].map(function (h) { return String(h).trim(); });
+  sprawdzNaglowki(nazwa, tabela, naglowki);
 
-  for (let i = 0; i < wiersze.length; i++) {
-    const pelny = uzupelnij(wiersze[i], tabela);
-    zapisane.push(pelny);
-    doDopisania.push(klucze.map(function (k) { return naKomorke(pelny[k], tabela.kolumny[k]); }));
-  }
-
-  ark.getRange(ark.getLastRow() + 1, 1, doDopisania.length, klucze.length).setValues(doDopisania);
+  const zapisane = wiersze.map(function (w) { return uzupelnij(w, tabela); });
+  dopisz(ark, naglowki, tabela, zapisane);
   return zapisane;
+}
+
+/**
+ * Zapis idzie po nazwie naglowka, tak samo jak odczyt. Kolumny w arkuszu wolno
+ * przestawiac i dokladac wlasne - zapis po pozycji wpisywalby wtedy liczby pod
+ * cudze naglowki.
+ */
+function dopisz(ark, naglowki, tabela, pelne) {
+  if (!pelne.length) return;
+  const wiersze = pelne.map(function (p) {
+    return naglowki.map(function (h, i) {
+      const nasza = tabela.kolumny[h] && naglowki.indexOf(h) === i;
+      return nasza ? naKomorke(p[h], tabela.kolumny[h]) : '';
+    });
+  });
+  ark.getRange(ark.getLastRow() + 1, 1, wiersze.length, naglowki.length).setValues(wiersze);
+}
+
+/**
+ * Zmienia w wierszu tylko podane pola, komorka po komorce. Zapis calego wiersza
+ * zamienilby formuly w obcych kolumnach na gole wartosci.
+ */
+function zmienKomorki(ark, naglowki, tabela, nrWiersza, zmiany) {
+  Object.keys(zmiany).forEach(function (kol) {
+    ark.getRange(nrWiersza + 1, naglowki.indexOf(kol) + 1).setValue(naKomorke(zmiany[kol], tabela.kolumny[kol]));
+  });
+}
+
+/** Wiersze dopisane recznie nie maja `id`, a bez niego aplikacja nie moze ich poprawic. */
+function nadajBrakujaceId(nazwa) {
+  const ark = arkusz(nazwa);
+  const dane = ark.getDataRange().getValues();
+  const kolId = dane[0].map(function (h) { return String(h).trim(); }).indexOf('id');
+  if (kolId === -1) return;
+  for (let i = 1; i < dane.length; i++) {
+    const pusty = dane[i].every(function (c) { return c === '' || c === null; });
+    if (!pusty && String(dane[i][kolId]).trim() === '') {
+      ark.getRange(i + 1, kolId + 1).setValue(Utilities.getUuid());
+    }
+  }
 }
 
 /**
@@ -376,27 +412,26 @@ function nadpisz(nazwa, tabela, wiersze) {
     if (nrWiersza === -1) {
       const nowy = uzupelnij(wchodzacy, tabela);
       zapisane.push(nowy);
-      doDopisania.push(klucze.map(function (k) { return naKomorke(nowy[k], tabela.kolumny[k]); }));
+      doDopisania.push(nowy);
       continue;
     }
 
     // Istniejacy wiersz: pola nieprzeslane zostaja bez zmian.
     const scalony = {};
+    const zmiany = {};
     for (let k = 0; k < klucze.length; k++) {
       const kol = klucze[k];
-      const idx = naglowki.indexOf(kol);
-      scalony[kol] = wchodzacy[kol] !== undefined
-        ? wchodzacy[kol]
-        : zamien(dane[nrWiersza][idx], tabela.kolumny[kol]);
+      if (wchodzacy[kol] !== undefined) {
+        scalony[kol] = zmiany[kol] = wchodzacy[kol];
+      } else {
+        scalony[kol] = zamien(dane[nrWiersza][naglowki.indexOf(kol)], tabela.kolumny[kol]);
+      }
     }
-    ark.getRange(nrWiersza + 1, 1, 1, klucze.length)
-       .setValues([klucze.map(function (k) { return naKomorke(scalony[k], tabela.kolumny[k]); })]);
+    zmienKomorki(ark, naglowki, tabela, nrWiersza, zmiany);
     zapisane.push(scalony);
   }
 
-  if (doDopisania.length) {
-    ark.getRange(ark.getLastRow() + 1, 1, doDopisania.length, klucze.length).setValues(doDopisania);
-  }
+  dopisz(ark, naglowki, tabela, doDopisania);
   return zapisane;
 }
 
@@ -419,15 +454,16 @@ function popraw(nazwa, tabela, wiersze) {
     if (nrWiersza === -1) throw new Odmowa(404, 'Nie ma wiersza o id ' + wchodzacy.id);
 
     const scalony = {};
+    const zmiany = {};
     for (let k = 0; k < klucze.length; k++) {
       const kol = klucze[k];
-      const idx = naglowki.indexOf(kol);
-      scalony[kol] = (wchodzacy[kol] !== undefined && kol !== 'id' && kol !== 'created_at')
-        ? wchodzacy[kol]
-        : zamien(dane[nrWiersza][idx], tabela.kolumny[kol]);
+      if (wchodzacy[kol] !== undefined && kol !== 'id' && kol !== 'created_at') {
+        scalony[kol] = zmiany[kol] = wchodzacy[kol];
+      } else {
+        scalony[kol] = zamien(dane[nrWiersza][naglowki.indexOf(kol)], tabela.kolumny[kol]);
+      }
     }
-    ark.getRange(nrWiersza + 1, 1, 1, klucze.length)
-       .setValues([klucze.map(function (k) { return naKomorke(scalony[k], tabela.kolumny[k]); })]);
+    zmienKomorki(ark, naglowki, tabela, nrWiersza, zmiany);
     zapisane.push(scalony);
   }
 
@@ -468,7 +504,10 @@ function naKomorke(wartosc, typ) {
   if (typ === 'numbers') return Array.isArray(wartosc) ? wartosc.join(',') : String(wartosc || '');
   if (typ === 'boolean') return wartosc === true;
   if (typ === 'number') return typeof wartosc === 'number' ? wartosc : Number(wartosc) || 0;
-  return wartosc === null || wartosc === undefined ? '' : String(wartosc);
+  const tekst = wartosc === null || wartosc === undefined ? '' : String(wartosc);
+  // Arkusz wykonalby tekst zaczynajacy sie od "=" jako formule. Apostrof kaze
+  // mu potraktowac komorke jako tekst; przy odczycie juz go nie widac.
+  return tekst.charAt(0) === '=' ? "'" + tekst : tekst;
 }
 
 /* ─── Odpowiedzi ─────────────────────────────────────────── */
@@ -641,11 +680,9 @@ const SEED = {
 
   czlonkowie: [],
 
-  // Jeden kod na start (szesc cyfr), zebys mial czym sprawdzic dzialanie. Zmien go
-  // albo skasuj wiersz, gdy wygenerujesz wlasne z poziomu kokpitu.
-  kody: [
-    { kod: '482913', etykieta: 'kod probny', rola: 'board', aktywny: true }
-  ]
+  // Pusto celowo: repozytorium jest publiczne, wiec kod wpisany tutaj zna kazdy.
+  // Kody dopisuje sie prosto w arkuszu (szesc cyfr, `aktywny` = TRUE).
+  kody: []
 };
 
 /**

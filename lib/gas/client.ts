@@ -1,4 +1,4 @@
-import { revalidateTag } from 'next/cache'
+import { revalidateTag, unstable_cache } from 'next/cache'
 import { GAS_URL, GAS_TOKEN, isConfigured } from './config'
 import type { Tabela, TabelaTypy } from './schema'
 
@@ -7,6 +7,8 @@ const CACHE_S = 300
 
 /** Jeden znacznik na wszystkie dane analityczne - zapis w dowolnej zakładce unieważnia całość. */
 export const ZNACZNIK = 'analytics'
+/** Kody osobno: wejście kodem nie ma powodu czyścić danych modułów. */
+const ZNACZNIK_KODOW = 'kody'
 
 /**
  * Po zapisie cache musi zniknąć natychmiast, inaczej własną zmianę zobaczyłbyś
@@ -14,6 +16,10 @@ export const ZNACZNIK = 'analytics'
  */
 export function odswiezAnalytics(): void {
   revalidateTag(ZNACZNIK, { expire: 0 })
+}
+
+export function odswiezKody(): void {
+  revalidateTag(ZNACZNIK_KODOW, { expire: 0 })
 }
 
 export class GasError extends Error {
@@ -25,13 +31,11 @@ export class GasError extends Error {
   }
 }
 
-type Init = RequestInit & { next?: { revalidate?: number; tags?: string[] } }
-
 /**
  * Apps Script odpowiada kodem 200 nawet przy błędzie - prawdziwy kod jest w treści.
  * Dlatego nigdzie tu nie sprawdzamy `res.ok`; to byłby fałszywy spokój.
  */
-async function wywolaj(url: string, init: Init): Promise<unknown> {
+async function wywolaj(url: string, init: RequestInit): Promise<unknown> {
   const przerwij = new AbortController()
   const zegar = setTimeout(() => przerwij.abort(), LIMIT_CZASU_MS)
 
@@ -73,13 +77,27 @@ async function wywolaj(url: string, init: Init): Promise<unknown> {
   return dane
 }
 
-/** Odczyt całej zakładki. Wynik jest cache'owany na 5 minut pod znacznikiem `analytics`. */
-export async function gasList<T extends Tabela>(t: T): Promise<TabelaTypy[T][]> {
+/** Odczyt prosto z arkusza - tam, gdzie wynik sprzed kilku minut byłby błędem. */
+export async function gasListSwieza<T extends Tabela>(t: T): Promise<TabelaTypy[T][]> {
   if (!isConfigured) return []
   const url = `${GAS_URL}?token=${encodeURIComponent(GAS_TOKEN)}&t=${t}`
-  const dane = await wywolaj(url, { next: { revalidate: CACHE_S, tags: [ZNACZNIK] } })
+  const dane = await wywolaj(url, { cache: 'no-store' })
   if (!Array.isArray(dane)) throw new GasError('Skrypt zwrócił coś innego niż listę', 502)
   return dane as TabelaTypy[T][]
+}
+
+/**
+ * Odczyt całej zakładki, cache'owany na 5 minut. Pamiętamy sprawdzoną listę,
+ * a nie odpowiedź `fetch`: Apps Script daje kod 200 także przy błędzie, więc
+ * cache `fetch` przez pięć minut powtarzałby jednorazową awarię. Wyjątek do
+ * `unstable_cache` nie trafia.
+ */
+export async function gasList<T extends Tabela>(t: T): Promise<TabelaTypy[T][]> {
+  if (!isConfigured) return []
+  return unstable_cache(() => gasListSwieza(t), ['gas', t], {
+    revalidate: CACHE_S,
+    tags: [t === 'kody' ? ZNACZNIK_KODOW : ZNACZNIK],
+  })()
 }
 
 export type Operacja = 'insert' | 'upsert' | 'update'

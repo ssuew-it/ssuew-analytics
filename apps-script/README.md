@@ -15,7 +15,8 @@ i wklej całą treść [`Kod.gs`](Kod.gs) z tego katalogu. Zapisz (Ctrl+S).
 poprosi o zgodę na dostęp do arkusza — to Twój własny plik, więc zgadzasz się na dostęp
 skryptu do samego siebie. Po chwili w arkuszu pojawią się cztery zakładki, a `rekrutacje`,
 `kohorty` i `kpi` będą już wypełnione historią SSUEW. `czlonkowie` zostaje pusta, bo nazwisk
-nie ma w repozytorium.
+nie ma w repozytorium. `kody` też jest pusta: repozytorium jest publiczne, więc kody dostępu
+dopisujesz sam w arkuszu (sześć cyfr, `aktywny` = `TRUE`).
 
 **4. Odczytaj token.** Uruchom funkcję `pokazToken` i otwórz *Dziennik wykonania*. Skopiuj
 wypisaną wartość — zaczyna się od `GAS_TOKEN=`.
@@ -117,8 +118,8 @@ Arkusz ma być czytelny dla człowieka, więc lista wygrywa z JSON-em.
 ## Zasady edycji ręcznej
 
 Możesz swobodnie dopisywać wiersze prosto w arkuszu — **zostaw puste `id`, a skrypt nada je
-przy pierwszym zapisie z aplikacji**. Możesz też przestawiać kolumny miejscami: skrypt czyta
-je po nazwie nagłówka, nie po pozycji.
+przy pierwszym zapisie z aplikacji do tej zakładki**. Możesz też przestawiać kolumny miejscami
+i dokładać własne: skrypt czyta i zapisuje po nazwie nagłówka, a obcych kolumn nie rusza.
 
 Czego nie robić: nie usuwaj ani nie zmieniaj nazw nagłówków. Brakujący nagłówek to jawny błąd,
 a nie ciche zero — celowo, bo zera w kolumnie „zgłoszenia" dałyby wykresy, które wyglądają
