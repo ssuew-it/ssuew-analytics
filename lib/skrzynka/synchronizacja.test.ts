@@ -33,7 +33,7 @@ vi.mock('@/lib/skrzynka/google', async (oryginal) => ({
 }))
 
 import {
-  importujStrone, klientGmaila, odnowObserwacje, polaczSkrzynke, przeliczZgloszenia, przetworzWatki, rozlaczSkrzynke, synchronizuj, wyslijOdpowiedz,
+  importujStrone, klientGmaila, odnowObserwacje, polaczSkrzynke, przeliczZgloszenia, przetworzWatki, rozlaczSkrzynke, synchronizuj, wyslijMailSystemowy, wyslijOdpowiedz,
 } from '@/lib/skrzynka/synchronizacja'
 import { BladSkrzynki } from '@/lib/skrzynka/google'
 
@@ -668,5 +668,31 @@ describe('rozlaczSkrzynke', () => {
     await rozlaczSkrzynke(false)
     expect(g.zatrzymaj).not.toHaveBeenCalled()
     expect(dane.rozlaczStan).toHaveBeenCalled()
+  })
+})
+
+describe('poranny mail „Na dziś”', () => {
+  it('nie staje się sprawą w skrzynce', async () => {
+    const mail = watek('p1', [[NASZ, TERAZ - 1000, 'ktos@example.com']])
+    mail.messages![0].payload!.headers!.find((h) => h.name === 'Subject')!.value = 'Na dziś w D.E.C.K.: 2 sprawy (25.12)'
+    g.watek.mockImplementation(async (id: string) => (id === 'p1' ? mail : watek('t1', [['a@firma.pl', TERAZ - 1000]])))
+    expect(await przetworzWatki(g as never, ['p1', 't1'], { teraz: TERAZ, import: false })).toBe(1)
+    expect(dane.zapiszWynik.mock.calls[0][0].sprawy.map((x: Sprawa) => x.id)).toEqual(['t1'])
+  })
+
+  it('ten sam temat od kogoś z zewnątrz jest zwykłą sprawą', async () => {
+    const mail = watek('p1', [['a@firma.pl', TERAZ - 1000]])
+    mail.messages![0].payload!.headers!.find((h) => h.name === 'Subject')!.value = 'Na dziś w D.E.C.K.: oferta'
+    g.watek.mockResolvedValue(mail)
+    expect(await przetworzWatki(g as never, ['p1'], { teraz: TERAZ, import: false })).toBe(1)
+  })
+
+  it('wychodzi jako nowy wątek', async () => {
+    dane.czytajStan.mockResolvedValue(stan())
+    g.wyslij.mockResolvedValue({ id: 'm', threadId: 't' })
+    await wyslijMailSystemowy({ do: 'ktos@example.com', temat: 'T', tekst: 'x', html: '<p>x</p>' })
+    const [mime, watekId] = g.wyslij.mock.calls[0]
+    expect(watekId).toBeNull()
+    expect(mime).toContain('To: ktos@example.com')
   })
 })

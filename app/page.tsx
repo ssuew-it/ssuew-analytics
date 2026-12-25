@@ -25,6 +25,8 @@ import { czytajKsiege } from '@/lib/dziennik/dane'
 import { obrazDziennika } from '@/lib/dziennik/obraz'
 import { czytajZadania } from '@/lib/orbita/dane'
 import { obrazOrbity, type ObrazOrbity } from '@/lib/orbita/obraz'
+import type { PozycjaNaDzis } from '@/lib/nadzis/lista'
+import { pobierzNaDzis } from '@/lib/nadzis/zrodla'
 
 /** Zapas na odprawę generowaną w tle po wysłaniu strony (Gemini do 25 s). */
 export const maxDuration = 60
@@ -69,6 +71,7 @@ export default async function KokpitPage() {
   let skrzynka: Promise<LicznikiSkrzynki | null> | null = null
   let dziennik: Promise<DaneDziennika | null> | null = null
   let orbita: Promise<ObrazOrbity | null> | null = null
+  let naDzis: Promise<PozycjaNaDzis[] | null> | null = null
   if (kto.rola === 'owner') {
     const zapisana = czytajOdprawe().catch(() => null)
     odprawa = zapisana
@@ -79,32 +82,34 @@ export default async function KokpitPage() {
     })
     strony = wynikiStron.then((w) => (w ? podsumujStrony(w) : null))
     // Same zapytania zliczające w Firestore - kokpit nigdy nie pyta Gmaila.
-    skrzynka = licznikiSkrzynki(teraz.getTime()).catch((e) => {
+    const liczniki = licznikiSkrzynki(teraz.getTime()).catch((e) => {
       console.error('[skrzynka] kokpit:', e)
       return null
     })
+    skrzynka = liczniki
     // Księga raz na wejście - kafelek i odprawa biorą z tej samej obietnicy.
-    dziennik = czytajKsiege()
-      .then((k) => ({ otwarta: k.otwartaKadencjaId !== null, pozycje: obrazDziennika(k, dzis) }))
-      .catch((e) => {
-        console.error('[asystent] dziennik:', e)
-        return null
-      })
+    const ksiega = czytajKsiege().catch((e) => {
+      console.error('[asystent] dziennik:', e)
+      return null
+    })
+    dziennik = ksiega.then((k) => (k ? { otwarta: k.otwartaKadencjaId !== null, pozycje: obrazDziennika(k, dzis) } : null))
     const doOdprawy = dziennik.then((d) => d?.pozycje ?? null)
     // Zadania raz na wejście - kafelek Orbity i odprawa biorą z tej samej obietnicy.
-    const zadania = czytajZadania()
-      .then((z) => obrazOrbity(z, dzis))
-      .catch((e) => {
-        console.error('[asystent] orbita:', e)
-        return null
-      })
-    orbita = zadania
+    const zadania = czytajZadania().catch((e) => {
+      console.error('[asystent] orbita:', e)
+      return null
+    })
+    const obrazZadan = zadania.then((z) => (z ? obrazOrbity(z, dzis) : null))
+    orbita = obrazZadan
+    naDzis = pobierzNaDzis(teraz, { arkusz, planer, liczniki, ksiega, zadania, strony: wynikiStron }).catch((e) => {
+      console.error('[na dziś] kokpit:', e)
+      return null
+    })
     after(() => odswiezOdpraweWTle({
       arkusz, planer, zapisana, notatki: tresciNotatek().catch(() => []), strony: wynikiStron.then((w) => w ?? []),
-      // `skrzynka` (wyżej) to obietnica liczników kafelka, ustawiana zawsze w tym bloku właściciela.
-      skrzynka: () => pobierzObrazSkrzynki(teraz.getTime(), skrzynka ?? undefined),
+      skrzynka: () => pobierzObrazSkrzynki(teraz.getTime(), liczniki),
       dziennik: doOdprawy,
-      orbita: zadania,
+      orbita: obrazZadan,
       semestr: { id: semestr.id, nazwa: semestr.nazwa }, teraz,
     }))
   }
@@ -123,6 +128,7 @@ export default async function KokpitPage() {
       skrzynka={skrzynka}
       dziennik={dziennik}
       orbita={orbita}
+      naDzis={naDzis}
     />
   )
 }

@@ -17,11 +17,13 @@ import type { PodsumowanieStron } from '@/lib/strony/model'
 import type { LicznikiSkrzynki } from '@/lib/skrzynka/typy'
 import type { PozycjaDziennikaAsystenta } from '@/lib/dziennik/obraz'
 import type { ObrazOrbity } from '@/lib/orbita/obraz'
+import type { PozycjaNaDzis } from '@/lib/nadzis/lista'
 import { opisZapasu } from '@/lib/orbita/format'
 import { CzatDeck } from './CzatDeck'
 import { DeckTile } from './DeckTile'
 import { MatrixRain } from './MatrixRain'
 import { PanelFaktow } from './PanelFaktow'
+import { PanelNaDzis, SzkieletNaDzis } from './PanelNaDzis'
 import { PanelOdprawy, SzkieletOdprawy } from './PanelOdprawy'
 import { PasekStatusu, type DanePaska } from './PasekStatusu'
 
@@ -71,9 +73,11 @@ type Props = {
   dziennik: Promise<DaneDziennika | null> | null
   /** Orbita - etapy na dziś. Zarząd dostaje `null`; wewnętrzne `null` - zadań nie dało się odczytać. */
   orbita: Promise<ObrazOrbity | null> | null
+  /** Lista „Na dziś”. Zarząd dostaje `null`; wewnętrzne `null` - nie dało się jej zebrać. */
+  naDzis: Promise<PozycjaNaDzis[] | null> | null
 }
 
-export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty, odprawa, strony, skrzynka, dziennik, orbita }: Props) {
+export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty, odprawa, strony, skrzynka, dziennik, orbita, naDzis }: Props) {
   const router = useRouter()
   const { wyloguj } = useAuth()
 
@@ -132,6 +136,12 @@ export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty,
         <Suspense fallback={null}>
           <BanerSesji planer={planer} />
         </Suspense>
+
+        {naDzis && (
+          <Suspense fallback={<SzkieletNaDzis />}>
+            <PanelNaDzis pozycje={naDzis} />
+          </Suspense>
+        )}
 
         {odprawa ? (
           <div className="grid gap-3">

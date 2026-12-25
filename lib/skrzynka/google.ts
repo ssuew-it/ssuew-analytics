@@ -151,7 +151,8 @@ export interface Gmail {
   watek(id: string): Promise<WatekApi>
   watekPelny(id: string): Promise<WatekPelnyApi>
   watekDoOdpowiedzi(id: string): Promise<WatekApi>
-  wyslij(mime: string, watekId: string): Promise<{ id: string; threadId: string }>
+  /** `watekId` = `null` - nowy wątek. */
+  wyslij(mime: string, watekId: string | null): Promise<{ id: string; threadId: string }>
   zatrzymaj(): Promise<void>
   zalacznik(wiadomoscId: string, id: string): Promise<{ data: string; size: number }>
   listaWatkow(zapytanie: string, strona: string | null): Promise<{ threads?: { id: string }[]; nextPageToken?: string; resultSizeEstimate?: number }>
@@ -231,7 +232,7 @@ export function gmail(refreshToken: string, dostep?: string): Gmail {
           `--${GRANICA_WYSYLKI}`,
           'Content-Type: application/json; charset=UTF-8',
           '',
-          JSON.stringify({ threadId: watekId }),
+          JSON.stringify(watekId ? { threadId: watekId } : {}),
           `--${GRANICA_WYSYLKI}`,
           'Content-Type: message/rfc822',
           '',

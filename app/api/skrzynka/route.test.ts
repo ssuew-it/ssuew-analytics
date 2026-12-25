@@ -19,6 +19,8 @@ const { ktoPyta, s, zweryfikujPush, celStanu, polaczKalendarz } = vi.hoisted(() 
 vi.mock('next/server', async (oryginal) => ({ ...(await oryginal<typeof import('next/server')>()), after: (f: () => unknown) => f() }))
 vi.mock('@/lib/auth/guard', () => ({ ktoPyta: (...a: unknown[]) => ktoPyta(...a) }))
 vi.mock('@/lib/skrzynka/synchronizacja', () => s)
+const poranne = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/nadzis/poranne', () => ({ porannePowiadomienia: (...a: unknown[]) => poranne(...a) }))
 vi.mock('@/lib/skrzynka/push', () => ({ zweryfikujPush: (...a: unknown[]) => zweryfikujPush(...a) }))
 vi.mock('@/lib/skrzynka/stanOauth', () => ({
   podpiszStan: async (uid: string, cel = 'skrzynka') => `stan-${uid}-${cel}`,
@@ -34,6 +36,7 @@ beforeEach(() => {
   ktoPyta.mockReset().mockResolvedValue({ uid: 'u1', email: 'kontakt@samorzad.ue.wroc.pl', rola: 'owner' })
   Object.values(s).forEach((f) => f.mockReset())
   zweryfikujPush.mockReset()
+  poranne.mockReset().mockResolvedValue({ stan: 'cisza' })
   celStanu.mockReset().mockResolvedValue('skrzynka')
   polaczKalendarz.mockReset()
   vi.stubEnv('SKRZYNKA_CLIENT_ID', 'klient')
@@ -164,6 +167,22 @@ describe('push i cron', () => {
     expect(s.odnowObserwacje).toHaveBeenCalled()
     vi.stubEnv('CRON_SECRET', '')
     expect((await cron(zadanie('/api/skrzynka/cron', { naglowki: { authorization: 'Bearer ' } }))).status).toBe(401)
+  })
+
+  it('cron: poranne powiadomienia idą po synchronizacji, także gdy skrzynka zawiodła, a ich awaria nic nie psuje', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const uruchom = () => cron(zadanie('/api/skrzynka/cron', { naglowki: { authorization: 'Bearer cron-sekret' } }))
+    s.synchronizuj.mockRejectedValueOnce(new BladSkrzynki('inny', 'Gmail 500'))
+    poranne.mockResolvedValueOnce({ stan: 'wyslane', spraw: 1, mail: true, telefony: 0 })
+    const zla = await uruchom()
+    expect(zla.status).toBeGreaterThanOrEqual(500)
+    expect(await zla.json()).toMatchObject({ error: expect.any(String), poranne: { stan: 'wyslane' } })
+    s.synchronizuj.mockResolvedValueOnce({ stan: 'zrobione', watki: 2 })
+    poranne.mockRejectedValueOnce(new Error('Firestore'))
+    const dobra = await uruchom()
+    expect(dobra.status).toBe(200)
+    expect(await dobra.json()).toEqual({ stan: 'zrobione', watki: 2, poranne: { stan: 'blad' } })
+    log.mockRestore()
   })
 
   it('cron: nieudane odnowienie obserwacji nie blokuje synchronizacji, ale kończy się błędem w logach', async () => {

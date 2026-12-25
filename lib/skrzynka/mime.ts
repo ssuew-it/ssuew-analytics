@@ -24,6 +24,8 @@ export interface MailWysylany {
   stopka: string
   /** Stopka HTML z Ustawień - wtedy mail ma też wersję HTML. */
   stopkaHtml?: string
+  /** Gotowy dokument HTML zamiast wersji zbudowanej z tekstu i stopki - maile systemowe. */
+  html?: string
   inReplyTo: string | null
   references: string | null
   pliki: PlikWysylki[]
@@ -102,7 +104,7 @@ export function zbudujMail(m: MailWysylany, granica = `deck-${crypto.randomUUID(
   const stopkaTekst = m.stopka || (stopkaHtml ? htmlNaTekst(stopkaHtml) : '')
   const tekst = (stopkaTekst ? `${m.tekst.trimEnd()}\n\n${stopkaTekst}` : m.tekst).replace(/\r?\n/g, CRLF)
   const alt = m.pliki.length ? `${granica}-alt` : granica
-  const czescTekstu = stopkaHtml
+  const czescTekstu = stopkaHtml || m.html
     ? [
         `Content-Type: multipart/alternative; boundary="${alt}"`,
         '',
@@ -111,7 +113,7 @@ export function zbudujMail(m: MailWysylany, granica = `deck-${crypto.randomUUID(
         `--${alt}`,
         ...czesc(
           'text/html',
-          '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
+          m.html ?? '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
             `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">${tekstNaHtml(m.tekst.trimEnd())}</div><br>${stopkaHtml}` +
             '</body></html>',
         ),

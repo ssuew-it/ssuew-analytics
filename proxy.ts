@@ -27,6 +27,8 @@ export function proxy(req: NextRequest) {
   return NextResponse.next()
 }
 
+// Manifest i service worker przeglądarka pobiera bez ciasteczek - przekierowane
+// na /login psułyby dodanie do ekranu głównego i powiadomienia.
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest$|sw.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
 }

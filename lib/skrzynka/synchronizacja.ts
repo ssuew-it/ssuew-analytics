@@ -13,6 +13,7 @@ import { kategorieZEtykiet, klasyfikuj } from './klasyfikacja'
 import { ocenPrzekazanie, stanZPrzekazaniem, type StanPrzekazania } from './przekazanie'
 import { trybDzialania } from './dzialania'
 import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI } from './domyslne'
+import { PREFIKS_TEMATU } from '@/lib/nadzis/tresc'
 import { KATEGORIE_SPRAW, WERSJA_DANYCH, type Dzialanie, type Przelaczniki, type StanSprawy, type Kontakt, type Organizacja, type Sprawa, type WatekZGmaila, type WynikSynchronizacji } from './typy'
 
 export const ZAPYTANIE_IMPORTU = 'newer_than:365d'
@@ -38,6 +39,10 @@ const gmailZeStanu = (s: StanSkrzynki) => utworzGmail(odszyfruj(s.token))
 export async function przelaczniki(): Promise<Przelaczniki> {
   return (await czytajUstawienia().catch(() => null))?.przelaczniki ?? DOMYSLNE_PRZELACZNIKI
 }
+
+/** Poranny mail „Na dziś” wysyła sam D.E.C.K. - to nie jest sprawa do obsługi. */
+const czyPorannyMail = (w: WatekZGmaila, my: string) =>
+  w.wiadomosci[0].od?.email.toLowerCase() === my && w.wiadomosci[0].temat.startsWith(PREFIKS_TEMATU)
 
 /** Kilka zapytań do Gmaila naraz, ale nie sto - limit Gmail API liczy się na minutę. */
 async function poKilka<T, W>(lista: T[], f: (x: T) => Promise<W>): Promise<W[]> {
@@ -110,7 +115,7 @@ export async function przetworzWatki(
   const dzialania: Dzialanie[] = []
   const watki = surowe.flatMap((s) => {
     const w = s ? odczytajWatek(s) : null
-    return w?.wiadomosci.length ? [w] : []
+    return w?.wiadomosci.length && !czyPorannyMail(w, my) ? [w] : []
   })
 
   const sprawaZWatku = (w: WatekZGmaila, pop: Sprawa | null): Sprawa => {
@@ -411,6 +416,14 @@ export async function wyslijOdpowiedz(id: string, tekst: string, pliki: PlikWysy
       return sprawa
     }
   })
+}
+
+/** Nowy mail z kontakt@ poza wątkami spraw - poranna lista „Na dziś”. */
+export async function wyslijMailSystemowy(m: { do: string; temat: string; tekst: string; html: string }): Promise<void> {
+  const g = await klientGmaila()
+  await zRozlaczeniem(() =>
+    g.wyslij(zbudujMail({ od: nasz(), nazwaOd: 'D.E.C.K.', stopka: '', inReplyTo: null, references: null, pliki: [], ...m }), null),
+  )
 }
 
 /**

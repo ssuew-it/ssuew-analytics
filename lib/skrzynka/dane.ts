@@ -594,6 +594,20 @@ export async function liczniki(teraz: number): Promise<LicznikiSkrzynki> {
   }
 }
 
+/** Najświeższe sprawy po terminie (czekające nie dłużej niż `dni`) - do listy „Na dziś”. */
+export async function sprawyPoTerminie(teraz: number, dni: number, ile: number): Promise<{ id: string; temat: string; organizacja: string | null; oczekujeOd: number }[]> {
+  const w = await sprawyRef()
+    .where('oczekujeOd', '<', progAlarmu(teraz))
+    .where('oczekujeOd', '>=', teraz - dni * DZIEN_MS)
+    .orderBy('oczekujeOd')
+    .limit(ile)
+    .get()
+  return w.docs.map((d) => {
+    const x = naSprawe(d.id, d.data())
+    return { id: x.id, temat: x.temat, organizacja: x.organizacja, oczekujeOd: x.oczekujeOd ?? teraz }
+  })
+}
+
 const MAKS_PO_TERMINIE = 10
 const MAKS_ORGANIZACJI = 10
 const DZIEN_MS = 86_400_000

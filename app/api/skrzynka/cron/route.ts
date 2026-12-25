@@ -1,18 +1,25 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { porannePowiadomienia } from '@/lib/nadzis/poranne'
 import { usunStareDzialania } from '@/lib/skrzynka/dane'
 import { komunikatBledu } from '@/lib/skrzynka/google'
 import { odnowObserwacje, synchronizuj } from '@/lib/skrzynka/synchronizacja'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
+/** Do tej chwili mogą trwać poranne powiadomienia - zapas na wysyłkę przed limitem funkcji. */
+const BUDZET_MS = 45_000
 
 /**
  * Codziennie: obserwacja Gmaila wygasa po 7 dniach, a synchronizacja łapie
  * zgubione powiadomienia. Vercel wysyła `CRON_SECRET` jako Bearer.
  * Nieudane odnowienie nie blokuje synchronizacji, ale kończy się kodem 500
  * i wpisem w logach - inaczej push wygasłby po cichu.
+ *
+ * Na końcu poranne powiadomienia: po synchronizacji, żeby lista znała nocną
+ * pocztę. Awaria skrzynki ich nie zatrzymuje - właśnie o niej mają powiedzieć.
  */
 export async function GET(req: NextRequest) {
+  const start = Date.now()
   const sekret = process.env.CRON_SECRET
   if (!sekret || req.headers.get('authorization') !== `Bearer ${sekret}`) {
     return NextResponse.json({ error: 'Brak dostępu' }, { status: 401 })
@@ -29,12 +36,20 @@ export async function GET(req: NextRequest) {
   // Dziennik działań żyje 90 dni. Błąd sprzątania nie zmienia odpowiedzi crona.
   await usunStareDzialania(Date.now()).catch((e) => console.error('[skrzynka] cron - dziennik:', e))
 
+  let tresc: Record<string, unknown>
+  let status = obserwacja ? 500 : 200
   try {
     const synchronizacja = await synchronizuj()
-    if (obserwacja) return NextResponse.json({ synchronizacja, obserwacja }, { status: 500 })
-    return NextResponse.json(synchronizacja)
+    tresc = obserwacja ? { synchronizacja, obserwacja } : { ...synchronizacja }
   } catch (e) {
-    const { status, error } = komunikatBledu(e)
-    return NextResponse.json(obserwacja ? { error, obserwacja } : { error }, { status })
+    const b = komunikatBledu(e)
+    status = b.status
+    tresc = obserwacja ? { error: b.error, obserwacja } : { error: b.error }
   }
+
+  const poranne = await porannePowiadomienia(new Date(), start + BUDZET_MS).catch((e) => {
+    console.error('[na dziś] cron:', e)
+    return { stan: 'blad' as const }
+  })
+  return NextResponse.json({ ...tresc, poranne }, { status })
 }

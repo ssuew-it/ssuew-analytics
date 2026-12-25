@@ -202,7 +202,7 @@ describe('klient Gmaila', () => {
 
   it('brak zgody na wysyłkę (403 insufficient scopes) - osobny rodzaj błędu', async () => {
     google(() => odp(403, { error: { message: 'Request had insufficient authentication scopes.' } }))
-    await expect(gmail('r', 'd').wyslij('x', 't1')).rejects.toMatchObject({ rodzaj: 'brak-zgody' })
+    await expect(gmail('r', 'd').wyslij('x', null)).rejects.toMatchObject({ rodzaj: 'brak-zgody' })
   })
 
   it('odwołanie tokenu w Google; odmowa - błąd', async () => {

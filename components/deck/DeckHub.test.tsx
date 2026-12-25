@@ -7,6 +7,7 @@ import type { Fakt } from '@/lib/asystent/fakty'
 import type { PodsumowanieStron } from '@/lib/strony/model'
 import type { LicznikiSkrzynki } from '@/lib/skrzynka/typy'
 import type { ObrazOrbity } from '@/lib/orbita/obraz'
+import type { PozycjaNaDzis } from '@/lib/nadzis/lista'
 
 vi.mock('next/link', () => ({
   default: ({ children, href, ...rest }: { children: ReactNode; href: string }) => (
@@ -66,6 +67,7 @@ async function hub(nadpisz: {
   skrzynka?: LicznikiSkrzynki | null | Promise<LicznikiSkrzynki | null>
   dziennik?: DaneDziennika | null | Promise<DaneDziennika | null>
   orbita?: ObrazOrbity | null | Promise<ObrazOrbity | null>
+  naDzis?: PozycjaNaDzis[] | null | Promise<PozycjaNaDzis[] | null>
 } = {}) {
   const rola = nadpisz.rola ?? 'owner'
   const analityka = nadpisz.analityka instanceof Promise ? nadpisz.analityka : Promise.resolve({ ...ANALITYKA, ...nadpisz.analityka })
@@ -92,6 +94,7 @@ async function hub(nadpisz: {
         skrzynka={skrzynka}
         dziennik={dziennik}
         orbita={orbita}
+        naDzis={rola === 'owner' ? obietnica(nadpisz.naDzis === undefined ? [] : nadpisz.naDzis) : null}
       />,
     )
   })
@@ -107,6 +110,15 @@ describe('DeckHub', () => {
     expect(screen.getByRole('link', { name: /Sesja Operacyjna/ })).toHaveAttribute('href', '/planer')
     expect(screen.getByRole('button', { name: /wyloguj/i })).toBeInTheDocument()
     expect(screen.getAllByText('łączę…').length).toBeGreaterThan(0)
+  })
+
+  it('lista „Na dziś” tylko dla właściciela', async () => {
+    const pozycja: PozycjaNaDzis = { id: 'a', obszar: 'orbita', pilnosc: 'pilne', tytul: 'Regulamin: Koncepcja', link: '/orbita' }
+    await hub({ naDzis: [pozycja] })
+    expect(await screen.findByRole('link', { name: /Regulamin: Koncepcja/ })).toHaveAttribute('href', '/orbita')
+    cleanup()
+    await hub({ rola: 'board' })
+    expect(screen.queryByRole('heading', { name: /Na dziś/ })).toBeNull()
   })
 
   it('pokazuje Orbitę właścicielowi', async () => {

@@ -117,6 +117,19 @@ export function dzialaniaRef() {
   return bazaAdmin().collection('skrzynkaDzialania')
 }
 
+/**
+ * „Na dziś”: decyzje (zrobione, odłożone), ustawienia, klucze powiadomień
+ * i znacznik wysyłki. Tylko serwer - reguła końcowa.
+ */
+export function naDzisRef(dokument: 'decyzje' | 'ustawienia' | 'klucze' | 'wysylka') {
+  return bazaAdmin().collection('naDzis').doc(dokument)
+}
+
+/** Telefony i przeglądarki z włączonymi powiadomieniami - tylko serwer. */
+export function urzadzeniaRef() {
+  return bazaAdmin().collection('naDzisUrzadzenia')
+}
+
 export function organizacjeRef() {
   return bazaAdmin().collection('skrzynkaOrganizacje')
 }

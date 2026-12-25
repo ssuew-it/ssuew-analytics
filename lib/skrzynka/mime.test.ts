@@ -99,6 +99,12 @@ describe('zbudujMail', () => {
     expect(n.some((l) => l.startsWith('In-Reply-To'))).toBe(false)
   })
 
+  it('gotowy HTML idzie bez zmian obok wersji tekstowej', () => {
+    const raw = zbudujMail({ ...MAIL, stopka: '', html: '<!doctype html><p>Żółw</p>' }, 'G')
+    expect(naglowki(raw)).toContain('Content-Type: multipart/alternative; boundary="G"')
+    expect(raw).toContain(Buffer.from('<!doctype html><p>Żółw</p>').toString('base64'))
+  })
+
   it('załączniki: multipart/mixed, bajty bez zmian, polska nazwa w filename*, bezpieczny typ', () => {
     const bajty = Uint8Array.from([0, 255, 1, 128, 10, 13])
     const raw = zbudujMail(
