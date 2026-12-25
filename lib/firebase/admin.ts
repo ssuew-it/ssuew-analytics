@@ -70,6 +70,11 @@ export function dziennikStanRef() {
   return bazaAdmin().collection('dziennik').doc('stan')
 }
 
+/** Licznik prób kodu na adres (skrót IP) - tylko serwer; reguła końcowa zamyka kolekcję. */
+export function probyKoduRef(id: string) {
+  return bazaAdmin().collection('probyKodu').doc(id)
+}
+
 /** Orbita - zadania z etapami; tylko serwer, reguła końcowa zamyka kolekcję przed przeglądarką. */
 export function orbitaZadaniaRef() {
   return bazaAdmin().collection('orbitaZadania')

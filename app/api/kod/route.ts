@@ -1,7 +1,8 @@
-import { NextResponse, type NextRequest } from 'next/server'
-import { gasList, gasWrite } from '@/lib/gas/client'
+import { NextResponse, after, type NextRequest } from 'next/server'
+import { gasListSwieza, gasWrite, odswiezKody } from '@/lib/gas/client'
 import { isConfigured } from '@/lib/gas/config'
 import { rozpatrzKod } from '@/lib/auth/kody'
+import { oddajProbe, policzProbe } from '@/lib/auth/limitProb'
 import { podpiszSesjeKodu } from '@/lib/auth/session'
 
 const DZIEN_S = 24 * 60 * 60
@@ -16,6 +17,7 @@ const KOMUNIKAT = {
   nieaktywny: 'Ten kod został wyłączony',
   'inne-urzadzenie': 'Ten kod jest już przypisany do innego urządzenia',
 } as const
+const ARKUSZ_MILCZY = 'Arkusz z kodami nie odpowiada - spróbuj ponownie za chwilę'
 
 function ciasteczko(res: NextResponse, nazwa: string, wartosc: string, maxAge: number) {
   res.cookies.set(nazwa, wartosc, {
@@ -37,7 +39,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: KOMUNIKAT.nieznany }, { status: 401 })
   }
 
-  const kody = await gasList('kody')
+  // Równoległe zgadywanie nie czeka na pauzę niżej, dlatego próby liczymy z góry.
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? ''
+  if (!(await policzProbe(ip))) {
+    return NextResponse.json({ error: 'Za dużo prób - odczekaj kwadrans' }, { status: 429 })
+  }
+
+  // Bez cache: przez pięć minut od pierwszego użycia druga osoba widziałaby
+  // kod jako wolny, a wyłączony kod dalej by otwierał.
+  let kody
+  try {
+    kody = await gasListSwieza('kody')
+  } catch (e) {
+    console.error('[kod] odczyt listy:', e)
+    await oddajProbe(ip)
+    return NextResponse.json({ error: ARKUSZ_MILCZY }, { status: 503 })
+  }
   const urzadzenie = req.cookies.get('deck_device')?.value ?? null
   const wynik = rozpatrzKod(kody, wpisany, urzadzenie)
 
@@ -49,19 +66,27 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: KOMUNIKAT[wynik.powod] }, { status: 401 })
   }
 
-  // IP zapisujemy tylko po to, żeby dało się zobaczyć, kto skąd wchodził.
+  // IP w arkuszu służy tylko do wglądu, kto skąd wchodził.
   // Nie bierze udziału w wpuszczaniu - patrz komentarz w lib/auth/kody.ts.
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? ''
-  const teraz = new Date().toISOString()
-
-  await gasWrite('kody', 'update', [
-    {
-      id: wynik.kod.id,
-      urzadzenie: wynik.urzadzenie,
-      ip_pierwszy: wynik.pierwszeUzycie ? ip : wynik.kod.ip_pierwszy,
-      ostatnie_uzycie: teraz,
-    },
-  ])
+  const wiersz = { id: wynik.kod.id, ostatnie_uzycie: new Date().toISOString() }
+  if (wynik.pierwszeUzycie) {
+    try {
+      await gasWrite('kody', 'update', [{ ...wiersz, urzadzenie: wynik.urzadzenie, ip_pierwszy: ip }])
+    } catch (e) {
+      console.error('[kod] związanie urządzenia:', e)
+      await oddajProbe(ip)
+      const res = NextResponse.json({ error: ARKUSZ_MILCZY }, { status: 503 })
+      // Przy przekroczonym czasie zapis mógł jednak dojść. Bez tego znaku
+      // właściciel kodu zastałby go przypisanego do nieznanego urządzenia.
+      ciasteczko(res, 'deck_device', wynik.urzadzenie, CZTERYSTA_DNI_S)
+      return res
+    }
+    odswiezKody()
+  } else {
+    // Sama data wejścia nie jest warta ani czekania, ani zamykania drzwi.
+    after(() => gasWrite('kody', 'update', [wiersz]).catch((e) => console.error('[kod] data wejścia:', e)))
+  }
+  await oddajProbe(ip)
 
   const res = NextResponse.json({ rola: 'board', etykieta: wynik.kod.etykieta })
   ciasteczko(
