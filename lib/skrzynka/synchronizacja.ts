@@ -1,20 +1,23 @@
-import { BladSkrzynki, ZAKRES_DYSKU, ZAKRES_KALENDARZA, ZAKRES_WYSYLKI, gmail as utworzGmail, odwolajToken, wymienKod, type Gmail } from './google'
+import { BladSkrzynki, ZAKRES_DYSKU, ZAKRES_KALENDARZA, ZAKRES_WYSYLKI, ZAKRES_ZMIAN, ZAKRESY_GMAILA, gmail as utworzGmail, odwolajToken, wymienKod, type Gmail } from './google'
 import { odszyfruj, zaszyfruj } from './szyfr'
 import {
-  czytajSprawe, czytajSprawy, czytajStan, czytajUstawienia, pomijane, wszystkieSprawy, zapiszDzialania, rozlaczStan, usunDaneSkrzynki, wezDzierzawe, zapiszStan, zapiszWynik,
+  czytajSprawe, czytajSprawy, czytajStan, czytajUstawienia, pomijane, wszystkieSprawy, rozlaczStan, usunDaneSkrzynki, wezDzierzawe, zapiszStan, zapiszWynik,
   zwolnijDzierzawe, type StanSkrzynki,
 } from './dane'
 import { przygotujOdpowiedz, zbudujMail, type PlikWysylki } from './mime'
 import { odczytajWatek } from './naglowki'
+import type { WatekPelnyApi } from './tresc'
 import { domena, drugaStrona, kontaktZAdresu, organizacjaZEmaila } from './kontakty'
 import { kierunki, ocenSprawe } from './statusy'
 import { czyFormularz } from './formularz'
 import { kategorieZEtykiet, klasyfikuj } from './klasyfikacja'
 import { ocenPrzekazanie, stanZPrzekazaniem, type StanPrzekazania } from './przekazanie'
 import { trybDzialania } from './dzialania'
-import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI } from './domyslne'
+import { DOMYSLNA_KLASYFIKACJA, DOMYSLNA_ZWROTKA, DOMYSLNE_PRZELACZNIKI } from './domyslne'
+import { czyChroniony, czyPusty, czyZalega, decyzjaCzlowieka, doPominieciaZReguly, odczytajEtykiety, opisPlanu, planEtykiet, stanPoPlanie, takSamoWGmailu } from './etykiety'
+import { NADAWCA, ponumeruj, wykonajPlany, wyslijZwrotki, type DoWykonania } from './wykonanie'
 import { PREFIKS_TEMATU } from '@/lib/nadzis/tresc'
-import { KATEGORIE_SPRAW, WERSJA_DANYCH, type Dzialanie, type Przelaczniki, type StanSprawy, type Kontakt, type Organizacja, type Sprawa, type WatekZGmaila, type WynikSynchronizacji } from './typy'
+import { WERSJA_DANYCH, type PozycjaUzgodnienia, type Przelaczniki, type StanSprawy, type Status, type Kontakt, type Organizacja, type Sprawa, type WatekZGmaila, type WynikSynchronizacji } from './typy'
 
 export const ZAPYTANIE_IMPORTU = 'newer_than:365d'
 const RUNDY = 3
@@ -73,7 +76,7 @@ export async function klientGmaila(): Promise<Gmail> {
  * nazw nie znamy, więc sprawy zachowują dotychczasowe `kategorieWGmailu`
  * (pusta mapa udawałaby, że ręcznych etykiet nie ma).
  */
-async function nazwyEtykiet(g: Gmail): Promise<Map<string, string> | null> {
+export async function nazwyEtykiet(g: Gmail): Promise<Map<string, string> | null> {
   try {
     return new Map(((await g.etykiety()).labels ?? []).map((l) => [l.id, l.name]))
   } catch (e) {
@@ -92,9 +95,21 @@ export async function przetworzWatki(
   ids: string[],
   k: { teraz: number; import: boolean; przeliczenie?: boolean },
 ): Promise<number> {
+  return (await przetworz(g, ids, k)).zapisane
+}
+
+/** Zapis etykiet naprawdę działa: przełącznik, wyłączony tryb próbny i zgoda Google. */
+const zapisujeEtykiety = (p: Przelaczniki, stan: StanSkrzynki | null) => trybDzialania(p, 'etykieta') === 'wykonaj' && stan?.zmiany === true
+
+/** `raport` - policz, co zmieniłoby się w Gmailu po włączeniu etykiet, i niczego nie zapisuj. */
+async function przetworz(
+  g: Gmail,
+  ids: string[],
+  k: { teraz: number; import: boolean; przeliczenie?: boolean; raport?: boolean },
+): Promise<{ zapisane: number; raport: PozycjaUzgodnienia[] }> {
   const unikalne = [...new Set(ids)]
-  if (!unikalne.length) return 0
-  const [surowe, poprzednie, pomin, ustawienia, etykiety] = await Promise.all([
+  if (!unikalne.length) return { zapisane: 0, raport: [] }
+  const [surowe, poprzednie, pomin, ustawienia, etykiety, stanSkrzynki] = await Promise.all([
     poKilka(unikalne, (id) =>
       g.watek(id).catch((e) => {
         // Wątek usunięty między powiadomieniem a pobraniem - nie ma czego zapisać.
@@ -106,19 +121,33 @@ export async function przetworzWatki(
     pomijane(),
     czytajUstawienia().catch(() => null),
     nazwyEtykiet(g),
+    czytajStan().catch(() => null),
   ])
   const my = nasz()
   const listy = ustawienia?.klasyfikacja ?? DOMYSLNA_KLASYFIKACJA
   const zespol = ustawienia?.zespol ?? []
   const prz = ustawienia?.przelaczniki ?? DOMYSLNE_PRZELACZNIKI
   const prefiksy = listy.prefiksyFormularza
-  const dzialania: Dzialanie[] = []
+  // Import i przeliczenie obejmują setki wątków - etykiet nie ruszają, od tego jest uzgodnienie z raportem.
+  const zEtykietami = !k.import && !k.przeliczenie
+  const zapis = k.raport === true || (zEtykietami && zapisujeEtykiety(prz, stanSkrzynki))
   const watki = surowe.flatMap((s) => {
     const w = s ? odczytajWatek(s) : null
+    // Nasza autozwrotka nie jest odpowiedzią człowieka: bez niej sprawa dalej czeka, a termin biegnie od wiadomości nadawcy.
+    if (w) w.wiadomosci = w.wiadomosci.filter((m) => !m.automat || m.od?.email !== my || czyFormularz(m, prefiksy, my))
     return w?.wiadomosci.length && !czyPorannyMail(w, my) ? [w] : []
   })
 
-  const sprawaZWatku = (w: WatekZGmaila, pop: Sprawa | null): Sprawa => {
+  const sprawaZWatku = (w: WatekZGmaila, zBazy: Sprawa | null): Sprawa => {
+    // Najpierw to, co człowiek zmienił etykietą w Gmailu, potem automat na nowych wiadomościach.
+    const odczyt = zapis && etykiety ? odczytajEtykiety(w, etykiety, listy.etykiety) : null
+    const reka = zBazy && odczyt ? decyzjaCzlowieka(zBazy, odczyt) : null
+    const poRece = (s: Status): StanSprawy => ({ status: s, oczekujeOd: s === 'do-odpowiedzi' ? k.teraz : null, nowa: zBazy?.nowa ?? false })
+    const pop: Sprawa | null = zBazy && {
+      ...zBazy,
+      ...(reka?.status ? { ...poRece(reka.status), przekazanie: null } : {}),
+      ...(reka?.kategoria ? { kategoria: reka.kategoria, kategoriaReczna: true, regula: 'etykieta w Gmailu' } : {}),
+    }
     const ws = w.wiadomosci
     const ostatnia = ws[ws.length - 1]
     const druga = drugaStrona(w, my, prefiksy)
@@ -159,25 +188,30 @@ export async function przetworzWatki(
       stan = stanZPrzekazaniem(ocena, p, () => ocenSprawe(null, w, { ...kontekst, import: false, bezPrzegladu: true }))
     }
 
+    if (reka?.status && reka.poOstatniej) {
+      stan = poRece(reka.status)
+      p.przekazanie = null
+    }
+
     // Kategoria (spec §8.2): ręczna wygrywa; ustalona zostaje; `nieokreslona` liczona od nowa.
     const liczKategorie = !pop || k.przeliczenie || (!pop.kategoriaReczna && pop.kategoria === 'nieokreslona')
     const klas = liczKategorie && !pop?.kategoriaReczna ? klasyfikuj(w, { nasz: my, listy }) : null
-    const kategoria = klas?.kategoria ?? pop!.kategoria
-    const nazwa = listy.etykiety[kategoria]
-    if (klas && nazwa && kategoria !== pop?.kategoria) {
-      // W E2 nie ma zapisu etykiet (Ustawienia go nie przepuszczą). „Wykonaj” po ręcznej edycji
-      // Firestore trafia do dziennika jako błąd - synchronizacja idzie dalej, Gmail bez zmian.
-      const bezZapisu = trybDzialania(prz, 'etykieta') === 'wykonaj'
-      dzialania.push({
-        kiedy: k.teraz,
-        watek: w.id,
-        rodzaj: 'etykieta',
-        szczegoly: `dodaj „${nazwa}”${KATEGORIE_SPRAW.includes(kategoria) ? '' : ', zdejmij INBOX'}`,
-        powod: bezZapisu ? `reguła ${klas.regula} - zapis etykiet przychodzi w E3` : `reguła ${klas.regula}`,
-        wynik: bezZapisu ? 'blad' : 'probnie',
-      })
+    let kategoria = klas?.kategoria ?? pop!.kategoria
+    let recznie = pop?.kategoriaReczna ?? false
+    if (!pop && odczyt) {
+      // Wątek nowy dla nas, ale opisany już przez człowieka w Gmailu.
+      const d = decyzjaCzlowieka({ status: stan.status, kategoria, kategoriaReczna: false, gmail: null }, odczyt)
+      if (d.status) stan = poRece(d.status)
+      if (d.kategoria) {
+        kategoria = d.kategoria
+        recznie = true
+      }
     }
-
+    // Automaty i newslettery znikają z kolejki dopiero razem z zapisem etykiet (projekt §9, E3); decyzji z panelu nie poprawiamy.
+    const doOceny = !pop || (pop.status === 'do-przejrzenia' && !pop.gmail)
+    if (zapis && doOceny && !reka?.status && (stan.status === 'do-przejrzenia' || stan.status === 'do-odpowiedzi') && doPominieciaZReguly(kategoria, druga?.email ?? null)) {
+      stan = { status: 'pominieta', oczekujeOd: null, nowa: false }
+    }
     return {
       id: w.id,
       temat: ws[0].temat || '(bez tematu)',
@@ -190,8 +224,10 @@ export async function przetworzWatki(
       kategoriaGmail: ws.flatMap((m) => m.etykiety).find((e) => e.startsWith('CATEGORY_')) ?? null,
       zmieniono: k.teraz,
       kategoria,
-      regula: klas?.regula ?? pop?.regula ?? null,
-      kategoriaReczna: pop?.kategoriaReczna ?? false,
+      regula: recznie && !pop ? 'etykieta w Gmailu' : (klas?.regula ?? pop?.regula ?? null),
+      kategoriaReczna: recznie,
+      gmail: pop?.gmail ?? null,
+      numer: pop?.numer ?? null,
       priorytet: klas ? klas.priorytet : (pop?.priorytet ?? null),
       przypisanaZrodlo: p.przypisanaZrodlo,
       przekazanie: p.przekazanie,
@@ -207,31 +243,66 @@ export async function przetworzWatki(
   const sprawy: Sprawa[] = []
   const kontakty: Kontakt[] = []
   const organizacje: Organizacja[] = []
+  const doEtykiet: DoWykonania[] = []
+  const nowe: { sprawa: Sprawa; watek: WatekZGmaila }[] = []
   for (const w of watki) {
     const pop = poprzednie.get(w.id) ?? null
     const teraz = swieze.get(w.id) ?? null
     const ostatniaKiedy = w.wiadomosci[w.wiadomosci.length - 1].kiedy
     const zmienionaWTrakcie = teraz !== null && teraz.zmieniono !== pop?.zmieniono
     if (zmienionaWTrakcie && teraz.ostatnia.kiedy >= ostatniaKiedy) continue
-    sprawy.push(sprawaZWatku(w, zmienionaWTrakcie ? teraz : pop))
+    const przed = zmienionaWTrakcie ? teraz : pop
+    const s = sprawaZWatku(w, przed)
+    sprawy.push(s)
+    if (!przed) nowe.push({ sprawa: s, watek: w })
+    if (etykiety && zEtykietami) {
+      const odczyt = odczytajEtykiety(w, etykiety, listy.etykiety)
+      // Próbnie status zostaje, ale dziennik ma pokazać to, co naprawdę by się stało - razem ze schowaniem newslettera.
+      const cel = !zapis && !przed && (s.status === 'do-przejrzenia' || s.status === 'do-odpowiedzi') && doPominieciaZReguly(s.kategoria, s.kontakt)
+        ? { ...s, status: 'pominieta' as const }
+        : s
+      const plan = planEtykiet(cel, odczyt, listy.etykiety, { nowaWiadomosc: !przed || ostatniaKiedy > przed.ostatnia.kiedy })
+      // Próbnie zapisujemy tylko to, co wynika z tej zmiany - inaczej każda wiadomość powtarzałaby ten sam wpis.
+      const zmiana = !przed || !takSamoWGmailu(przed.status, s.status) || przed.kategoria !== s.kategoria
+      if (zapis && czyPusty(plan)) s.gmail = stanPoPlanie(s, odczyt, plan, listy.etykiety)
+      else if (zapis || zmiana) doEtykiet.push({ sprawa: s, odczyt, plan, powod: s.regula ? `${cel.status}, reguła ${s.regula}` : cel.status })
+    }
     const druga = drugaStrona(w, my, prefiksy)
     if (druga) kontakty.push(kontaktZAdresu(druga))
     const org = druga ? organizacjaZEmaila(druga.email) : null
     if (org) organizacje.push(org)
   }
+  if (k.raport) {
+    return {
+      zapisane: 0,
+      raport: doEtykiet.filter((x) => !czyPusty(x.plan)).map((x) => ({ id: x.sprawa.id, temat: x.sprawa.temat, status: x.sprawa.status, zmiany: opisPlanu(x.plan) })),
+    }
+  }
+  if (zEtykietami) await ponumeruj(nowe.map((x) => x.sprawa), (ustawienia?.zwrotka ?? DOMYSLNA_ZWROTKA).prefiksNumeru, k.teraz)
   await zapiszWynik({ sprawy, kontakty, organizacje })
-  if (dzialania.length) await zapiszDzialania(dzialania)
-  return sprawy.length
+  if (etykiety && doEtykiet.length) {
+    await wykonajPlany(g, doEtykiet, {
+      tryb: trybDzialania(prz, 'etykieta'), zgoda: stanSkrzynki?.zmiany === true, nazwy: etykiety, etykiety: listy.etykiety, teraz: k.teraz,
+    })
+  }
+  if (zEtykietami && ustawienia && nowe.length) await wyslijZwrotki(g, nowe, ustawienia, { nasz: my, teraz: k.teraz })
+  return { zapisane: sprawy.length, raport: [] }
 }
 
-async function zmienioneWatki(g: Gmail, od: string): Promise<{ ids: string[]; nowyHistoryId: string }> {
+async function zmienioneWatki(g: Gmail, od: string, zEtykietami: boolean): Promise<{ ids: string[]; nowyHistoryId: string }> {
   try {
     const ids: string[] = []
     let strona: string | null = null
     let nowy = od
     do {
-      const h = await g.historia(od, strona)
-      for (const wpis of h.history ?? []) for (const m of wpis.messagesAdded ?? []) ids.push(m.message.threadId)
+      const h: Awaited<ReturnType<Gmail['historia']>> = zEtykietami ? await g.historia(od, strona, true) : await g.historia(od, strona)
+      for (const wpis of h.history ?? []) {
+        for (const m of wpis.messagesAdded ?? []) ids.push(m.message.threadId)
+        // Tylko etykiety użytkownika (`Label_12`) - przeczytanie czy gwiazdka nic o sprawie nie mówią.
+        for (const m of [...(wpis.labelsAdded ?? []), ...(wpis.labelsRemoved ?? [])]) {
+          if (m.labelIds?.some((e) => e.startsWith('Label_'))) ids.push(m.message.threadId)
+        }
+      }
       nowy = h.historyId
       strona = h.nextPageToken ?? null
     } while (strona)
@@ -253,7 +324,8 @@ async function zmienioneWatki(g: Gmail, od: string): Promise<{ ids: string[]; no
 
 /** Jedyna droga zmian w bazie poza importem. Woła ją push, cron, wejście do panelu i „Dociągnij”. */
 export async function synchronizuj(teraz = Date.now()): Promise<WynikSynchronizacji> {
-  if (!(await przelaczniki()).synchronizacja) {
+  const prz = await przelaczniki()
+  if (!prz.synchronizacja) {
     // Inaczej w logach Vercela nie widać, czemu push przychodzi, a sprawy stoją.
     console.log('[skrzynka] synchronizacja wyłączona w Ustawieniach - pomijam')
     return { stan: 'wylaczona' }
@@ -266,7 +338,7 @@ export async function synchronizuj(teraz = Date.now()): Promise<WynikSynchroniza
   let watki = 0
   try {
     for (let runda = 0; runda < RUNDY; runda++) {
-      const { ids, nowyHistoryId } = await zmienioneWatki(g, historyId)
+      const { ids, nowyHistoryId } = await zmienioneWatki(g, historyId, zapisujeEtykiety(prz, stan))
       watki += await przetworzWatki(g, ids, { teraz, import: false })
       historyId = nowyHistoryId
       await zapiszStan({ historyId, ostatniaSynchronizacja: Date.now() })
@@ -317,7 +389,8 @@ export async function polaczSkrzynke(kod: string): Promise<'ok' | 'inne-konto' |
   if (profil.emailAddress.toLowerCase() !== nasz()) return 'inne-konto'
   // Bez wysyłki panel nie odpowie na żadną sprawę - lepiej od razu poprosić o pełną zgodę.
   if (!zakresy.includes(ZAKRES_WYSYLKI)) return 'brak-wysylki'
-  const w = await g.obserwuj(temat())
+  const zmiany = zakresy.includes(ZAKRES_ZMIAN)
+  const w = await g.obserwuj(temat(), zapisujeEtykiety(await przelaczniki(), { zmiany } as StanSkrzynki))
   const poprzedni = await czytajStan()
   await zapiszStan({
     email: profil.emailAddress,
@@ -326,6 +399,7 @@ export async function polaczSkrzynke(kod: string): Promise<'ok' | 'inne-konto' |
     // Nowa zgoda samej skrzynki daje token bez kalendarza - flaga musi to powiedzieć.
     kalendarz: zakresy.includes(ZAKRES_KALENDARZA),
     dysk: zakresy.includes(ZAKRES_DYSKU),
+    zmiany,
     historyId: poprzedni?.historyId ?? w.historyId,
     watchWygasa: Number(w.expiration),
     dzierzawaDo: 0,
@@ -384,13 +458,116 @@ export async function odnowObserwacje(): Promise<void> {
   const stan = await czytajStan()
   if (!stan?.polaczona) return
   await zRozlaczeniem(async () => {
-    const w = await gmailZeStanu(stan).obserwuj(temat())
+    const w = await gmailZeStanu(stan).obserwuj(temat(), zapisujeEtykiety(await przelaczniki(), stan))
     await zapiszStan({ watchWygasa: Number(w.expiration) })
   })
 }
 
-/** Nadawca odpowiedzi z D.E.C.K. (spec §7). */
-export const NADAWCA = 'Samorząd Studentów UEW'
+/** W próbie nie warto czytać setek wątków tylko po to, żeby zapisać je w dzienniku. */
+const MAKS_PROBNYCH = 40
+
+/**
+ * Sprawy zmienione w panelu: Gmail ma pokazać to samo. Panel jest tu
+ * najnowszy, więc etykiet z Gmaila nie bierzemy pod uwagę - tylko je
+ * poprawiamy. Zwraca liczbę zmienionych wątków.
+ */
+export async function pokazWGmailu(ids: string[], powod = 'zmiana w panelu', teraz = Date.now()): Promise<number> {
+  const [u, stan] = await Promise.all([czytajUstawienia(), czytajStan()])
+  if (!ids.length || !stan?.polaczona || !u.przelaczniki.synchronizacja) return 0
+  const tryb = trybDzialania(u.przelaczniki, 'etykieta')
+  const g = gmailZeStanu(stan)
+  return zRozlaczeniem(async () => {
+    const nazwy = await nazwyEtykiet(g)
+    if (!nazwy) return 0
+    const etykiety = u.klasyfikacja.etykiety
+    const sprawy = await czytajSprawy(tryb === 'probnie' ? ids.slice(0, MAKS_PROBNYCH) : ids)
+    let n = 0
+    const wszystkie = [...sprawy.values()]
+    for (let i = 0; i < wszystkie.length; i += ROWNOLEGLE) {
+      const lista = await poKilka(wszystkie.slice(i, i + ROWNOLEGLE), async (sprawa): Promise<DoWykonania[]> => {
+        const w = await g.watek(sprawa.id).catch((e) => {
+          if (e instanceof BladSkrzynki && e.rodzaj === 'brak-watku') return null
+          throw e
+        })
+        const odczytany = w && odczytajWatek(w)
+        if (!odczytany?.wiadomosci.length) return []
+        const odczyt = odczytajEtykiety(odczytany, nazwy, etykiety)
+        return [{ sprawa, odczyt, plan: planEtykiet(sprawa, odczyt, etykiety), powod: `${sprawa.status}, ${powod}` }]
+      })
+      n += await wykonajPlany(g, lista.flat(), { tryb, zgoda: stan.zmiany === true, nazwy, etykiety, teraz })
+    }
+    return n
+  })
+}
+
+/** Z crona: zmiany z panelu, których Gmail wcześniej nie przyjął. */
+export async function dogonEtykiety(teraz = Date.now(), ile = 100): Promise<number> {
+  const [u, stan] = await Promise.all([czytajUstawienia(), czytajStan()])
+  if (!stan?.polaczona || !zapisujeEtykiety(u.przelaczniki, stan)) return 0
+  const zalegle = (await wszystkieSprawy()).filter((s) => czyZalega(s, u.klasyfikacja.etykiety)).slice(0, ile)
+  return pokazWGmailu(zalegle.map((s) => s.id), 'zaległa zmiana', teraz)
+}
+
+/** Wątki w Odebranych i otwarte sprawy - to z nimi panel i Gmail muszą się zgadzać. */
+const MAKS_UZGODNIENIA = 300
+
+/**
+ * Raport przed włączeniem etykiet (projekt §9, E3): co D.E.C.K. zmieniłby
+ * w Gmailu, wątek po wątku. Tylko odczyt.
+ */
+export async function raportUzgodnienia(teraz = Date.now()): Promise<{ pozycje: PozycjaUzgodnienia[]; sprawdzone: number }> {
+  const g = await klientGmaila()
+  return zRozlaczeniem(async () => {
+    const ids = (await wszystkieSprawy()).filter((s) => s.status !== 'zalatwiona' && s.status !== 'pominieta').map((s) => s.id)
+    let strona: string | null = null
+    do {
+      const l = await g.listaWatkow('in:inbox', strona)
+      ids.push(...(l.threads ?? []).map((t) => t.id))
+      strona = l.nextPageToken ?? null
+    } while (strona && ids.length < MAKS_UZGODNIENIA)
+    const lista = [...new Set(ids)].slice(0, MAKS_UZGODNIENIA)
+    return { pozycje: (await przetworz(g, lista, { teraz, import: false, raport: true })).raport, sprawdzone: lista.length }
+  })
+}
+
+/** Zastosowanie zaakceptowanych pozycji raportu. Bez włączonego zapisu etykiet nic nie robi. */
+export async function uzgodnij(ids: string[], teraz = Date.now()): Promise<number> {
+  const [prz, stan] = await Promise.all([przelaczniki(), czytajStan()])
+  if (!stan?.polaczona) throw new BladSkrzynki('rozlaczona', 'Skrzynka nie jest połączona')
+  if (!zapisujeEtykiety(prz, stan)) throw new BladSkrzynki('wylaczona', 'Zapis etykiet jest wyłączony')
+  return zRozlaczeniem(() => przetworzWatki(gmailZeStanu(stan), ids, { teraz, import: false }))
+}
+
+/**
+ * Powrót ze zgody na zmiany w Gmailu - lustro `polaczDysk`: nowy token
+ * i flagi zakresów, reszta stanu bez zmian.
+ */
+export async function polaczZmiany(kod: string): Promise<'ok' | 'niepolaczona' | 'inne-konto' | 'brak-zmian' | 'niepelna-zgoda'> {
+  const stan = await czytajStan()
+  if (!stan?.polaczona) return 'niepolaczona'
+  const { refreshToken, dostep, zakresy } = await wymienKod(kod)
+  if (!zakresy.includes(ZAKRES_ZMIAN)) return 'brak-zmian'
+  if (!ZAKRESY_GMAILA.every((z) => zakresy.includes(z))) return 'niepelna-zgoda'
+  const profil = await utworzGmail(refreshToken, dostep).profil()
+  if (profil.emailAddress.toLowerCase() !== nasz()) return 'inne-konto'
+  await zapiszStan({
+    token: zaszyfruj(refreshToken), zmiany: true, kalendarz: zakresy.includes(ZAKRES_KALENDARZA), dysk: zakresy.includes(ZAKRES_DYSKU),
+  })
+  return 'ok'
+}
+
+/** Treść wątku dla Gemini. Archiwum kadrowe zarządu 2022-23 nigdy nie trafia do modelu - także gdy nie da się sprawdzić etykiet. */
+export async function czytajWatekDlaModelu(id: string): Promise<WatekPelnyApi> {
+  return zRozlaczeniem(async () => {
+    const g = await klientGmaila()
+    const [w, nazwy] = await Promise.all([g.watekPelny(id), nazwyEtykiet(g)])
+    if (!nazwy) throw new BladSkrzynki('inny', 'Nie udało się sprawdzić etykiet wątku')
+    if (czyChroniony((w.messages ?? []).flatMap((m) => m.labelIds ?? []), nazwy)) throw new BladSkrzynki('chroniony', `Wątek ${id} w archiwum zarządu`)
+    return w
+  })
+}
+
+export { NADAWCA }
 
 /**
  * Odpowiedź w wątku z kontakt@: adresat i nagłówki z wątku, stopka z

@@ -5,7 +5,7 @@ import { tresciNotatek } from '@/lib/asystent/pamiecDane'
 import { INSTRUKCJE, sprawdzTryb, tekstWatku, wiadomoscAsystenta } from '@/lib/skrzynka/asystent'
 import { czytajSprawe, czytajUstawienia } from '@/lib/skrzynka/dane'
 import { BladSkrzynki, komunikatBledu } from '@/lib/skrzynka/google'
-import { klientGmaila, nasz, zRozlaczeniem } from '@/lib/skrzynka/synchronizacja'
+import { czytajWatekDlaModelu, nasz } from '@/lib/skrzynka/synchronizacja'
 import { odczytajWatekPelny } from '@/lib/skrzynka/tresc'
 import { TYLKO_WLASCICIEL } from '@/lib/skrzynka/typy'
 
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: Kontekst) {
     const s = await czytajSprawe(id)
     if (!s) return NextResponse.json({ error: 'Nie ma takiej sprawy' }, { status: 404 })
     const [watek, notatki] = await Promise.all([
-      zRozlaczeniem(async () => (await klientGmaila()).watekPelny(id)),
+      czytajWatekDlaModelu(id),
       tresciNotatek().catch(() => [] as string[]),
     ])
     const { tekst } = await zapytajGemini({

@@ -78,6 +78,39 @@ export interface StronaDzialan {
   nastepna: string | null
 }
 
+/** Etykiety stanu w Gmailu: `DO ODPOWIEDZI`, `CZEKAMY`, `ZROBIONE`. */
+export type EtykietaStanu = 'do-odpowiedzi' | 'czekamy' | 'zrobione'
+
+/** Etykiety wątku, jakie D.E.C.K. ostatnio zostawił albo zobaczył - różnica od nich to zmiana zrobiona przez człowieka. */
+export interface StanWGmailu {
+  status: Status
+  stany: EtykietaStanu[]
+  kategorie: Kategoria[]
+}
+
+export type JezykZwrotki = 'pl' | 'en' | 'oba'
+export type WariantZwrotki = 'pelna' | 'krotka' | 'brak'
+export interface UstawieniaZwrotki {
+  tresci: Record<'pelna' | 'krotka', { pl: string; en: string }>
+  warianty: Partial<Record<Kategoria, WariantZwrotki>>
+  linkRodo: string
+  limitDzienny: number
+  /** Właściciel przeczytał obecną treść. Każda zmiana treści cofa zatwierdzenie. */
+  zatwierdzona: boolean
+  /** Początek numeru sprawy: `SSUEW` w `SSUEW-2026-0142`. */
+  prefiksNumeru: string
+}
+
+/** Jeden wątek w raporcie uzgodnienia etykiet. */
+export interface PozycjaUzgodnienia {
+  id: string
+  temat: string
+  status: Status
+  zmiany: string
+}
+
+export type WynikSzkicu = { wynik: 'utworzono'; dw: string | null; luki: boolean } | { wynik: 'probnie' | 'jest-szkic' }
+
 /** Sprawa przekazana osobie z DW: czekamy na jej odpowiedź w wątku. */
 export interface Przekazanie {
   osoba: string
@@ -109,6 +142,8 @@ export interface WiadomoscMeta {
   bezAutoodpowiedzi: boolean
   temat: string
   etykiety: string[]
+  /** `Auto-Submitted` - wysłał automat, np. nasza autozwrotka. */
+  automat?: boolean
   /** `List-Unsubscribe`, `List-Id`, `Precedence: bulk/list` albo `Auto-Submitted` - poczta masowa (statusy: do przejrzenia). */
   masowa: boolean
   fragment: string
@@ -154,6 +189,10 @@ export interface Sprawa extends StanSprawy {
   formularzBezAdresu: boolean
   /** Kategorie z ręcznych etykiet w Gmailu - do porównania z klasyfikatorem. */
   kategorieWGmailu: Kategoria[]
+  /** Ostatnio uzgodnione etykiety Gmaila; brak - wątek jeszcze nieuzgodniony. */
+  gmail?: StanWGmailu | null
+  /** `SSUEW-2026-0142` - dla porządku, w mailach najwyżej drobny dopisek. */
+  numer?: string | null
 }
 
 export interface Kontakt {
@@ -259,6 +298,7 @@ export interface UstawieniaSkrzynki {
   przelaczniki: Przelaczniki
   zespol: OsobaZespolu[]
   klasyfikacja: ListyKlasyfikacji
+  zwrotka: UstawieniaZwrotki
 }
 
 export interface StronaKontaktow {

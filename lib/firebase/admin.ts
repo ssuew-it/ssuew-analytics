@@ -103,6 +103,16 @@ export function skrzynkaUstawieniaRef() {
   return bazaAdmin().collection('skrzynka').doc('ustawienia')
 }
 
+/** Liczniki: numery spraw w roku i zwrotki dnia. Tylko serwer - reguła końcowa. */
+export function skrzynkaLicznikRef(dokument: 'numery' | 'zwrotki') {
+  return bazaAdmin().collection('skrzynka').doc(dokument)
+}
+
+/** Kto i kiedy dostał autozwrotkę (id = adres) - pilnuje odstępu 7 dni. */
+export function zwrotkiRef() {
+  return bazaAdmin().collection('skrzynkaZwrotki')
+}
+
 /** Sprawy (wątki Gmaila), kontakty i organizacje - tylko serwer; reguła końcowa zamyka je przed przeglądarką. */
 export function sprawyRef() {
   return bazaAdmin().collection('skrzynkaSprawy')

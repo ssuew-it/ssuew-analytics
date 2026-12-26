@@ -1,3 +1,4 @@
+import { DOMYSLNA_ZWROTKA } from '@/lib/skrzynka/domyslne'
 import { describe, it, expect } from 'vitest'
 import { sprawdzOrganizacje, sprawdzUstawienia, sprawdzZmiane } from '@/lib/skrzynka/zmiana'
 
@@ -42,13 +43,25 @@ describe('sprawdzUstawienia', () => {
 
 describe('sprawdzUstawienia - Skrzynka 4', () => {
   const K = { sklad: SKLAD, nasz: 'kontakt@samorzad.ue.wroc.pl' }
+  it('autozwrotka: pusta treść, zły link, limit i kategoria spoza spraw odrzucone', () => {
+    const z = (zwrotka: object) => sprawdzUstawienia({ zwrotka }, K)
+    expect(z({ tresci: { pelna: { pl: '  ' } } })).toEqual({ blad: 'Treść autozwrotki nie może być pusta.' })
+    expect(z({ linkRodo: 'javascript:alert(1)' })).toHaveProperty('blad')
+    expect(z({ limitDzienny: 5000 })).toHaveProperty('blad')
+    expect(z({ warianty: { newsletter: 'pelna' } })).toHaveProperty('blad')
+    expect(z({ linkRodo: ' https://a.pl/rodo ', limitDzienny: 50 })).toEqual({ zmiana: { zwrotka: { linkRodo: 'https://a.pl/rodo', limitDzienny: 50 } } })
+  })
+
   const osoba = (n: object = {}) => ({ imie: 'Jula', adresy: [' Jula@Samorzad.ue.wroc.pl '], obszary: ['Juwenalia'], kategorie: ['studenci'], ...n })
 
-  it('przełączniki: częściowa zmiana; etykiety, autozwrotka i szkice zablokowane do swoich etapów', () => {
+  it('przełączniki: częściowa zmiana; etykiety i szkice po zgodzie Google, autozwrotka po zatwierdzeniu treści', () => {
     expect(sprawdzUstawienia({ przelaczniki: { trybProbny: false } }, K)).toEqual({ zmiana: { przelaczniki: { trybProbny: false } } })
-    expect(sprawdzUstawienia({ przelaczniki: { etykiety: true } }, K)).toEqual({ blad: 'Zapis etykiet będzie dostępny od etapu E3.' })
-    expect(sprawdzUstawienia({ przelaczniki: { autozwrotka: true } }, K)).toEqual({ blad: 'Autozwrotka będzie dostępna od etapu E4.' })
-    expect(sprawdzUstawienia({ przelaczniki: { szkice: true } }, K)).toEqual({ blad: 'Szkice w Gmailu będą dostępne od etapu E7.' })
+    expect(sprawdzUstawienia({ przelaczniki: { etykiety: true } }, K)).toEqual({ blad: expect.stringContaining('pozwól D.E.C.K.') })
+    expect(sprawdzUstawienia({ przelaczniki: { autozwrotka: true } }, K)).toEqual({ blad: expect.stringContaining('zatwierdź treść') })
+    expect(sprawdzUstawienia({ przelaczniki: { szkice: true } }, K)).toEqual({ blad: expect.stringContaining('pozwól D.E.C.K.') })
+    const gotowa = { ...DOMYSLNA_ZWROTKA, zatwierdzona: true, linkRodo: 'https://a.pl/rodo' }
+    const wszystkie = { etykiety: true, szkice: true, autozwrotka: true }
+    expect(sprawdzUstawienia({ przelaczniki: wszystkie }, { ...K, zgodaZmian: true, zwrotka: gotowa })).toEqual({ zmiana: { przelaczniki: wszystkie } })
     expect(sprawdzUstawienia({ przelaczniki: { etykiety: false } }, K)).toEqual({ zmiana: { przelaczniki: { etykiety: false } } })
     expect(sprawdzUstawienia({ przelaczniki: { trybProbny: 'nie' } }, K)).toEqual({ blad: 'Niepoprawne przełączniki' })
     expect(sprawdzUstawienia({ przelaczniki: { turbo: true } }, K)).toEqual({ blad: 'Niepoprawne przełączniki' })

@@ -8,7 +8,7 @@ import { POST as odpowiedz } from '@/app/api/skrzynka/sprawy/[id]/odpowiedz/rout
 import { BladSkrzynki } from '@/lib/skrzynka/google'
 import { MAKS_POBRANIA, MAKS_ZALACZNIKOW, type Sprawa } from '@/lib/skrzynka/typy'
 
-const { ktoPyta, dane, g, wyslijOdpowiedz } = vi.hoisted(() => ({
+const { ktoPyta, dane, g, wyslijOdpowiedz, pokazWGmailu } = vi.hoisted(() => ({
   ktoPyta: vi.fn(),
   dane: {
     listaSpraw: vi.fn(), czytajSprawy: vi.fn(), czytajSprawe: vi.fn(), zmienSprawe: vi.fn(),
@@ -16,7 +16,9 @@ const { ktoPyta, dane, g, wyslijOdpowiedz } = vi.hoisted(() => ({
   },
   g: { listaWatkow: vi.fn(), watekPelny: vi.fn(), zalacznik: vi.fn() },
   wyslijOdpowiedz: vi.fn(),
+  pokazWGmailu: vi.fn(),
 }))
+vi.mock('next/server', async (oryginal) => ({ ...(await oryginal<typeof import('next/server')>()), after: (f: () => unknown) => f() }))
 vi.mock('@/lib/auth/guard', () => ({ ktoPyta: (...a: unknown[]) => ktoPyta(...a) }))
 vi.mock('@/lib/skrzynka/dane', () => dane)
 vi.mock('@/lib/skrzynka/synchronizacja', () => ({
@@ -24,6 +26,7 @@ vi.mock('@/lib/skrzynka/synchronizacja', () => ({
   zRozlaczeniem: <T,>(f: () => Promise<T>) => f(),
   nasz: () => 'kontakt@samorzad.ue.wroc.pl',
   wyslijOdpowiedz: (...a: unknown[]) => wyslijOdpowiedz(...a),
+  pokazWGmailu: (...a: unknown[]) => pokazWGmailu(...a),
 }))
 
 const BAZA = 'https://ssuew-analytics.vercel.app'
@@ -41,6 +44,7 @@ beforeEach(() => {
   Object.values(dane).forEach((f) => f.mockReset())
   Object.values(g).forEach((f) => f.mockReset())
   wyslijOdpowiedz.mockReset()
+  pokazWGmailu.mockReset().mockResolvedValue(0)
   dane.skladZarzadu.mockResolvedValue(['Jula'])
   dane.czytajUstawienia.mockResolvedValue({ stopka: 'Stopka', pomijaneAdresy: [], pomijaneDomeny: [], przelaczniki: { asystent: true } })
 })
@@ -80,6 +84,7 @@ describe('lista i wyszukiwanie', () => {
     const r = await zbiorczo(zadanie('/api/skrzynka/sprawy', { ids: ['t1', 't2', 'znikla', 't1'], status: 'zalatwiona' }))
     expect(r.status).toBe(200)
     expect(await r.json()).toEqual({ zmienione: 2 })
+    expect(pokazWGmailu).toHaveBeenCalledTimes(1)
     expect(dane.zmienSprawe).toHaveBeenCalledTimes(3)
     expect(dane.zmienSprawe).toHaveBeenCalledWith('t1', { status: 'zalatwiona', nowa: false })
   })
@@ -142,6 +147,7 @@ describe('sprawa', () => {
     dane.zmienSprawe.mockResolvedValue(S('t1', { status: 'w-toku', oczekujeOd: null }))
     const r = await zmien(zadanie('/api/skrzynka/sprawy/t1', { status: 'w-toku', przypisana: 'Jula' }), p('t1'))
     expect((await r.json()).status).toBe('w-toku')
+    expect(pokazWGmailu).toHaveBeenCalledWith(['t1'])
     expect(dane.zmienSprawe).toHaveBeenLastCalledWith('t1', { status: 'w-toku', przypisana: 'Jula' })
   })
 
@@ -230,7 +236,7 @@ describe('odpowiedź', () => {
     wyslijOdpowiedz.mockRejectedValueOnce(new BladSkrzynki('brak-zgody', 'Gmail 403'))
     const r = await wyslij(formularz('x'))
     expect(r.status).toBe(403)
-    expect((await r.json()).error).toMatch(/zgody na wysyłkę/)
+    expect((await r.json()).error).toMatch(/nie ma zgody Google/)
   })
 
   it('limit Gmaila przy wysyłce - jasno: odpowiedź nie poszła, nic nie ponawia się samo', async () => {

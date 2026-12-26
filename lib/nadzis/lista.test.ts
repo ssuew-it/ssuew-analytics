@@ -53,6 +53,14 @@ describe('zbierzNaDzis', () => {
     ])
   })
 
+  it('wyczerpany limit autozwrotek zgłasza się przez dobę', () => {
+    const z = (limitZwrotek: number) => zbierzNaDzis(spokoj({
+      skrzynka: { stan: 'polaczona', watchWygasa: TERAZ + 6 * DZIEN, ostatniaSynchronizacja: TERAZ, poTerminie: 0, sprawy: [], limitZwrotek },
+    })).map((p) => p.tytul)
+    expect(z(TERAZ - 3_600_000)).toEqual(['Skończył się dzienny limit autozwrotek'])
+    expect(z(TERAZ - 2 * DZIEN)).toEqual([])
+  })
+
   it('awarie systemu na górze: rozłączona skrzynka, wygasająca obserwacja, nieodczytane źródła', () => {
     const l = zbierzNaDzis(spokoj({
       skrzynka: { stan: 'rozlaczona', watchWygasa: null, ostatniaSynchronizacja: null, poTerminie: 0, sprawy: [] },

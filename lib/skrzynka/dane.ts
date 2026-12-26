@@ -1,15 +1,16 @@
 import type { DocumentData } from 'firebase-admin/firestore'
-import { dzialaniaRef, kontaktyRef, organizacjeRef, skrzynkaStanRef, skrzynkaUstawieniaRef, sprawyRef, ustawieniaRef } from '@/lib/firebase/admin'
+import { dzialaniaRef, kontaktyRef, organizacjeRef, skrzynkaLicznikRef, skrzynkaStanRef, skrzynkaUstawieniaRef, sprawyRef, ustawieniaRef, zwrotkiRef } from '@/lib/firebase/admin'
 import { naSklad } from '@/lib/planer/stan'
 import { dzisWarszawa, polnocWarszawa } from '@/lib/czas'
 import { przesunDate } from '@/lib/planer/trwanie'
 import { progAlarmu } from './statusy'
+import { DNI_MIEDZY_ZWROTKAMI } from './zwrotka'
 import { WERSJA_DANYCH, WERSJA_KLUCZY } from './typy'
-import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI } from './domyslne'
+import { DOMYSLNA_KLASYFIKACJA, DOMYSLNA_ZWROTKA, DOMYSLNE_PRZELACZNIKI } from './domyslne'
 import {
   KATEGORIE, STATUSY, TYPY_ORGANIZACJI, type Dzialanie, type Kategoria, type StronaDzialan, type ListyKlasyfikacji, type OsobaZespolu, type Przelaczniki, type KartaKontaktu, type KartaOrganizacji, type Kontakt, type LicznikiSkrzynki, type Organizacja,
   type ObrazSkrzynki, type PostepImportu, type Sprawa, type Status, type StronaKontaktow, type StronaSpraw, type TypOrganizacji,
-  type UstawieniaSkrzynki,
+  type EtykietaStanu, type StanWGmailu, type UstawieniaSkrzynki, type UstawieniaZwrotki,
 } from './typy'
 
 export const DZIERZAWA_MS = 60_000
@@ -49,6 +50,10 @@ export interface StanSkrzynki {
   kalendarz?: boolean
   /** Token obejmuje też `drive.file` - Dziennik zapisuje kopie na Dysku kontakt@. */
   dysk?: boolean
+  /** Token obejmuje też `gmail.modify` - wolno zmieniać etykiety i tworzyć szkice. */
+  zmiany?: boolean
+  /** Kiedy ostatnio zabrakło dziennego limitu zwrotek - pozycja na liście „Na dziś”. */
+  limitZwrotek?: number | null
   import: PostepImportu
   /** 1 - sprawy bez pola `klucz` (przed częścią 2a); 2 - klucze uzupełnione. */
   wersjaDanych: number
@@ -72,6 +77,8 @@ export async function czytajStan(): Promise<StanSkrzynki | null> {
     polaczona: d.polaczona === true,
     kalendarz: d.kalendarz === true,
     dysk: d.dysk === true,
+    zmiany: d.zmiany === true,
+    limitZwrotek: liczba(d.limitZwrotek) || null,
     wersjaDanych: liczba(d.wersjaDanych) || 1,
     przeliczenieOd: typeof d.przeliczenieOd === 'string' ? d.przeliczenieOd : null,
     import: {
@@ -152,6 +159,20 @@ function naSprawe(id: string, x: DocumentData): Sprawa {
         : null,
     formularzBezAdresu: x.formularzBezAdresu === true,
     kategorieWGmailu: Array.isArray(x.kategorieWGmailu) ? x.kategorieWGmailu.flatMap((k: unknown) => naKategorie(k) ?? []) : [],
+    gmail: naStanWGmailu(x.gmail),
+    numer: typeof x.numer === 'string' ? x.numer : null,
+  }
+}
+
+const STANY: EtykietaStanu[] = ['do-odpowiedzi', 'czekamy', 'zrobione']
+
+function naStanWGmailu(x: unknown): StanWGmailu | null {
+  const o = obiekt(x)
+  if (!STATUSY.includes(o.status as Status) || !Array.isArray(o.stany) || !Array.isArray(o.kategorie)) return null
+  return {
+    status: o.status as Status,
+    stany: STANY.filter((s) => (o.stany as unknown[]).includes(s)),
+    kategorie: o.kategorie.flatMap((k) => naKategorie(k) ?? []),
   }
 }
 
@@ -274,6 +295,56 @@ export async function zmienSprawe(
   })
 }
 
+/** Uzgodnione etykiety Gmaila przy sprawach. Sam ten zapis - statusu zmienionego w międzyczasie nie rusza. */
+export async function zapiszGmail(l: { id: string; gmail: StanWGmailu }[]): Promise<void> {
+  const kol = sprawyRef()
+  for (let i = 0; i < l.length; i += PARTIA) {
+    const partia = kol.firestore.batch()
+    for (const { id, gmail } of l.slice(i, i + PARTIA)) partia.update(kol.doc(id), { gmail })
+    await partia.commit()
+  }
+}
+
+/** Rezerwuje `ile` kolejnych numerów roku i zwraca pierwszy. */
+export async function nadajNumery(rok: number, ile: number): Promise<number> {
+  const ref = skrzynkaLicznikRef('numery')
+  return ref.firestore.runTransaction(async (t) => {
+    const ostatni = liczba((await t.get(ref)).data()?.[String(rok)])
+    t.set(ref, { [String(rok)]: ostatni + ile }, { merge: true })
+    return ostatni + 1
+  })
+}
+
+/** Miejsce na jedną zwrotkę: adres nie częściej niż raz na 7 dni i dzienny limit dla całej skrzynki. */
+export async function zarezerwujZwrotke(email: string, teraz: number, limit: number): Promise<'ok' | 'niedawno' | 'limit'> {
+  const adres = zwrotkiRef().doc(email.toLowerCase())
+  const licznik = skrzynkaLicznikRef('zwrotki')
+  const { rok, miesiac, dzien } = dzisWarszawa(new Date(teraz))
+  const dzis = `${rok}-${miesiac}-${dzien}`
+  return adres.firestore.runTransaction(async (t) => {
+    const ostatnia = liczba((await t.get(adres)).data()?.kiedy)
+    const l = (await t.get(licznik)).data()
+    if (ostatnia && teraz - ostatnia < DNI_MIEDZY_ZWROTKAMI * DZIEN_MS) return 'niedawno'
+    const ile = l?.dzien === dzis ? liczba(l.ile) : 0
+    if (ile >= limit) return 'limit'
+    t.set(adres, { kiedy: teraz })
+    t.set(licznik, { dzien: dzis, ile: ile + 1 })
+    return 'ok'
+  })
+}
+
+/** Adresy, którym wolno już wysłać kolejną zwrotkę, nie są do niczego potrzebne - cron je usuwa. */
+export async function usunStareZwrotki(teraz: number): Promise<void> {
+  const k = zwrotkiRef()
+  for (;;) {
+    const z = await k.where('kiedy', '<', teraz - DNI_MIEDZY_ZWROTKAMI * DZIEN_MS).limit(PARTIA).get()
+    if (z.empty) return
+    const partia = k.firestore.batch()
+    for (const d of z.docs) partia.delete(d.ref)
+    await partia.commit()
+  }
+}
+
 /** Lista „zawsze pomijaj” - małymi literami, bez powtórzeń. */
 export async function dodajPomijanie(rodzaj: 'adres' | 'domena', wartosc: string): Promise<void> {
   const ref = skrzynkaUstawieniaRef()
@@ -382,6 +453,25 @@ function naKlasyfikacje(x: unknown): ListyKlasyfikacji {
   }
 }
 
+function naZwrotke(x: unknown): UstawieniaZwrotki {
+  const o = obiekt(x)
+  const d = DOMYSLNA_ZWROTKA
+  const t = obiekt(o.tresci)
+  const tresc = (w: 'pelna' | 'krotka') => {
+    const y = obiekt(t[w])
+    return { pl: typeof y.pl === 'string' ? y.pl : d.tresci[w].pl, en: typeof y.en === 'string' ? y.en : d.tresci[w].en }
+  }
+  const warianty = Object.entries(obiekt(o.warianty)).filter(([k, v]) => naKategorie(k) && ['pelna', 'krotka', 'brak'].includes(v as string))
+  return {
+    tresci: { pelna: tresc('pelna'), krotka: tresc('krotka') },
+    warianty: { ...d.warianty, ...Object.fromEntries(warianty) },
+    linkRodo: typeof o.linkRodo === 'string' ? o.linkRodo : d.linkRodo,
+    limitDzienny: typeof o.limitDzienny === 'number' && o.limitDzienny > 0 ? o.limitDzienny : d.limitDzienny,
+    zatwierdzona: o.zatwierdzona === true,
+    prefiksNumeru: typeof o.prefiksNumeru === 'string' && o.prefiksNumeru ? o.prefiksNumeru : d.prefiksNumeru,
+  }
+}
+
 export async function czytajUstawienia(): Promise<UstawieniaSkrzynki> {
   const d = (await skrzynkaUstawieniaRef().get()).data()
   return {
@@ -392,6 +482,7 @@ export async function czytajUstawienia(): Promise<UstawieniaSkrzynki> {
     przelaczniki: naPrzelaczniki(d?.przelaczniki),
     zespol: naZespol(d?.zespol),
     klasyfikacja: naKlasyfikacje(d?.klasyfikacja),
+    zwrotka: naZwrotke(d?.zwrotka),
   }
 }
 
@@ -483,7 +574,7 @@ export async function rozlaczStan(): Promise<void> {
 /** „Rozłącz i usuń dane”: sprawy, kontakty, organizacje, dziennik działań i stan; ustawienia (stopka, pomijani) zostają. Zwraca liczbę usuniętych dokumentów. */
 export async function usunDaneSkrzynki(): Promise<number> {
   let n = 0
-  for (const k of [sprawyRef(), kontaktyRef(), organizacjeRef(), dzialaniaRef()]) {
+  for (const k of [sprawyRef(), kontaktyRef(), organizacjeRef(), dzialaniaRef(), zwrotkiRef()]) {
     for (;;) {
       const z = await k.limit(PARTIA).get()
       if (z.empty) break

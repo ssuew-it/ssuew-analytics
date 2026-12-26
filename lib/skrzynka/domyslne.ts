@@ -1,4 +1,4 @@
-import type { ListyKlasyfikacji, Przelaczniki, Sprawa } from './typy'
+import type { ListyKlasyfikacji, Przelaczniki, Sprawa, UstawieniaZwrotki } from './typy'
 
 /** Spec Skrzynki 4 §7.1: brak dokumentu albo pola = te wartości. Tryb próbny domyślnie włączony. */
 export const DOMYSLNE_PRZELACZNIKI: Przelaczniki = {
@@ -32,6 +32,25 @@ export const DOMYSLNA_KLASYFIKACJA: ListyKlasyfikacji = {
     'systemy-google': 'Systemy/Google i SEO',
     newsletter: 'Newslettery',
   },
+}
+
+/** Projekt §9, E4: ludzki ton, bez numeru sprawy w treści. Niezatwierdzona, dopóki właściciel jej nie przeczyta. */
+export const DOMYSLNA_ZWROTKA: UstawieniaZwrotki = {
+  tresci: {
+    pelna: {
+      pl: 'Dzień dobry,\n\ndziękujemy za wiadomość - dotarła do Samorządu Studentów Uniwersytetu Ekonomicznego we Wrocławiu. Ktoś z nas ją przeczyta i odpisze, zwykle w ciągu 3 dni roboczych.\n\nJeśli chcesz coś dodać, po prostu odpowiedz na tego maila.\n\nPozdrawiamy',
+      en: 'Hello,\n\nthank you for your message - it has reached the Student Union of Wroclaw University of Economics and Business. One of us will read it and reply, usually within 3 working days.\n\nIf you would like to add anything, just reply to this email.\n\nBest regards',
+    },
+    krotka: {
+      pl: 'Dzień dobry,\n\ndziękujemy, prośba do nas dotarła. Dostajemy ich dużo i nie na każdą odpisujemy - jeśli ją opublikujemy, damy znać.\n\nPozdrawiamy',
+      en: 'Hello,\n\nthank you, we have received your request. We get many of them and cannot reply to each one - if we publish it, we will let you know.\n\nBest regards',
+    },
+  },
+  warianty: { studenci: 'pelna', uczelnia: 'pelna', promocja: 'krotka', oferta: 'brak', nieokreslona: 'brak' },
+  linkRodo: '',
+  limitDzienny: 200,
+  zatwierdzona: false,
+  prefiksNumeru: 'SSUEW',
 }
 
 /** Pola Skrzynki 4 sprawy, której jeszcze nikt nie sklasyfikował. */

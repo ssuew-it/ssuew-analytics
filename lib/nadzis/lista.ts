@@ -30,6 +30,8 @@ export interface PozycjaNaDzis {
 }
 
 export interface SkrzynkaNaDzis {
+  /** Kiedy ostatnio zabrakło dziennego limitu autozwrotek. */
+  limitZwrotek?: number | null
   stan: LicznikiSkrzynki['stan']
   watchWygasa: number | null
   ostatniaSynchronizacja: number | null
@@ -55,6 +57,7 @@ const DZIEN_MS = 86_400_000
 const PROG_OBSERWACJI_MS = 2 * DZIEN_MS
 const PROG_SYNCHRONIZACJI_MS = 2 * DZIEN_MS
 /** Obowiązkowy termin Dziennika staje się pilny. */
+const DOBA_MS = 86_400_000
 const DNI_PILNE = 3
 const DNI_BLISKIE = 7
 const DNI_KOLIZJI = 14
@@ -76,6 +79,9 @@ function system(z: ZrodlaNaDzis): PozycjaNaDzis[] {
     } else if ((s.ostatniaSynchronizacja ?? 0) < z.teraz - PROG_SYNCHRONIZACJI_MS) {
       dodaj('synchronizacja', 'Skrzynka nie synchronizuje się od ponad 2 dni', 'otwórz Skrzynkę i kliknij „Dociągnij”', '/skrzynka')
     }
+  }
+  if (s?.limitZwrotek && s.limitZwrotek > z.teraz - DOBA_MS) {
+    dodaj(`zwrotki:${naIso(z.dzis)}`, 'Skończył się dzienny limit autozwrotek', 'sprawdź w Skrzynce, czy to nie fala spamu', '/skrzynka?ustawienia=1')
   }
   const nieodczytane = [
     ...z.arkusz.zawiodly,

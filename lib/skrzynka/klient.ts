@@ -3,8 +3,8 @@ import { json, wywolaj } from '@/lib/asystent/klient'
 import type { TrybAsystenta } from './asystent'
 import type { ZmianaUstawien } from './zmiana'
 import type {
-  KartaKontaktu, Kategoria, KartaOrganizacji, Organizacja, Sprawa, Status, StronaDzialan, StronaKontaktow, StronaSpraw, SzczegolySprawy, TypOrganizacji,
-  UstawieniaSkrzynki, WynikSynchronizacji, ZmianaSprawy,
+  KartaKontaktu, Kategoria, KartaOrganizacji, Organizacja, PozycjaUzgodnienia, Sprawa, Status, StronaDzialan, StronaKontaktow, StronaSpraw, SzczegolySprawy, TypOrganizacji,
+  UstawieniaSkrzynki, WynikSynchronizacji, WynikSzkicu, ZmianaSprawy,
 } from './typy'
 
 export const klientSkrzynki = {
@@ -35,6 +35,9 @@ export const klientSkrzynki = {
     wywolaj<{ zgodne: number; razem: number; rozbieznosci: { id: string; temat: string; system: Kategoria; gmail: Kategoria[] }[] }>(
       '/api/skrzynka/zgodnosc',
     ),
+  raportUzgodnienia: () => wywolaj<{ pozycje: PozycjaUzgodnienia[]; sprawdzone: number }>('/api/skrzynka/uzgodnienie'),
+  uzgodnij: (ids: string[]) => wywolaj<{ sprawdzone: number }>('/api/skrzynka/uzgodnienie', json('POST', { ids })),
+  szkicWGmailu: (id: string) => wywolaj<WynikSzkicu>(`/api/skrzynka/sprawy/${encodeURIComponent(id)}/szkic`, { method: 'POST' }),
   rozlacz: (usunDane: boolean) => wywolaj<{ ok: true }>('/api/skrzynka/rozlacz', json('POST', { usunDane })),
   kontakty: (po: string | null) =>
     wywolaj<StronaKontaktow>(`/api/skrzynka/kontakty${po ? `?${new URLSearchParams({ po })}` : ''}`),

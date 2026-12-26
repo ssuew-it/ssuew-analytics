@@ -10,7 +10,10 @@ import { DziennikDzialan } from './DziennikDzialan'
 import { KlasyfikacjaSkrzynki } from './KlasyfikacjaSkrzynki'
 import { PrzelacznikiSkrzynki } from './PrzelacznikiSkrzynki'
 import { ZespolSkrzynki } from './ZespolSkrzynki'
+import { UzgodnienieEtykiet } from './UzgodnienieEtykiet'
 import { ZgodnoscEtykiet } from './ZgodnoscEtykiet'
+import { ZwrotkaSkrzynki } from './ZwrotkaSkrzynki'
+import { czyGotowa } from '@/lib/skrzynka/zwrotka'
 
 /** Ze schowka: sam wycinek między znacznikami Fragment (Windows, Chrome), bez `<html>` i `<body>`. */
 function wycinekSchowka(html: string): string {
@@ -23,9 +26,11 @@ function wycinekSchowka(html: string): string {
  * Stopka odpowiedzi, listy „zawsze pomijaj” i „Rozłącz”. Każda zmiana listy
  * zapisuje się od razu - serwer sprawdza adresy i nie przyjmie domeny gmail.com.
  */
-export function UstawieniaSkrzynki({ kalendarz = false, dysk = false, sklad = [], email = '' }: {
+export function UstawieniaSkrzynki({ kalendarz = false, dysk = false, zmiany = false, sklad = [], email = '' }: {
   kalendarz?: boolean
   dysk?: boolean
+  /** Google pozwolił na zmiany w Gmailu. */
+  zmiany?: boolean
   /** Skład zarządu z Planera - do wyboru osób w Zespole. */
   sklad?: string[]
   /** Adres kontakt@ - linki do wątków w Gmailu. */
@@ -207,7 +212,12 @@ export function UstawieniaSkrzynki({ kalendarz = false, dysk = false, sklad = []
 
       <section aria-label="Przełączniki" className="space-y-2">
         <h3 className={naglowek}>Przełączniki</h3>
-        <PrzelacznikiSkrzynki p={u.przelaczniki} zapisz={(z) => zapisz(z)} trwa={trwa} />
+        <PrzelacznikiSkrzynki p={u.przelaczniki} zapisz={(z) => zapisz(z)} trwa={trwa} zgodaZmian={zmiany} zwrotkaGotowa={czyGotowa(u.zwrotka)} />
+      </section>
+
+      <section aria-label="Autozwrotka" className="space-y-2">
+        <h3 className={naglowek}>Autozwrotka</h3>
+        <ZwrotkaSkrzynki key={JSON.stringify(u.zwrotka)} z={u.zwrotka} stopka={u.stopka} stopkaHtml={u.stopkaHtml ?? ''} zapisz={(z) => zapisz(z)} trwa={trwa} />
       </section>
 
       <section aria-label="Zespół i obszary" className="space-y-2">
@@ -223,6 +233,11 @@ export function UstawieniaSkrzynki({ kalendarz = false, dysk = false, sklad = []
       <section aria-label="Zgodność z etykietami" className="space-y-2">
         <h3 className={naglowek}>Zgodność z etykietami</h3>
         <ZgodnoscEtykiet email={email} />
+      </section>
+
+      <section aria-label="Uzgodnienie etykiet" className="space-y-2">
+        <h3 className={naglowek}>Uzgodnienie etykiet</h3>
+        <UzgodnienieEtykiet email={email} wlaczone={zmiany && u.przelaczniki.etykiety && !u.przelaczniki.trybProbny} />
       </section>
 
       <section aria-label="Dziennik działań" className="space-y-2">

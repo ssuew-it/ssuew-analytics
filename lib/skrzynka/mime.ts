@@ -19,6 +19,10 @@ export interface MailWysylany {
   od: string
   nazwaOd: string
   do: string
+  /** DW - osoba z obszaru podpowiedziana w szkicu. */
+  dw?: string
+  /** Autozwrotka: nagłówki RFC 3834, żeby inny automat nie odpowiedział na automat. */
+  automat?: boolean
   temat: string
   tekst: string
   stopka: string
@@ -124,9 +128,11 @@ export function zbudujMail(m: MailWysylany, granica = `deck-${crypto.randomUUID(
   const naglowki = [
     `From: ${slowoNaglowka(bezLinii(m.nazwaOd))} <${bezLinii(m.od)}>`,
     `To: ${bezLinii(m.do)}`,
+    ...(m.dw ? [`Cc: ${bezLinii(m.dw)}`] : []),
     `Subject: ${slowoNaglowka(bezLinii(m.temat))}`,
     ...(m.inReplyTo ? [`In-Reply-To: ${bezLinii(m.inReplyTo)}`] : []),
     ...(m.references ? [`References: ${bezLinii(m.references)}`] : []),
+    ...(m.automat ? ['Auto-Submitted: auto-replied', 'X-Auto-Response-Suppress: All'] : []),
     'MIME-Version: 1.0',
   ]
   if (!m.pliki.length) return [...naglowki, ...czescTekstu].join(CRLF)

@@ -33,10 +33,10 @@ afterEach(() => vi.unstubAllEnvs())
 describe('polaczDysk', () => {
   it('ok - podmienia token, zaznacza dysk, kalendarz według zakresów', async () => {
     expect(await polaczDysk('KOD')).toBe('ok')
-    expect(dane.zapiszStan).toHaveBeenCalledWith({ token: 'enc:nowy', dysk: true, kalendarz: false })
+    expect(dane.zapiszStan).toHaveBeenCalledWith({ token: 'enc:nowy', dysk: true, kalendarz: false, zmiany: false })
     wymienKod.mockResolvedValue({ refreshToken: 'nowy', dostep: 'd', zakresy: [...GMAIL, KALENDARZ, DYSK] })
     await polaczDysk('KOD')
-    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ token: 'enc:nowy', dysk: true, kalendarz: true })
+    expect(dane.zapiszStan).toHaveBeenLastCalledWith({ token: 'enc:nowy', dysk: true, kalendarz: true, zmiany: false })
   })
 
   it('bez zakresu Dysku - brak-dysku, nic nie zapisane', async () => {

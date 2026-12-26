@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { porannePowiadomienia } from '@/lib/nadzis/poranne'
-import { usunStareDzialania } from '@/lib/skrzynka/dane'
+import { usunStareDzialania, usunStareZwrotki } from '@/lib/skrzynka/dane'
 import { komunikatBledu } from '@/lib/skrzynka/google'
-import { odnowObserwacje, synchronizuj } from '@/lib/skrzynka/synchronizacja'
+import { dogonEtykiety, odnowObserwacje, synchronizuj } from '@/lib/skrzynka/synchronizacja'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -36,11 +36,14 @@ export async function GET(req: NextRequest) {
   // Dziennik działań żyje 90 dni. Błąd sprzątania nie zmienia odpowiedzi crona.
   await usunStareDzialania(Date.now()).catch((e) => console.error('[skrzynka] cron - dziennik:', e))
 
+  await usunStareZwrotki(Date.now()).catch((e) => console.error('[skrzynka] cron - zwrotki:', e))
+
   let tresc: Record<string, unknown>
   let status = obserwacja ? 500 : 200
   try {
     const synchronizacja = await synchronizuj()
     tresc = obserwacja ? { synchronizacja, obserwacja } : { ...synchronizacja }
+    await dogonEtykiety().catch((e) => console.error('[skrzynka] cron - zaległe etykiety:', e))
   } catch (e) {
     const b = komunikatBledu(e)
     status = b.status

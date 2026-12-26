@@ -48,7 +48,7 @@ export function zapytajModuly(teraz: Date): ObietniceNaDzis {
 async function skrzynkaNaDzis(teraz: number, l: Promise<LicznikiSkrzynki | null>): Promise<SkrzynkaNaDzis | null> {
   const [x, stan, sprawy] = await Promise.all([l, czytajStan(), sprawyPoTerminie(teraz, DNI_SWIEZE, ILE_SPRAW)])
   if (!x) return null
-  return { stan: x.stan, watchWygasa: stan?.watchWygasa ?? null, ostatniaSynchronizacja: x.ostatniaSynchronizacja, poTerminie: x.poTerminie, sprawy }
+  return { stan: x.stan, watchWygasa: stan?.watchWygasa ?? null, limitZwrotek: stan?.limitZwrotek ?? null, ostatniaSynchronizacja: x.ostatniaSynchronizacja, poTerminie: x.poTerminie, sprawy }
 }
 
 /** Lista bez spraw odhaczonych i odłożonych. */

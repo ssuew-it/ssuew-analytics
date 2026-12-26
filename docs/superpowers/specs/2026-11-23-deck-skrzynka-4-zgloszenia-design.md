@@ -278,3 +278,13 @@ To samo przeliczenie co w 7.4, z tymi samymi zasadami: nowe pola tak, statusy od
 - Sposób wyciągnięcia adresu ze zwrotu `mailer-daemon` (wystarczy fragment; brak adresu nie jest błędem).
 - Czy `WiadomoscMeta.do` rozdzielić, czy dodać osobne pola To i DW obok.
 - Kolejność zadań w planie, pod warunkiem że tryb próbny i atrapa Gmaila powstaną przed klasyfikatorem.
+
+## 13. Dopisek 2026-12-26: E3, E4 i E7 zbudowane
+
+Odstępstwa od §9 i braki:
+
+- Zgoda `gmail.modify` dochodzi osobnym przyciskiem, z zachowaniem kalendarza i Dysku. Rozłączanie skrzynki nie jest potrzebne.
+- Poczta wewnętrzna i zwroty (`wewnetrzna`, `blad-doreczenia`) nie trafiają same do Pominiętych. Zwrot oznacza, że nasza odpowiedź nie doszła, więc człowiek ma go zobaczyć.
+- Do Pominiętych automat przenosi dopiero wtedy, gdy zapis etykiet naprawdę działa (włączony, bez trybu próbnego, ze zgodą).
+- Szablony S1-S12 nie zostały dostarczone. Szkice powstają bez nich.
+- Szkice robi się dla zaznaczonych spraw, jedna sprawa na żądanie, bez zadania w tle.

@@ -1,10 +1,10 @@
-import { NextResponse, type NextRequest } from 'next/server'
+import { NextResponse, after, type NextRequest } from 'next/server'
 import { tylkoWlasciciel } from '@/lib/asystent/tylkoWlasciciel'
 import { czytajSprawe, czytajUstawienia, dodajPomijanie, skladZarzadu, zmienSprawe } from '@/lib/skrzynka/dane'
 import { BladSkrzynki, komunikatBledu } from '@/lib/skrzynka/google'
 import { domena } from '@/lib/skrzynka/kontakty'
 import { przygotujOdpowiedz } from '@/lib/skrzynka/mime'
-import { klientGmaila, nasz, zRozlaczeniem } from '@/lib/skrzynka/synchronizacja'
+import { klientGmaila, nasz, pokazWGmailu, zRozlaczeniem } from '@/lib/skrzynka/synchronizacja'
 import { odczytajWatekPelny } from '@/lib/skrzynka/tresc'
 import { TYLKO_WLASCICIEL, type SzczegolySprawy } from '@/lib/skrzynka/typy'
 import { sprawdzZmiane } from '@/lib/skrzynka/zmiana'
@@ -66,6 +66,10 @@ export async function PATCH(req: NextRequest, { params }: Kontekst) {
     }
     // Sprawa mogła zniknąć między odczytem a transakcją (Rozłącz z usuwaniem danych).
     const nowa = await zmienSprawe(id, zmiana)
+    // Przypisanie osoby nic w Gmailu nie znaczy - tylko status i kategoria.
+    if (nowa && (zmiana.status || zmiana.kategoria)) {
+      after(() => pokazWGmailu([id]).catch((e) => console.error('[skrzynka] etykiety po zmianie:', e)))
+    }
     return nowa ? NextResponse.json(nowa) : NextResponse.json({ error: 'Nie ma takiej sprawy' }, { status: 404 })
   } catch (e) {
     console.error('[skrzynka] zmiana sprawy:', e)

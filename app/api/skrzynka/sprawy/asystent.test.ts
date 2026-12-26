@@ -13,8 +13,7 @@ vi.mock('@/lib/skrzynka/dane', () => ({
   czytajUstawienia: (...a: unknown[]) => czytajUstawienia(...a),
 }))
 vi.mock('@/lib/skrzynka/synchronizacja', () => ({
-  klientGmaila: async () => ({ watekPelny: (...a: unknown[]) => watekPelny(...a) }),
-  zRozlaczeniem: <T,>(f: () => Promise<T>) => f(),
+  czytajWatekDlaModelu: (...a: unknown[]) => watekPelny(...a),
   nasz: () => 'kontakt@samorzad.ue.wroc.pl',
 }))
 vi.mock('@/lib/asystent/pamiecDane', () => ({ tresciNotatek: async () => ['Juwenalia 15-17 maja'] }))

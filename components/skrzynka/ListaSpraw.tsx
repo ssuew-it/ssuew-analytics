@@ -28,7 +28,7 @@ import { WierszSprawy } from './WierszSprawy'
  * zmianie zakładki, bo rodzic podaje `key` - tu tylko wczytujemy.
  * `wersja` rośnie po zmianie sprawy i wymusza ponowne wczytanie.
  */
-export function ListaSpraw({ status, szukane, wybrana, onWybierz, wersja, onZmiana }: {
+export function ListaSpraw({ status, szukane, wybrana, onWybierz, wersja, onZmiana, szkice = 'brak' }: {
   status: Status
   szukane: string
   wybrana: string | null
@@ -36,6 +36,7 @@ export function ListaSpraw({ status, szukane, wybrana, onWybierz, wersja, onZmia
   wersja: number
   /** Po szybkiej zmianie statusu z listy - rodzic odświeża liczby. */
   onZmiana?: () => void
+  szkice?: 'brak' | 'probnie' | 'wykonaj'
 }) {
   const teraz = useTeraz(60_000)
   const [strona, setStrona] = useState<StronaSpraw | null>(null)
@@ -43,6 +44,7 @@ export function ListaSpraw({ status, szukane, wybrana, onWybierz, wersja, onZmia
   const [laduje, setLaduje] = useState(false)
   const [zaznaczone, setZaznaczone] = useState<Set<string>>(new Set())
   const [zmienia, setZmienia] = useState(false)
+  const [postep, setPostep] = useState<string | null>(null)
   const [pokazStarsze, setPokazStarsze] = useState(false)
   const [kategoria, setKategoria] = useState<Kategoria | ''>(kategoriaZAdresu)
 
@@ -118,6 +120,39 @@ export function ListaSpraw({ status, szukane, wybrana, onWybierz, wersja, onZmia
     } finally {
       setZmienia(false)
     }
+  }
+
+  /** Szkice po kolei, jedna sprawa na żądanie. Błąd jednej nie zatrzymuje reszty - zostaje zaznaczona do ponowienia. */
+  async function utworzSzkice() {
+    const wybrane = strona?.sprawy.filter((x) => zaznaczone.has(x.id)) ?? []
+    if (!wybrane.length) return
+    setZmienia(true)
+    setBlad(null)
+    const ile = { utworzono: 0, probnie: 0, 'jest-szkic': 0, luki: 0 }
+    const nieudane: string[] = []
+    let ostatniBlad = ''
+    for (const [i, x] of wybrane.entries()) {
+      setPostep(`Piszę szkice: ${i + 1} z ${wybrane.length}`)
+      try {
+        const w = await klientSkrzynki.szkicWGmailu(x.id)
+        ile[w.wynik]++
+        if (w.wynik === 'utworzono' && w.luki) ile.luki++
+      } catch (e) {
+        nieudane.push(x.id)
+        ostatniBlad = (e as Error).message
+      }
+    }
+    setPostep(
+      [
+        ile.utworzono ? `Szkice w Gmailu: ${ile.utworzono}` : '',
+        ile.luki ? `z miejscami do uzupełnienia: ${ile.luki}` : '',
+        ile['jest-szkic'] ? `pominięte, bo ktoś już pisze: ${ile['jest-szkic']}` : '',
+        ile.probnie ? `tryb próbny, tylko wpis w dzienniku: ${ile.probnie}` : '',
+      ].filter(Boolean).join(' · ') || null,
+    )
+    if (nieudane.length) setBlad(`Nie udało się: ${nieudane.length}. ${ostatniBlad}`)
+    setZaznaczone(new Set(nieudane))
+    setZmienia(false)
   }
 
   const alert = blad && <p role="alert" className="text-[12.5px] text-deck-danger">{blad}</p>
@@ -202,6 +237,12 @@ export function ListaSpraw({ status, szukane, wybrana, onWybierz, wersja, onZmia
                 {ETYKIETY_STATUSOW[z]} ({ileZaznaczonych})
               </button>
             ))}
+          {ileZaznaczonych > 0 && szkice !== 'brak' && (status === 'do-odpowiedzi' || status === 'w-toku') && (
+            <button type="button" disabled={zmienia} onClick={() => void utworzSzkice()} className={`${maly} disabled:opacity-50`}>
+              Szkice w Gmailu{szkice === 'probnie' ? ', próbnie' : ''} ({ileZaznaczonych})
+            </button>
+          )}
+          {postep && <span role="status">{postep}</span>}
         </div>
       )}
       {grupy ? (

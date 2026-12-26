@@ -22,7 +22,8 @@ const BLEDY: Record<string, string> = {
   'brak-wysylki': 'Zgoda Google nie obejmuje wysyłki maili - połącz skrzynkę jeszcze raz i zaznacz wszystkie uprawnienia.',
   niepolaczona: 'Najpierw połącz skrzynkę - kalendarz korzysta z tej samej zgody Google.',
   'brak-kalendarza': 'Zgoda Google nie obejmuje kalendarza - kliknij „Połącz kalendarz” jeszcze raz i zaznacz uprawnienie do wydarzeń.',
-  'niepelna-zgoda': 'Przy zgodzie na kalendarz zostaw zaznaczone także uprawnienia Gmaila - inaczej skrzynka straciłaby dostęp. Skrzynka działa jak dotąd; spróbuj ponownie.',
+  'brak-zmian': 'Zgoda Google nie obejmuje zmian w Gmailu - kliknij „Pozwól na zmiany w Gmailu” jeszcze raz i zaznacz to uprawnienie. Jeśli go tam nie ma, dodaj gmail.modify na ekranie zgody w projekcie deck-samorzad.',
+  'niepelna-zgoda': 'Przy dokładaniu zgody zostaw zaznaczone także uprawnienia Gmaila - inaczej skrzynka straciłaby dostęp. Skrzynka działa jak dotąd; spróbuj ponownie.',
 }
 
 /** Zakładki statusów i dwie kartoteki - bez liczb, bo liczenie osób i organizacji to dodatkowe odczyty przy każdym wejściu. */
@@ -78,7 +79,7 @@ function Podsumowanie({ l, trybProbny }: { l: LicznikiSkrzynki; trybProbny: bool
 const kiedy = (ms: number) =>
   new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', dateStyle: 'short', timeStyle: 'short' }).format(ms)
 
-export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz = false, dysk = false, kalendarzPolaczony = false, otworzUstawienia = false, trybProbny = false }: {
+export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz = false, dysk = false, kalendarzPolaczony = false, zmiany = false, zmianyPolaczone = false, szkice = 'brak', otworzUstawienia = false, trybProbny = false }: {
   liczniki: LicznikiSkrzynki | null
   postep: PostepImportu | null
   blad: string | null
@@ -90,6 +91,12 @@ export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz 
   dysk?: boolean
   /** Powrót ze zgody na kalendarz (`?kalendarz=ok`). */
   kalendarzPolaczony?: boolean
+  /** Token obejmuje zmiany w Gmailu. */
+  zmiany?: boolean
+  /** Powrót ze zgody na zmiany w Gmailu (`?zmiany=ok`). */
+  zmianyPolaczone?: boolean
+  /** Zbiorcze szkice: przełącznik wyłączony, działa próbnie albo naprawdę. */
+  szkice?: 'brak' | 'probnie' | 'wykonaj'
   /** `?ustawienia=1` - odnośnik z Planera prowadzi prosto do Ustawień. */
   otworzUstawienia?: boolean
   /** Przełącznik z Ustawień: automatyczne zmiany w Gmailu tylko w dzienniku. */
@@ -145,6 +152,12 @@ export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz 
       {kalendarzPolaczony && !komunikat && (
         <p role="status" className="rounded-lg border border-deck-border px-4 py-3 text-[12.5px] text-deck-text">
           Kalendarz Samorządowicza połączony - wysyłkę uruchomisz przyciskiem w Planerze.
+        </p>
+      )}
+
+      {zmianyPolaczone && !komunikat && (
+        <p role="status" className="rounded-lg border border-deck-border px-4 py-3 text-[12.5px] text-deck-text">
+          Google pozwala teraz na zmiany w Gmailu. Zacznij od raportu w sekcji „Uzgodnienie etykiet”.
         </p>
       )}
 
@@ -208,7 +221,7 @@ export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz 
           {trybProbny && <p className="text-[11.5px] text-deck-warn lg:hidden">Tryb próbny: zmiany w Gmailu trafiają tylko do dziennika.</p>}
 
           {ustawienia ? (
-            <UstawieniaSkrzynki kalendarz={kalendarz} dysk={dysk} sklad={sklad} email={email} />
+            <UstawieniaSkrzynki kalendarz={kalendarz} dysk={dysk} zmiany={zmiany} sklad={sklad} email={email} />
           ) : (
             <>
               {szukane ? (
@@ -262,6 +275,7 @@ export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz 
                       onWybierz={setWybrana}
                       wersja={wersja}
                       onZmiana={poZmianie}
+                      szkice={szkice}
                     />
                   ) : zakladka === 'kontakty' ? (
                     <Kontakty wybrana={wybrana} onWybierz={setWybrana} panel={panel} onKarta={setKartaOtwarta} />

@@ -6,11 +6,12 @@ import { POST as push } from '@/app/api/skrzynka/push/route'
 import { GET as cron } from '@/app/api/skrzynka/cron/route'
 import { POST as dociagnij } from '@/app/api/skrzynka/synchronizuj/route'
 import { GET as zgodaKalendarza } from '@/app/api/skrzynka/kalendarz/route'
+import { GET as zgodaZmian } from '@/app/api/skrzynka/zmiany/route'
 import { BladSkrzynki } from '@/lib/skrzynka/google'
 
 const { ktoPyta, s, zweryfikujPush, celStanu, polaczKalendarz } = vi.hoisted(() => ({
   ktoPyta: vi.fn(),
-  s: { polaczSkrzynke: vi.fn(), importujStrone: vi.fn(), synchronizuj: vi.fn(), odnowObserwacje: vi.fn() },
+  s: { polaczSkrzynke: vi.fn(), importujStrone: vi.fn(), synchronizuj: vi.fn(), odnowObserwacje: vi.fn(), dogonEtykiety: vi.fn(), polaczZmiany: vi.fn() },
   zweryfikujPush: vi.fn(),
   celStanu: vi.fn(),
   polaczKalendarz: vi.fn(),
@@ -35,6 +36,7 @@ const zadanie = (sciezka: string, o: { body?: unknown; naglowki?: Record<string,
 beforeEach(() => {
   ktoPyta.mockReset().mockResolvedValue({ uid: 'u1', email: 'kontakt@samorzad.ue.wroc.pl', rola: 'owner' })
   Object.values(s).forEach((f) => f.mockReset())
+  s.dogonEtykiety.mockResolvedValue(0)
   zweryfikujPush.mockReset()
   poranne.mockReset().mockResolvedValue({ stan: 'cisza' })
   celStanu.mockReset().mockResolvedValue('skrzynka')
@@ -97,6 +99,20 @@ describe('połączenie', () => {
     expect(celStanu).toHaveBeenLastCalledWith('s', 'u1')
     expect(s.polaczSkrzynke).toHaveBeenLastCalledWith('k')
     expect(polaczKalendarz).not.toHaveBeenCalled()
+  })
+
+  it('zgoda na zmiany w Gmailu: sam gmail.modify, dołożony do poprzednich; powrót do Ustawień', async () => {
+    const u = new URL((await zgodaZmian(zadanie('/api/skrzynka/zmiany'))).headers.get('location')!)
+    expect(Object.fromEntries(u.searchParams)).toMatchObject({
+      scope: 'https://www.googleapis.com/auth/gmail.modify', include_granted_scopes: 'true', state: 'stan-u1-zmiany',
+    })
+    celStanu.mockResolvedValue('zmiany')
+    const gdzie = async () => (await oauth(zadanie('/api/skrzynka/oauth?code=k&state=s'))).headers.get('location')
+    s.polaczZmiany.mockResolvedValueOnce('ok').mockResolvedValueOnce('brak-zmian')
+    expect(await gdzie()).toBe(`${BAZA}/skrzynka?zmiany=ok&ustawienia=1`)
+    expect(await gdzie()).toBe(`${BAZA}/skrzynka?blad=brak-zmian`)
+    ktoPyta.mockResolvedValue({ uid: 'kod:1', email: 'Jula', rola: 'board' })
+    expect((await zgodaZmian(zadanie('/api/skrzynka/zmiany'))).status).toBe(403)
   })
 
   it('zgoda na kalendarz: zarząd 403; właściciel - przekierowanie z include_granted_scopes i calendar.events', async () => {

@@ -5,19 +5,20 @@ import { ArrowLeft } from 'lucide-react'
 import { ktoNaStronie } from '@/lib/auth/naStronie'
 import { WERSJA_DANYCH, WERSJA_KLUCZY, czytajStan, czytajUstawienia, liczniki, skladZarzadu, uzupelnijKlucze } from '@/lib/skrzynka/dane'
 import { przeliczZgloszenia, synchronizuj } from '@/lib/skrzynka/synchronizacja'
+import { trybDzialania } from '@/lib/skrzynka/dzialania'
 import { PanelSkrzynki } from '@/components/skrzynka/PanelSkrzynki'
 
 export const maxDuration = 60
 /** Dociągnięcie przy wejściu tylko wtedy, gdy push dawno nic nie przyniósł - tanie zabezpieczenie przed zgubionym powiadomieniem. */
 const DOCIAGNIJ_PO_MS = 15 * 60_000
 
-export default async function SkrzynkaPage({ searchParams }: { searchParams: Promise<{ blad?: string; kalendarz?: string; ustawienia?: string }> }) {
+export default async function SkrzynkaPage({ searchParams }: { searchParams: Promise<{ blad?: string; kalendarz?: string; ustawienia?: string; zmiany?: string }> }) {
   const kto = await ktoNaStronie()
   if (!kto) redirect('/login')
   // Skrzynka instytucji jest tylko dla właściciela - zarząd wraca do kokpitu.
   if (kto.rola !== 'owner') redirect('/')
 
-  const { blad, kalendarz, ustawienia } = await searchParams
+  const { blad, kalendarz, ustawienia, zmiany } = await searchParams
   const teraz = new Date().getTime()
   const [stan, sklad, ustawieniaSkrzynki] = await Promise.all([
     czytajStan().catch(() => null),
@@ -56,6 +57,9 @@ export default async function SkrzynkaPage({ searchParams }: { searchParams: Pro
         email={stan?.email ?? ''}
         kalendarz={stan?.kalendarz === true}
         dysk={stan?.dysk === true}
+        zmiany={stan?.zmiany === true}
+        zmianyPolaczone={zmiany === 'ok'}
+        szkice={!ustawieniaSkrzynki?.przelaczniki.szkice ? 'brak' : trybDzialania(ustawieniaSkrzynki.przelaczniki, 'szkic')}
         kalendarzPolaczony={kalendarz === 'ok'}
         otworzUstawienia={ustawienia === '1'}
         trybProbny={ustawieniaSkrzynki?.przelaczniki.trybProbny ?? true}

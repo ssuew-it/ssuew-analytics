@@ -117,6 +117,28 @@ describe('klient Gmaila', () => {
     expect(JSON.parse(init.body)).toEqual({ topicName: 'projects/deck-samorzad/topics/skrzynka', labelIds: ['INBOX', 'SENT'], labelFilterBehavior: 'include' })
   })
 
+  it('zapis etykiet: historia ze zmianami etykiet, obserwacja całej skrzynki, zmiana wątku, nowa etykieta, szkic', async () => {
+    google(() => odp(200, { id: 'x' }))
+    const g = gmail('r', 'd')
+    const ostatnie = () => {
+      const [url, init] = fetchMock.mock.calls.at(-1)!
+      return { url: new URL(url), cialo: init.body ? JSON.parse(init.body) : null }
+    }
+    await g.historia('123', null, true)
+    expect(ostatnie().url.searchParams.getAll('historyTypes')).toEqual(['messageAdded', 'labelAdded', 'labelRemoved'])
+    await g.obserwuj('projects/p/topics/t', true)
+    expect(ostatnie().cialo).toEqual({ topicName: 'projects/p/topics/t' })
+    await g.zmienEtykiety('t/1', ['Label_1'], ['INBOX'])
+    expect(ostatnie().url.pathname).toBe('/gmail/v1/users/me/threads/t%2F1/modify')
+    expect(ostatnie().cialo).toEqual({ addLabelIds: ['Label_1'], removeLabelIds: ['INBOX'] })
+    await g.zalozEtykiete('CZEKAMY')
+    expect(ostatnie().cialo).toMatchObject({ name: 'CZEKAMY' })
+    await g.utworzSzkic('Subject: Żółw\r\n\r\nx', 't1')
+    expect(ostatnie().url.pathname).toBe('/gmail/v1/users/me/drafts')
+    expect(ostatnie().cialo.message.threadId).toBe('t1')
+    expect(Buffer.from(ostatnie().cialo.message.raw, 'base64url').toString('utf8')).toContain('Żółw')
+  })
+
   it('błędy: odwołany token, 401, za stara historia, brak wątku, inne', async () => {
     fetchMock.mockResolvedValueOnce(odp(400, { error: 'invalid_grant' }))
     await expect(gmail('r').profil()).rejects.toMatchObject({ rodzaj: 'rozlaczona' })

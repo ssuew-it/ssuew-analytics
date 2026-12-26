@@ -1,17 +1,21 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI } from '@/lib/skrzynka/domyslne'
+import { DOMYSLNA_KLASYFIKACJA, DOMYSLNA_ZWROTKA, DOMYSLNE_PRZELACZNIKI } from '@/lib/skrzynka/domyslne'
 import { PrzelacznikiSkrzynki } from '@/components/skrzynka/PrzelacznikiSkrzynki'
 import { ZespolSkrzynki } from '@/components/skrzynka/ZespolSkrzynki'
 import { KlasyfikacjaSkrzynki } from '@/components/skrzynka/KlasyfikacjaSkrzynki'
 import { DziennikDzialan } from '@/components/skrzynka/DziennikDzialan'
+import { UzgodnienieEtykiet } from '@/components/skrzynka/UzgodnienieEtykiet'
+import { ZwrotkaSkrzynki } from '@/components/skrzynka/ZwrotkaSkrzynki'
 import { ZgodnoscEtykiet } from '@/components/skrzynka/ZgodnoscEtykiet'
 
-const klient = { dzialania: vi.fn(), zgodnosc: vi.fn() }
+const klient = { dzialania: vi.fn(), zgodnosc: vi.fn(), raportUzgodnienia: vi.fn(), uzgodnij: vi.fn() }
 vi.mock('@/lib/skrzynka/klient', () => ({
   klientSkrzynki: {
     dzialania: (...a: unknown[]) => klient.dzialania(...a),
     zgodnosc: (...a: unknown[]) => klient.zgodnosc(...a),
+    raportUzgodnienia: () => klient.raportUzgodnienia(),
+    uzgodnij: (...a: unknown[]) => klient.uzgodnij(...a),
   },
 }))
 
@@ -26,16 +30,68 @@ const klik = (el: HTMLElement) =>
   })
 
 describe('PrzelacznikiSkrzynki', () => {
-  it('kliknięcie Tryb próbny zapisuje sam ten przełącznik; przyszłe etapy nieaktywne', async () => {
+  it('kliknięcie Tryb próbny zapisuje sam ten przełącznik; bez zgody etykiety, zwrotka i szkice nieaktywne', async () => {
     render(<PrzelacznikiSkrzynki p={DOMYSLNE_PRZELACZNIKI} zapisz={zapisz} trwa={false} />)
     expect(screen.getByRole('checkbox', { name: 'Tryb próbny' })).toBeChecked()
     await klik(screen.getByRole('checkbox', { name: 'Tryb próbny' }))
     expect(zapisz).toHaveBeenCalledWith({ przelaczniki: { trybProbny: false } })
-    expect(screen.getByRole('checkbox', { name: 'Etykiety w Gmailu' })).toBeDisabled()
-    expect(screen.getByRole('checkbox', { name: 'Autozwrotka' })).toBeDisabled()
-    expect(screen.getByRole('checkbox', { name: 'Szkice w Gmailu' })).toBeDisabled()
-    expect(screen.getByText('Etykiety w Gmailu (od etapu E3)')).toBeInTheDocument()
-    expect(screen.getByText('Tryb próbny - zmiany w Gmailu tylko zapisane w dzienniku')).toBeInTheDocument()
+    for (const n of ['Etykiety w Gmailu', 'Autozwrotka', 'Szkice w Gmailu']) expect(screen.getByRole('checkbox', { name: n })).toBeDisabled()
+    expect(screen.getByRole('link', { name: 'Pozwól na zmiany w Gmailu' })).toHaveAttribute('href', '/api/skrzynka/zmiany')
+  })
+
+  it('po zgodzie i zatwierdzeniu wszystko da się włączyć; włączone da się wyłączyć nawet bez zgody', () => {
+    const { rerender } = render(<PrzelacznikiSkrzynki p={DOMYSLNE_PRZELACZNIKI} zapisz={zapisz} trwa={false} zgodaZmian zwrotkaGotowa />)
+    for (const n of ['Etykiety w Gmailu', 'Autozwrotka', 'Szkice w Gmailu']) expect(screen.getByRole('checkbox', { name: n })).toBeEnabled()
+    rerender(<PrzelacznikiSkrzynki p={{ ...DOMYSLNE_PRZELACZNIKI, etykiety: true }} zapisz={zapisz} trwa={false} />)
+    expect(screen.getByRole('checkbox', { name: 'Etykiety w Gmailu' })).toBeEnabled()
+  })
+})
+
+describe('ZwrotkaSkrzynki', () => {
+  const pokaz = (n: object = {}) => render(<ZwrotkaSkrzynki z={{ ...DOMYSLNA_ZWROTKA, ...n }} stopka="SSUEW" stopkaHtml="" zapisz={zapisz} trwa={false} />)
+
+  it('zatwierdzić można tylko zapisaną treść z linkiem', async () => {
+    pokaz()
+    expect(screen.getByRole('button', { name: 'Zatwierdzam treść' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Link RODO'), { target: { value: 'https://a.pl/rodo' } })
+    expect(screen.getByText('Najpierw zapisz zmiany.')).toBeInTheDocument()
+    await klik(screen.getByRole('button', { name: 'Zapisz zwrotkę' }))
+    expect(zapisz).toHaveBeenCalledWith({ zwrotka: expect.objectContaining({ linkRodo: 'https://a.pl/rodo', limitDzienny: 200 }) })
+  })
+
+  it('zatwierdzenie to osobny zapis; podgląd pokazuje wybraną wersję', async () => {
+    pokaz({ linkRodo: 'https://a.pl/rodo' })
+    await klik(screen.getByRole('button', { name: 'Zatwierdzam treść' }))
+    expect(zapisz).toHaveBeenCalledWith({ zwrotka: { zatwierdzona: true } })
+    fireEvent.change(screen.getByLabelText('Podgląd: język'), { target: { value: 'en' } })
+    expect(screen.getByTitle('Podgląd autozwrotki').getAttribute('srcdoc')).toContain('thank you for your message')
+  })
+})
+
+describe('UzgodnienieEtykiet', () => {
+  const P = [1, 2].map((n) => ({ id: `t${n}`, temat: `Sprawa ${n}`, status: 'do-odpowiedzi' as const, zmiany: 'dodaj „DO ODPOWIEDZI”' }))
+
+  it('raport bez włączonych etykiet - zastosować się nie da', async () => {
+    klient.raportUzgodnienia.mockResolvedValue({ pozycje: P, sprawdzone: 71 })
+    render(<UzgodnienieEtykiet email="k@x" wlaczone={false} />)
+    await klik(screen.getByRole('button', { name: 'Pokaż raport' }))
+    expect(screen.getByText('Do zmiany: 2 z 71 wątków')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Zastosuj w Gmailu (2)' })).toBeDisabled()
+  })
+
+  it('stosuje tylko zaznaczone, po potwierdzeniu, i sprawdza jeszcze raz', async () => {
+    const pytanie = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+    klient.raportUzgodnienia.mockResolvedValueOnce({ pozycje: P, sprawdzone: 2 }).mockResolvedValue({ pozycje: [], sprawdzone: 2 })
+    klient.uzgodnij.mockResolvedValue({ sprawdzone: 1 })
+    render(<UzgodnienieEtykiet email="k@x" wlaczone />)
+    await klik(screen.getByRole('button', { name: 'Pokaż raport' }))
+    await klik(screen.getByRole('checkbox', { name: 'Zmień: Sprawa 2' }))
+    await klik(screen.getByRole('button', { name: 'Zastosuj w Gmailu (1)' }))
+    expect(klient.uzgodnij).not.toHaveBeenCalled()
+    await klik(screen.getByRole('button', { name: 'Zastosuj w Gmailu (1)' }))
+    expect(klient.uzgodnij.mock.calls).toEqual([[['t1']]])
+    expect(screen.getByText('Wszystko się zgadza (2 wątków).')).toBeInTheDocument()
+    pytanie.mockRestore()
   })
 })
 

@@ -1,4 +1,4 @@
-import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI, PUSTE_POLA_SPRAWY } from '@/lib/skrzynka/domyslne'
+import { DOMYSLNA_KLASYFIKACJA, DOMYSLNA_ZWROTKA, DOMYSLNE_PRZELACZNIKI, PUSTE_POLA_SPRAWY } from '@/lib/skrzynka/domyslne'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { WatekApi } from '@/lib/skrzynka/naglowki'
 import type { Sprawa, UstawieniaSkrzynki } from '@/lib/skrzynka/typy'
@@ -9,11 +9,12 @@ const { dane, g, wymienKod, utworzonyZ, odwolajToken } = vi.hoisted(() => ({
     czytajStan: vi.fn(), zapiszStan: vi.fn(), wezDzierzawe: vi.fn(), zwolnijDzierzawe: vi.fn(),
     czytajSprawy: vi.fn(), zapiszWynik: vi.fn(), pomijane: vi.fn(),
     czytajSprawe: vi.fn(), czytajUstawienia: vi.fn(), rozlaczStan: vi.fn(), usunDaneSkrzynki: vi.fn(), listaSpraw: vi.fn(),
-    zapiszDzialania: vi.fn(), wszystkieSprawy: vi.fn(),
+    zapiszDzialania: vi.fn(), wszystkieSprawy: vi.fn(), zapiszGmail: vi.fn(), nadajNumery: vi.fn(), zarezerwujZwrotke: vi.fn(),
   },
   g: {
     profil: vi.fn(), watek: vi.fn(), listaWatkow: vi.fn(), historia: vi.fn(), obserwuj: vi.fn(),
     watekDoOdpowiedzi: vi.fn(), wyslij: vi.fn(), zatrzymaj: vi.fn(), etykiety: vi.fn(),
+    zmienEtykiety: vi.fn(), zalozEtykiete: vi.fn(), utworzSzkic: vi.fn(), watekPelny: vi.fn(),
   },
   wymienKod: vi.fn(),
   utworzonyZ: vi.fn(),
@@ -33,7 +34,7 @@ vi.mock('@/lib/skrzynka/google', async (oryginal) => ({
 }))
 
 import {
-  importujStrone, klientGmaila, odnowObserwacje, polaczSkrzynke, przeliczZgloszenia, przetworzWatki, rozlaczSkrzynke, synchronizuj, wyslijMailSystemowy, wyslijOdpowiedz,
+  czytajWatekDlaModelu, dogonEtykiety, importujStrone, pokazWGmailu, polaczZmiany, raportUzgodnienia, uzgodnij, klientGmaila, odnowObserwacje, polaczSkrzynke, przeliczZgloszenia, przetworzWatki, rozlaczSkrzynke, synchronizuj, wyslijMailSystemowy, wyslijOdpowiedz,
 } from '@/lib/skrzynka/synchronizacja'
 import { BladSkrzynki } from '@/lib/skrzynka/google'
 
@@ -55,7 +56,7 @@ function watek(id: string, wiadomosci: [od: string, kiedy: number, doKogo?: stri
 
 const USTAWIENIA: UstawieniaSkrzynki = {
   stopka: '-- \nSSUEW', stopkaHtml: '', pomijaneAdresy: [], pomijaneDomeny: [],
-  przelaczniki: DOMYSLNE_PRZELACZNIKI, zespol: [], klasyfikacja: DOMYSLNA_KLASYFIKACJA,
+  przelaczniki: DOMYSLNE_PRZELACZNIKI, zespol: [], klasyfikacja: DOMYSLNA_KLASYFIKACJA, zwrotka: DOMYSLNA_ZWROTKA,
 }
 const wylaczona = { ...USTAWIENIA, przelaczniki: { ...DOMYSLNE_PRZELACZNIKI, synchronizacja: false } }
 
@@ -78,6 +79,8 @@ beforeEach(() => {
   dane.wezDzierzawe.mockResolvedValue(true)
   dane.zwolnijDzierzawe.mockResolvedValue(false)
   dane.czytajUstawienia.mockResolvedValue(USTAWIENIA)
+  dane.nadajNumery.mockResolvedValue(7)
+  dane.zarezerwujZwrotke.mockResolvedValue('ok')
   g.etykiety.mockResolvedValue({ labels: [{ id: 'Label_5', name: 'CRM/4 Studenci i formularz' }] })
 })
 afterEach(() => vi.unstubAllEnvs())
@@ -272,7 +275,7 @@ describe('przetworzWatki - kategorie i przekazania', () => {
     expect(zapisane().sprawy[0]).toMatchObject({ kategoria: 'studenci', regula: '6-studenci', kategorieWGmailu: ['studenci'] })
     const [wpisy] = dane.zapiszDzialania.mock.calls.at(-1)!
     expect(wpisy).toEqual([expect.objectContaining({
-      watek: 't1', rodzaj: 'etykieta', wynik: 'probnie', powod: 'reguła 6-studenci', szczegoly: 'dodaj „CRM/4 Studenci i formularz”',
+      watek: 't1', rodzaj: 'etykieta', wynik: 'probnie', powod: 'do-odpowiedzi, reguła 6-studenci', szczegoly: 'dodaj „DO ODPOWIEDZI”',
     })])
   })
 
@@ -359,7 +362,7 @@ describe('przetworzWatki - kategorie i przekazania', () => {
     expect(await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })).toBe(1)
     expect(zapisane().sprawy[0].kategoria).toBe('studenci')
     expect(dane.zapiszDzialania.mock.calls.at(-1)![0]).toEqual([expect.objectContaining({
-      rodzaj: 'etykieta', wynik: 'blad', powod: 'reguła 6-studenci - zapis etykiet przychodzi w E3',
+      rodzaj: 'etykieta', wynik: 'blad', powod: 'do-odpowiedzi, reguła 6-studenci - brak zgody Google na zmiany w Gmailu',
     })])
   })
 
@@ -519,7 +522,7 @@ describe('polaczSkrzynke', () => {
     g.profil.mockResolvedValue({ emailAddress: 'Kontakt@samorzad.ue.wroc.pl', historyId: '1' })
     expect(await polaczSkrzynke('KOD')).toBe('ok')
     expect(utworzonyZ).toHaveBeenCalledWith('refresh-2', 'dostep')
-    expect(g.obserwuj).toHaveBeenCalledWith('projects/deck-samorzad/topics/skrzynka')
+    expect(g.obserwuj).toHaveBeenCalledWith('projects/deck-samorzad/topics/skrzynka', false)
     expect(dane.zapiszStan).toHaveBeenCalledWith(expect.objectContaining({
       email: 'Kontakt@samorzad.ue.wroc.pl', token: 'enc:refresh-2', polaczona: true, historyId: '500', watchWygasa: 1792000000000,
       dzierzawaDo: 0, doPowtorki: false, import: { trwa: true, zrobione: 0, razem: 0, strona: null },
@@ -586,7 +589,7 @@ describe('wyslijOdpowiedz', () => {
     }],
   }
   beforeEach(() => {
-    dane.czytajUstawienia.mockResolvedValue({ stopka: 'Stopka', pomijaneAdresy: [], pomijaneDomeny: [] })
+    dane.czytajUstawienia.mockResolvedValue({ ...USTAWIENIA, stopka: 'Stopka' })
     g.watekDoOdpowiedzi.mockResolvedValue(doOdpowiedzi)
     g.wyslij.mockResolvedValue({ id: 'w1', threadId: 't1' })
   })
@@ -694,5 +697,205 @@ describe('poranny mail „Na dziś”', () => {
     const [mime, watekId] = g.wyslij.mock.calls[0]
     expect(watekId).toBeNull()
     expect(mime).toContain('To: ktos@example.com')
+  })
+})
+
+/** Zapis etykiet włączony naprawdę: przełącznik, bez trybu próbnego, ze zgodą Google. */
+const wlacz = (p: Partial<UstawieniaSkrzynki['przelaczniki']> = { etykiety: true }, n: Partial<UstawieniaSkrzynki> = {}) => {
+  dane.czytajUstawienia.mockResolvedValue({ ...USTAWIENIA, ...n, przelaczniki: { ...DOMYSLNE_PRZELACZNIKI, trybProbny: false, ...p } })
+  dane.czytajStan.mockResolvedValue(stan({ zmiany: true }))
+  g.etykiety.mockResolvedValue({ labels: ETYKIETY })
+  g.zalozEtykiete.mockImplementation(async (name: string) => ({ id: 'Label_nowa', name }))
+}
+const ETYKIETY = [
+  { id: 'Label_5', name: 'CRM/4 Studenci i formularz' }, { id: 'Label_14', name: 'DO ODPOWIEDZI' }, { id: 'Label_20', name: 'ZROBIONE' },
+  { id: 'Label_10', name: 'Newslettery' }, { id: 'Label_12', name: 'Archiwum/Zarząd 2022-23' },
+]
+const WYPIS = [{ name: 'List-Unsubscribe', value: '<mailto:wypisz@firma.pl>' }]
+const GOTOWA = { ...DOMYSLNA_ZWROTKA, zatwierdzona: true, linkRodo: 'https://samorzad.ue.wroc.pl/rodo' }
+const dziennik = () => dane.zapiszDzialania.mock.calls.flatMap((c) => c[0] as { rodzaj: string; wynik: string; powod: string; szczegoly: string }[])
+
+describe('etykiety w Gmailu (E3)', () => {
+  it('tryb próbny z włączonymi przełącznikami i zgodą: ani jednej zmiany w Gmailu', async () => {
+    wlacz({ trybProbny: true, etykiety: true, autozwrotka: true, szkice: true }, { zwrotka: GOTOWA })
+    g.watek.mockImplementation(async (id: string) => watekZ(id, [{ od: STUDENT, kiedy: TERAZ - 1000 }]))
+    dane.czytajSprawy.mockResolvedValueOnce(new Map()).mockResolvedValueOnce(new Map())
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    dane.czytajSprawy.mockResolvedValue(new Map([['t1', zapisanaZ('t1', { status: 'zalatwiona', oczekujeOd: null })]]))
+    expect(await pokazWGmailu(['t1'], undefined, TERAZ)).toBe(0)
+    dane.wszystkieSprawy.mockResolvedValue([zapisanaZ('t1')])
+    await dogonEtykiety(TERAZ)
+    for (const f of [g.zmienEtykiety, g.zalozEtykiete, g.wyslij, g.utworzSzkic]) expect(f).not.toHaveBeenCalled()
+    expect(dziennik().map((d) => [d.rodzaj, d.wynik])).toEqual([['etykieta', 'probnie'], ['autozwrotka', 'probnie'], ['etykieta', 'probnie']])
+  })
+
+  it('nowa sprawa dostaje etykiety stanu i kategorii, a stan Gmaila zapisuje się przy sprawie', async () => {
+    wlacz()
+    g.watek.mockResolvedValue(watekZ('t1', [{ od: STUDENT, kiedy: 100 }]))
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    expect(g.zmienEtykiety).toHaveBeenCalledWith('t1', ['Label_14', 'Label_5'], [])
+    expect(dane.zapiszGmail).toHaveBeenCalledWith([{ id: 't1', gmail: { status: 'do-odpowiedzi', stany: ['do-odpowiedzi'], kategorie: ['studenci'] } }])
+  })
+
+  it('newsletter do pominiętych i z Odebranych; mail z uczelni z tym samym nagłówkiem zostaje', async () => {
+    wlacz()
+    g.watek.mockImplementation(async (id: string) => watekZ(id, [{ od: id === 'news' ? 'a@firma.pl' : 'dziekanat@ue.wroc.pl', kiedy: 100, naglowki: WYPIS }]))
+    await przetworzWatki(g as never, ['news', 'uczelnia'], { teraz: TERAZ, import: false })
+    expect(zapisane().sprawy.map((s) => s.status)).toEqual(['pominieta', 'do-przejrzenia'])
+    expect(g.zmienEtykiety).toHaveBeenCalledWith('news', ['Label_10'], ['INBOX'])
+    expect(g.zmienEtykiety).not.toHaveBeenCalledWith('uczelnia', expect.anything(), expect.arrayContaining(['INBOX']))
+  })
+
+  it('ZROBIONE nadane w Gmailu zamyka sprawę, a własna zmiana nie wraca echem', async () => {
+    wlacz()
+    const pop = zapisanaZ('t1', { kategoria: 'studenci', gmail: { status: 'do-odpowiedzi', stany: ['do-odpowiedzi'], kategorie: ['studenci'] } })
+    dane.czytajSprawy.mockResolvedValue(new Map([['t1', pop]]))
+    g.watek.mockResolvedValue(watekZ('t1', [{ od: STUDENT, kiedy: 100, etykiety: ['INBOX', 'Label_14', 'Label_5', 'Label_20'] }]))
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    const po = zapisane().sprawy[0]
+    expect(po).toMatchObject({ status: 'zalatwiona', oczekujeOd: null })
+    expect(g.zmienEtykiety).toHaveBeenCalledWith('t1', [], ['Label_14', 'INBOX'])
+
+    g.zmienEtykiety.mockClear()
+    dane.czytajSprawy.mockResolvedValue(new Map([['t1', { ...po, gmail: dane.zapiszGmail.mock.calls.at(-1)![0][0].gmail }]]))
+    g.watek.mockResolvedValue(watekZ('t1', [{ od: STUDENT, kiedy: 100, etykiety: ['Label_5', 'Label_20'] }]))
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    expect(zapisane().sprawy[0].status).toBe('zalatwiona')
+    expect(g.zmienEtykiety).not.toHaveBeenCalled()
+  })
+
+  it('nowa wiadomość po ZROBIONE otwiera sprawę i przywraca etykietę', async () => {
+    wlacz()
+    dane.czytajSprawy.mockResolvedValue(new Map([['t1', zapisanaZ('t1', {
+      status: 'zalatwiona', oczekujeOd: null, kategoria: 'studenci', gmail: { status: 'zalatwiona', stany: ['zrobione'], kategorie: ['studenci'] },
+    })]]))
+    g.watek.mockResolvedValue(watekZ('t1', [{ od: STUDENT, kiedy: 100, etykiety: ['Label_5', 'Label_20'] }, { od: STUDENT, kiedy: 200 }]))
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    expect(zapisane().sprawy[0]).toMatchObject({ status: 'do-odpowiedzi', oczekujeOd: 200 })
+    expect(g.zmienEtykiety).toHaveBeenCalledWith('t1', ['Label_14'], ['Label_20'])
+  })
+
+  it('błąd Gmaila: wpis w dzienniku, sprawa zapisana, stan Gmaila nie - cron ponowi', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    wlacz()
+    g.zmienEtykiety.mockRejectedValue(new BladSkrzynki('inny', '500'))
+    g.watek.mockResolvedValue(watekZ('t1', [{ od: STUDENT, kiedy: 100 }]))
+    expect(await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })).toBe(1)
+    expect(dane.zapiszGmail).not.toHaveBeenCalled()
+    expect(dziennik()[0]).toMatchObject({ wynik: 'blad' })
+  })
+
+  it('brakującą etykietę CZEKAMY zakłada raz dla wielu spraw', async () => {
+    wlacz()
+    const ids = ['a', 'b', 'c']
+    dane.czytajSprawy.mockResolvedValue(new Map(ids.map((id) => [id, zapisanaZ(id, { status: 'czeka-na-nich', oczekujeOd: null, kategoria: 'studenci' })])))
+    g.watek.mockImplementation(async (id: string) => watekZ(id, [{ od: STUDENT, kiedy: 100, etykiety: ['INBOX', 'Label_14', 'Label_5'] }]))
+    expect(await pokazWGmailu(ids, undefined, TERAZ)).toBe(3)
+    expect(g.zalozEtykiete.mock.calls).toEqual([['CZEKAMY']])
+    expect(g.zmienEtykiety).toHaveBeenCalledWith('a', ['Label_nowa'], ['Label_14', 'INBOX'])
+  })
+
+  it('raport niczego nie zapisuje, a uzgodnienie bez włączonych etykiet odmawia', async () => {
+    dane.wszystkieSprawy.mockResolvedValue([zapisanaZ('t1'), zapisanaZ('stara', { status: 'zalatwiona' })])
+    g.listaWatkow.mockResolvedValue({ threads: [{ id: 't2' }] })
+    g.watek.mockImplementation(async (id: string) => watekZ(id, [{ od: STUDENT, kiedy: 100 }]))
+    const r = await raportUzgodnienia(TERAZ)
+    expect(r.sprawdzone).toBe(2)
+    expect(r.pozycje.map((p) => p.id)).toEqual(['t1', 't2'])
+    for (const f of [dane.zapiszWynik, dane.zapiszDzialania, dane.zapiszGmail, dane.nadajNumery, g.zmienEtykiety, g.wyslij]) expect(f).not.toHaveBeenCalled()
+    await expect(uzgodnij(['t1'], TERAZ)).rejects.toMatchObject({ rodzaj: 'wylaczona' })
+  })
+
+  it('historia ze zmianami etykiet tylko przy włączonym zapisie; UNREAD nic nie znaczy', async () => {
+    wlacz()
+    g.historia.mockResolvedValue({
+      history: [
+        { labelsAdded: [{ message: { threadId: 't1' }, labelIds: ['Label_20'] }] },
+        { labelsRemoved: [{ message: { threadId: 't2' }, labelIds: ['UNREAD'] }] },
+      ],
+      historyId: '150',
+    })
+    g.watek.mockImplementation(async (id: string) => watekZ(id, [{ od: STUDENT, kiedy: 100 }]))
+    await synchronizuj(TERAZ)
+    expect(g.historia).toHaveBeenCalledWith('100', null, true)
+    expect(g.watek.mock.calls).toEqual([['t1']])
+  })
+
+  it('zgoda na zmiany podmienia token i zachowuje flagi; bez zakresu nic nie zapisuje', async () => {
+    const G = 'https://www.googleapis.com/auth/'
+    g.profil.mockResolvedValue({ emailAddress: NASZ, historyId: '1' })
+    wymienKod.mockResolvedValue({ refreshToken: 'nowy', dostep: 'd', zakresy: [`${G}gmail.readonly`, `${G}gmail.send`] })
+    expect(await polaczZmiany('k')).toBe('brak-zmian')
+    expect(dane.zapiszStan).not.toHaveBeenCalled()
+    wymienKod.mockResolvedValue({ refreshToken: 'nowy', dostep: 'd', zakresy: ['gmail.readonly', 'gmail.send', 'gmail.modify', 'drive.file'].map((z) => G + z) })
+    expect(await polaczZmiany('k')).toBe('ok')
+    expect(dane.zapiszStan).toHaveBeenCalledWith({ token: 'enc:nowy', zmiany: true, dysk: true, kalendarz: false })
+  })
+})
+
+describe('autozwrotka (E4)', () => {
+  const nowy = (n: object = {}) => watekZ('t1', [{ od: STUDENT, kiedy: TERAZ - 60_000, ...n }])
+
+  it('wysyła w wątku z nagłówkiem automatu i bez numeru w temacie; sprawa dostaje numer', async () => {
+    wlacz({ autozwrotka: true }, { zwrotka: GOTOWA })
+    g.watek.mockResolvedValue(nowy())
+    g.watekDoOdpowiedzi.mockResolvedValue(nowy())
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    expect(zapisane().sprawy[0]).toMatchObject({ status: 'do-odpowiedzi', numer: 'SSUEW-2026-0007' })
+    expect(dane.zarezerwujZwrotke).toHaveBeenCalledWith(STUDENT, TERAZ, 200)
+    const [mime, watekId] = g.wyslij.mock.calls[0] as [string, string]
+    expect(watekId).toBe('t1')
+    expect(mime).toContain('Auto-Submitted: auto-replied')
+    expect(mime).toContain(`To: ${STUDENT}`)
+    expect(mime.match(/^Subject: .*$/m)![0]).not.toMatch(/2026|SSUEW/)
+  })
+
+  it('nasza zwrotka nie jest odpowiedzią: sprawa dalej czeka, termin od wiadomości nadawcy', async () => {
+    const w = watekZ('t1', [
+      { od: STUDENT, kiedy: 100 },
+      { od: NASZ, kiedy: 200, to: STUDENT, naglowki: [{ name: 'Auto-Submitted', value: 'auto-replied' }] },
+    ])
+    dane.czytajSprawy.mockResolvedValue(new Map([['t1', zapisanaZ('t1')]]))
+    g.watek.mockResolvedValue(w)
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    expect(zapisane().sprawy[0]).toMatchObject({ status: 'do-odpowiedzi', oczekujeOd: 100, wiadomosci: 1, ostatnia: { kierunek: 'oni' } })
+  })
+
+  it('niezatwierdzona, świeżo wysłana do tego adresu albo po limicie - nic nie idzie, limit zgłasza alarm', async () => {
+    g.watek.mockResolvedValue(nowy())
+    wlacz({ autozwrotka: true })
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    wlacz({ autozwrotka: true }, { zwrotka: GOTOWA })
+    dane.zarezerwujZwrotke.mockResolvedValueOnce('niedawno').mockResolvedValueOnce('limit')
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    expect(dane.zapiszStan).not.toHaveBeenCalled()
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    expect(dane.zapiszStan).toHaveBeenCalledWith({ limitZwrotek: TERAZ })
+    expect(g.wyslij).not.toHaveBeenCalled()
+  })
+
+  it('import, znana sprawa i newsletter - bez zwrotki', async () => {
+    wlacz({ autozwrotka: true }, { zwrotka: GOTOWA })
+    g.watek.mockResolvedValue(nowy())
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: true })
+    dane.czytajSprawy.mockResolvedValue(new Map([['t1', zapisanaZ('t1')]]))
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    dane.czytajSprawy.mockResolvedValue(new Map())
+    g.watek.mockResolvedValue(nowy({ od: 'a@firma.pl', naglowki: WYPIS }))
+    await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
+    expect(g.wyslij).not.toHaveBeenCalled()
+  })
+})
+
+describe('czytajWatekDlaModelu', () => {
+  it('archiwum zarządu 2022-23 nie trafia do modelu, także gdy nie da się odczytać etykiet', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    g.etykiety.mockResolvedValue({ labels: ETYKIETY })
+    g.watekPelny.mockResolvedValue({ id: 't1', messages: [{ id: 'm', labelIds: ['Label_12'] }] })
+    await expect(czytajWatekDlaModelu('t1')).rejects.toMatchObject({ rodzaj: 'chroniony' })
+    g.watekPelny.mockResolvedValue({ id: 't1', messages: [{ id: 'm', labelIds: ['INBOX'] }] })
+    expect((await czytajWatekDlaModelu('t1')).id).toBe('t1')
+    g.etykiety.mockRejectedValue(new Error('labels'))
+    await expect(czytajWatekDlaModelu('t1')).rejects.toBeInstanceOf(BladSkrzynki)
   })
 })

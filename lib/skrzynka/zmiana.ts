@@ -1,8 +1,9 @@
 import { czystyHtml } from './html'
 import { organizacjaZEmaila } from './kontakty'
+import { czyGotowa } from './zwrotka'
 import {
   KATEGORIE, KATEGORIE_SPRAW, STATUSY, TYPY_ORGANIZACJI, type Kategoria, type ListyKlasyfikacji, type OsobaZespolu, type Przelaczniki, type Status,
-  type TypOrganizacji, type UstawieniaSkrzynki, type ZmianaSprawy,
+  type TypOrganizacji, type UstawieniaSkrzynki, type UstawieniaZwrotki, type WariantZwrotki, type ZmianaSprawy,
 } from './typy'
 
 /** Walidacja ciała PATCH sprawy. Przypisać można tylko osobę ze Składu zarządu albo nikogo. */
@@ -44,17 +45,18 @@ function lista(x: unknown): string[] | null {
 }
 
 /** Zmiana ustawień z panelu: przełączniki i reguły kategorii mogą być częściowe - trasa scala je z obecnymi. */
-export type ZmianaUstawien = Partial<Omit<UstawieniaSkrzynki, 'przelaczniki' | 'klasyfikacja'>> & {
+export type ZmianaUstawien = Partial<Omit<UstawieniaSkrzynki, 'przelaczniki' | 'klasyfikacja' | 'zwrotka'>> & {
+  zwrotka?: ZmianaZwrotki
   przelaczniki?: Partial<Przelaczniki>
   klasyfikacja?: Partial<Omit<ListyKlasyfikacji, 'nadawcy'>> & { nadawcy?: Partial<ListyKlasyfikacji['nadawcy']> }
 }
 
-/** Przełączniki, których E1/E2 jeszcze nie obsługuje - włączenie zablokowane do ich etapu. */
-const PRZYSZLE: Partial<Record<keyof Przelaczniki, string>> = {
-  etykiety: 'Zapis etykiet będzie dostępny od etapu E3.',
-  autozwrotka: 'Autozwrotka będzie dostępna od etapu E4.',
-  szkice: 'Szkice w Gmailu będą dostępne od etapu E7.',
+export type ZmianaZwrotki = Partial<Omit<UstawieniaZwrotki, 'tresci'>> & {
+  tresci?: { pelna?: { pl?: string; en?: string }; krotka?: { pl?: string; en?: string } }
 }
+
+const BEZ_ZGODY = 'Najpierw pozwól D.E.C.K. na zmiany w Gmailu - przycisk jest pod przełącznikami.'
+const MAKS_ZWROTKI = 3000
 const PRZELACZNIKI: (keyof Przelaczniki)[] = ['synchronizacja', 'trybProbny', 'etykiety', 'autozwrotka', 'szkice', 'asystent']
 const MAKS_OSOB = 30
 const MAKS_NA_OSOBE = 10
@@ -70,12 +72,15 @@ function listaSurowa(x: unknown, maks = MAKS_REGUL, dlugosc = 200): string[] | n
   return [...new Set((x as string[]).map((y) => y.trim()).filter(Boolean))]
 }
 
-function sprawdzPrzelaczniki(x: unknown): { z: Partial<Przelaczniki> } | { blad: string } {
+function sprawdzPrzelaczniki(x: unknown, k: KontekstUstawien): { z: Partial<Przelaczniki> } | { blad: string } {
   const o = obiekt(x)
   if (!o || !Object.keys(o).every((k) => PRZELACZNIKI.includes(k as keyof Przelaczniki) && typeof o[k] === 'boolean')) {
     return { blad: 'Niepoprawne przełączniki' }
   }
-  for (const [k, komunikat] of Object.entries(PRZYSZLE)) if (o[k] === true) return { blad: komunikat }
+  if ((o.etykiety === true || o.szkice === true) && !k.zgodaZmian) return { blad: BEZ_ZGODY }
+  if (o.autozwrotka === true && !(k.zwrotka && czyGotowa(k.zwrotka))) {
+    return { blad: 'Najpierw wpisz link do informacji o danych i zatwierdź treść autozwrotki.' }
+  }
   return { z: o as Partial<Przelaczniki> }
 }
 
@@ -84,6 +89,10 @@ export interface KontekstUstawien {
   nasz: string
   /** Imiona zapisane już w Zespole - mogą zostać, choć wypadły ze Składu. */
   obecni?: string[]
+  /** Token obejmuje `gmail.modify`. */
+  zgodaZmian?: boolean
+  /** Obecna zwrotka - włączyć można tylko zatwierdzoną. */
+  zwrotka?: UstawieniaZwrotki
 }
 
 function sprawdzZespol(x: unknown, k: KontekstUstawien): { z: OsobaZespolu[] } | { blad: string } {
@@ -157,6 +166,70 @@ function sprawdzKlasyfikacje(x: unknown): { z: NonNullable<ZmianaUstawien['klasy
   return Object.keys(z).length ? { z } : zla
 }
 
+function sprawdzZwrotke(x: unknown): { z: ZmianaZwrotki } | { blad: string } {
+  const o = obiekt(x)
+  const zla = { blad: 'Niepoprawna autozwrotka' }
+  if (!o) return zla
+  const z: ZmianaZwrotki = {}
+  if (o.tresci !== undefined) {
+    const t = obiekt(o.tresci)
+    if (!t) return zla
+    z.tresci = {}
+    for (const w of ['pelna', 'krotka'] as const) {
+      if (t[w] === undefined) continue
+      const y = obiekt(t[w])
+      if (!y) return zla
+      const wersja: { pl?: string; en?: string } = {}
+      for (const j of ['pl', 'en'] as const) {
+        if (y[j] === undefined) continue
+        const v = typeof y[j] === 'string' ? (y[j] as string).trim() : ''
+        if (!v) return { blad: 'Treść autozwrotki nie może być pusta.' }
+        if (v.length > MAKS_ZWROTKI) return { blad: `Treść autozwrotki może mieć najwyżej ${MAKS_ZWROTKI} znaków.` }
+        wersja[j] = v
+      }
+      z.tresci[w] = wersja
+    }
+  }
+  if (o.warianty !== undefined) {
+    const w = obiekt(o.warianty)
+    if (!w || !Object.entries(w).every(([kat, v]) => KATEGORIE_SPRAW.includes(kat as Kategoria) && ['pelna', 'krotka', 'brak'].includes(v as string))) return zla
+    z.warianty = w as Partial<Record<Kategoria, WariantZwrotki>>
+  }
+  if (o.linkRodo !== undefined) {
+    const l = typeof o.linkRodo === 'string' ? o.linkRodo.trim() : null
+    if (l === null || l.length > 300 || (l && !/^https:\/\/[^\s<>"]+\.[^\s<>"]+$/.test(l))) return { blad: 'Link do informacji o danych musi zaczynać się od https://' }
+    z.linkRodo = l
+  }
+  if (o.limitDzienny !== undefined) {
+    const l = o.limitDzienny
+    if (typeof l !== 'number' || !Number.isInteger(l) || l < 1 || l > 500) return { blad: 'Dzienny limit zwrotek musi być liczbą od 1 do 500.' }
+    z.limitDzienny = l
+  }
+  if (o.prefiksNumeru !== undefined) {
+    const p = typeof o.prefiksNumeru === 'string' ? o.prefiksNumeru.trim().toUpperCase() : ''
+    if (!/^[A-Z0-9]{2,12}$/.test(p)) return { blad: 'Początek numeru to od 2 do 12 liter albo cyfr.' }
+    z.prefiksNumeru = p
+  }
+  if (o.zatwierdzona !== undefined) {
+    if (typeof o.zatwierdzona !== 'boolean') return zla
+    z.zatwierdzona = o.zatwierdzona
+  }
+  return Object.keys(z).length ? { z } : zla
+}
+
+/** Zmiana treści albo linku cofa zatwierdzenie - wysyłamy tylko to, co właściciel przeczytał. */
+export function scalZwrotke(o: UstawieniaZwrotki, z: ZmianaZwrotki): UstawieniaZwrotki {
+  const { tresci, warianty, ...reszta } = z
+  const n: UstawieniaZwrotki = {
+    ...o,
+    ...reszta,
+    warianty: { ...o.warianty, ...warianty },
+    tresci: { pelna: { ...o.tresci.pelna, ...tresci?.pelna }, krotka: { ...o.tresci.krotka, ...tresci?.krotka } },
+  }
+  const inna = JSON.stringify([o.tresci, o.linkRodo]) !== JSON.stringify([n.tresci, n.linkRodo])
+  return { ...n, zatwierdzona: z.zatwierdzona ?? (inna ? false : o.zatwierdzona) }
+}
+
 /**
  * Walidacja PATCH ustawień skrzynki. Domeny skrzynek prywatnych (gmail.com)
  * i studentów nie da się pominąć w całości - jak przy „Pomiń zawsze” w sprawie.
@@ -196,7 +269,7 @@ export function sprawdzUstawienia(
     z.pomijaneDomeny = l
   }
   if (x.przelaczniki !== undefined) {
-    const p = sprawdzPrzelaczniki(x.przelaczniki)
+    const p = sprawdzPrzelaczniki(x.przelaczniki, k)
     if ('blad' in p) return p
     z.przelaczniki = p.z
   }
@@ -209,6 +282,11 @@ export function sprawdzUstawienia(
     const p = sprawdzKlasyfikacje(x.klasyfikacja)
     if ('blad' in p) return p
     z.klasyfikacja = p.z
+  }
+  if (x.zwrotka !== undefined) {
+    const p = sprawdzZwrotke(x.zwrotka)
+    if ('blad' in p) return p
+    z.zwrotka = p.z
   }
   return Object.keys(z).length ? { zmiana: z } : { blad: 'Brak zmian' }
 }

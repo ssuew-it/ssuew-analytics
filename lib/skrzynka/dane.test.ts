@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Sprawa } from '@/lib/skrzynka/typy'
-import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI } from '@/lib/skrzynka/domyslne'
+import { DOMYSLNA_KLASYFIKACJA, DOMYSLNA_ZWROTKA, DOMYSLNE_PRZELACZNIKI } from '@/lib/skrzynka/domyslne'
 
 /** Firestore w pamięci - dokumenty, partie, transakcje i proste zapytania (where, orderBy, startAfter, limit, count). */
 const { baza, admin } = vi.hoisted(() => {
@@ -100,6 +100,8 @@ const { baza, admin } = vi.hoisted(() => {
       kontaktyRef: () => kolekcja('skrzynkaKontakty'),
       organizacjeRef: () => kolekcja('skrzynkaOrganizacje'),
       dzialaniaRef: () => kolekcja('skrzynkaDzialania'),
+      zwrotkiRef: () => kolekcja('skrzynkaZwrotki'),
+      skrzynkaLicznikRef: (nazwa: string) => dok(`skrzynka/${nazwa}`),
     },
   }
 })
@@ -109,14 +111,14 @@ import {
   DOMYSLNA_STOPKA, czytajSprawe, czytajSprawy, czytajStan, czytajUstawienia, dodajPomijanie, kartaKontaktu, kartaOrganizacji, kluczListy,
   RETENCJA_DZIALAN_MS, listaDzialan, wszystkieSprawy, wyczyscNieaktualne, usunStareDzialania, zapiszDzialania,
   liczniki, listaKontaktow, listaOrganizacji, listaSpraw, obrazSkrzynki, pomijane, rozlaczStan, skladZarzadu, usunDaneSkrzynki, uzupelnijKlucze,
-  wezDzierzawe, zapiszStan, zapiszUstawienia, zapiszWynik, zmienOrganizacje, zmienSprawe, zwolnijDzierzawe,
+  nadajNumery, usunStareZwrotki, zapiszGmail, zarezerwujZwrotke, wezDzierzawe, zapiszStan, zapiszUstawienia, zapiszWynik, zmienOrganizacje, zmienSprawe, zwolnijDzierzawe,
 } from '@/lib/skrzynka/dane'
 
 const sprawa = (id: string, n: Partial<Sprawa> = {}): Sprawa => ({
   id, temat: 'T', status: 'do-odpowiedzi', oczekujeOd: 100, nowa: true, kontakt: 'anna@firma.pl', organizacja: 'firma.pl',
   ostatnia: { kiedy: 100, kierunek: 'oni', fragment: 'f' }, wiadomosci: 1, przypisana: null, kategoriaGmail: null, zmieniono: 1,
   kategoria: 'nieokreslona', regula: null, kategoriaReczna: false, priorytet: null, przypisanaZrodlo: null, przekazanie: null,
-  formularzBezAdresu: false, kategorieWGmailu: [], ...n,
+  formularzBezAdresu: false, kategorieWGmailu: [], gmail: null, numer: null, ...n,
 })
 
 beforeEach(() => baza.clear())
@@ -128,7 +130,7 @@ describe('stan', () => {
     await zapiszStan({ ostatniaSynchronizacja: 5 })
     expect(await czytajStan()).toEqual({
       email: 'kontakt@x', token: 'enc', historyId: '7', watchWygasa: null, ostatniaSynchronizacja: 5,
-      dzierzawaDo: 0, doPowtorki: false, polaczona: true, kalendarz: false, dysk: false, wersjaDanych: 1, przeliczenieOd: null, import: { trwa: false, zrobione: 0, razem: 0, strona: null },
+      dzierzawaDo: 0, doPowtorki: false, polaczona: true, kalendarz: false, dysk: false, zmiany: false, limitZwrotek: null, wersjaDanych: 1, przeliczenieOd: null, import: { trwa: false, zrobione: 0, razem: 0, strona: null },
     })
   })
 })
@@ -436,7 +438,7 @@ describe('zmiany ręczne', () => {
 
 describe('ustawienia', () => {
   it('bez dokumentu - domyślna stopka i puste listy; zapis scala z resztą', async () => {
-    const reszta = { przelaczniki: DOMYSLNE_PRZELACZNIKI, zespol: [], klasyfikacja: DOMYSLNA_KLASYFIKACJA }
+    const reszta = { przelaczniki: DOMYSLNE_PRZELACZNIKI, zespol: [], klasyfikacja: DOMYSLNA_KLASYFIKACJA, zwrotka: DOMYSLNA_ZWROTKA }
     expect(await czytajUstawienia()).toEqual({ stopka: DOMYSLNA_STOPKA, stopkaHtml: '', pomijaneAdresy: [], pomijaneDomeny: [], ...reszta })
     await dodajPomijanie('adres', 'a@x.pl')
     expect(await zapiszUstawienia({ stopka: 'Pozdrawiamy' })).toEqual({ stopka: 'Pozdrawiamy', stopkaHtml: '', pomijaneAdresy: ['a@x.pl'], pomijaneDomeny: [], ...reszta })
@@ -580,5 +582,35 @@ describe('obraz skrzynki dla asystenta', () => {
     expect(rano?.poTerminie).toEqual([{ temat: 'Sala', organizacja: 'firma.pl', dniCzekania: 6 }])
     expect(rano?.aktywneOrganizacje.map((x) => x.domena)).toContain('ue.wroc.pl')
     expect(await obrazSkrzynki(TERAZ + 10 * GODZINA, L)).toEqual(rano)
+  })
+})
+
+describe('zapis w Gmailu i zwrotki', () => {
+  const T = Date.UTC(2026, 11, 26, 10)
+  const DOBA = 86_400_000
+
+  it('zapiszGmail nie rusza statusu zmienionego w międzyczasie', async () => {
+    await zapiszWynik({ sprawy: [sprawa('t1')], kontakty: [], organizacje: [] })
+    await zmienSprawe('t1', { status: 'zalatwiona' }, 5)
+    const gmail = { status: 'do-odpowiedzi' as const, stany: ['do-odpowiedzi' as const], kategorie: ['studenci' as const] }
+    await zapiszGmail([{ id: 't1', gmail }])
+    expect(await czytajSprawe('t1')).toMatchObject({ status: 'zalatwiona', gmail })
+  })
+
+  it('numery rosną w obrębie roku', async () => {
+    expect(await nadajNumery(2026, 3)).toBe(1)
+    expect(await nadajNumery(2026, 1)).toBe(4)
+    expect(await nadajNumery(2027, 1)).toBe(1)
+  })
+
+  it('jedna zwrotka na adres przez 7 dni, limit dzienny zeruje się następnego dnia', async () => {
+    expect(await zarezerwujZwrotke('Ola@x.pl', T, 2)).toBe('ok')
+    expect(await zarezerwujZwrotke('ola@x.pl', T + 6 * DOBA, 2)).toBe('niedawno')
+    expect(await zarezerwujZwrotke('b@x.pl', T, 2)).toBe('ok')
+    expect(await zarezerwujZwrotke('c@x.pl', T, 2)).toBe('limit')
+    expect(await zarezerwujZwrotke('c@x.pl', T + DOBA, 2)).toBe('ok')
+    await usunStareZwrotki(T + 7 * DOBA + 1)
+    expect([...baza.keys()].filter((k) => k.startsWith('skrzynkaZwrotki/'))).toEqual(['skrzynkaZwrotki/c@x.pl'])
+    expect(await zarezerwujZwrotke('ola@x.pl', T + 8 * DOBA, 2)).toBe('ok')
   })
 })

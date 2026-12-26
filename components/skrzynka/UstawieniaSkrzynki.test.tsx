@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { UstawieniaSkrzynki } from '@/components/skrzynka/UstawieniaSkrzynki'
-import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI } from '@/lib/skrzynka/domyslne'
+import { DOMYSLNA_KLASYFIKACJA, DOMYSLNA_ZWROTKA, DOMYSLNE_PRZELACZNIKI } from '@/lib/skrzynka/domyslne'
 
 const refresh = vi.fn()
 const klient = { ustawienia: vi.fn(), zapiszUstawienia: vi.fn(), rozlacz: vi.fn(), dzialania: vi.fn(), zgodnosc: vi.fn() }
@@ -18,7 +18,7 @@ vi.mock('@/lib/skrzynka/klient', () => ({
 
 const U = {
   stopka: '-- \nSamorząd', pomijaneAdresy: ['news@sklep.pl'], pomijaneDomeny: ['reklama.pl'],
-  przelaczniki: DOMYSLNE_PRZELACZNIKI, zespol: [], klasyfikacja: DOMYSLNA_KLASYFIKACJA,
+  przelaczniki: DOMYSLNE_PRZELACZNIKI, zespol: [], klasyfikacja: DOMYSLNA_KLASYFIKACJA, zwrotka: DOMYSLNA_ZWROTKA,
 }
 const pokaz = (kalendarz = false, dysk = false) =>
   act(async () => {
@@ -41,7 +41,7 @@ afterEach(() => vi.restoreAllMocks())
 describe('UstawieniaSkrzynki', () => {
   it('sekcje Skrzynki 4: przełączniki, zespół, reguły, dziennik i zgodność', async () => {
     await pokaz()
-    for (const nazwa of ['Przełączniki', 'Zespół i obszary', 'Reguły kategorii', 'Dziennik działań', 'Zgodność z etykietami']) {
+    for (const nazwa of ['Przełączniki', 'Autozwrotka', 'Uzgodnienie etykiet', 'Zespół i obszary', 'Reguły kategorii', 'Dziennik działań', 'Zgodność z etykietami']) {
       expect(screen.getByRole('heading', { name: nazwa })).toBeInTheDocument()
     }
     klient.zapiszUstawienia.mockResolvedValue({ ...U, przelaczniki: { ...DOMYSLNE_PRZELACZNIKI, trybProbny: false } })

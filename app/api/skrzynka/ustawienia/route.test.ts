@@ -1,23 +1,26 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { DOMYSLNA_KLASYFIKACJA, DOMYSLNE_PRZELACZNIKI } from '@/lib/skrzynka/domyslne'
+import { DOMYSLNA_KLASYFIKACJA, DOMYSLNA_ZWROTKA, DOMYSLNE_PRZELACZNIKI } from '@/lib/skrzynka/domyslne'
 import { GET as ustawienia, PATCH as zmienUstawienia } from '@/app/api/skrzynka/ustawienia/route'
 import { POST as rozlacz } from '@/app/api/skrzynka/rozlacz/route'
 import { GET as kontakty } from '@/app/api/skrzynka/kontakty/route'
 import { GET as organizacje, PATCH as zmienOrganizacje } from '@/app/api/skrzynka/organizacje/route'
 
-const { ktoPyta, dane, rozlaczSkrzynke } = vi.hoisted(() => ({
+const { ktoPyta, dane, rozlaczSkrzynke, odnowObserwacje } = vi.hoisted(() => ({
   ktoPyta: vi.fn(),
   dane: {
     czytajUstawienia: vi.fn(), zapiszUstawienia: vi.fn(), listaKontaktow: vi.fn(), kartaKontaktu: vi.fn(), skladZarzadu: vi.fn(),
-    wyczyscNieaktualne: vi.fn(),
+    wyczyscNieaktualne: vi.fn(), czytajStan: vi.fn(),
     listaOrganizacji: vi.fn(), kartaOrganizacji: vi.fn(), zmienOrganizacje: vi.fn(),
   },
   rozlaczSkrzynke: vi.fn(),
+  odnowObserwacje: vi.fn(),
 }))
+vi.mock('next/server', async (oryginal) => ({ ...(await oryginal<typeof import('next/server')>()), after: (f: () => unknown) => f() }))
 vi.mock('@/lib/auth/guard', () => ({ ktoPyta: (...a: unknown[]) => ktoPyta(...a) }))
 vi.mock('@/lib/skrzynka/dane', () => dane)
 vi.mock('@/lib/skrzynka/synchronizacja', () => ({
   rozlaczSkrzynke: (...a: unknown[]) => rozlaczSkrzynke(...a),
+  odnowObserwacje: (...a: unknown[]) => odnowObserwacje(...a),
   nasz: () => 'kontakt@samorzad.ue.wroc.pl',
 }))
 
@@ -31,12 +34,13 @@ beforeEach(() => {
   Object.values(dane).forEach((f) => f.mockReset())
   dane.skladZarzadu.mockResolvedValue([])
   rozlaczSkrzynke.mockReset()
+  odnowObserwacje.mockReset().mockResolvedValue(undefined)
 })
 
 describe('ustawienia Skrzynki 4', () => {
   it('PATCH przełączników scala z obecnymi; zespół sprawdzany ze Składem', async () => {
     const obecne = {
-      ...U, stopkaHtml: '', przelaczniki: DOMYSLNE_PRZELACZNIKI, zespol: [], klasyfikacja: DOMYSLNA_KLASYFIKACJA,
+      ...U, stopkaHtml: '', przelaczniki: DOMYSLNE_PRZELACZNIKI, zespol: [], klasyfikacja: DOMYSLNA_KLASYFIKACJA, zwrotka: DOMYSLNA_ZWROTKA,
     }
     dane.czytajUstawienia.mockResolvedValue(obecne)
     dane.skladZarzadu.mockResolvedValue(['Jula'])
@@ -54,6 +58,36 @@ describe('ustawienia Skrzynki 4', () => {
     const zla = await zmienUstawienia(zadanie('/api/skrzynka/ustawienia', { zespol: [{ imie: 'Ola', adresy: ['ola@samorzad.ue.wroc.pl'] }] }))
     expect(zla.status).toBe(400)
     expect(await zla.json()).toEqual({ error: 'Osoby Ola nie ma w Składzie zarządu.' })
+  })
+})
+
+describe('zapis w Gmailu i autozwrotka', () => {
+  const obecne = (n: object = {}) => ({
+    ...U, stopkaHtml: '', przelaczniki: DOMYSLNE_PRZELACZNIKI, zespol: [], klasyfikacja: DOMYSLNA_KLASYFIKACJA, zwrotka: DOMYSLNA_ZWROTKA, ...n,
+  })
+  const wyslij = (b: object) => zmienUstawienia(zadanie('/api/skrzynka/ustawienia', b))
+
+  it('etykiety dopiero ze zgodą Google, a obserwacja odnawia się po zmianie', async () => {
+    dane.czytajUstawienia.mockResolvedValue(obecne())
+    dane.zapiszUstawienia.mockResolvedValue(obecne())
+    dane.czytajStan.mockResolvedValue({ zmiany: false })
+    expect((await wyslij({ przelaczniki: { etykiety: true } })).status).toBe(400)
+    expect(odnowObserwacje).not.toHaveBeenCalled()
+    dane.czytajStan.mockResolvedValue({ zmiany: true })
+    expect((await wyslij({ przelaczniki: { etykiety: true } })).status).toBe(200)
+    expect(odnowObserwacje).toHaveBeenCalledTimes(1)
+  })
+
+  it('zmiana treści cofa zatwierdzenie i wyłącza zwrotkę', async () => {
+    const zwrotka = { ...DOMYSLNA_ZWROTKA, zatwierdzona: true, linkRodo: 'https://a.pl/rodo' }
+    dane.czytajUstawienia.mockResolvedValue(obecne({ zwrotka, przelaczniki: { ...DOMYSLNE_PRZELACZNIKI, autozwrotka: true } }))
+    await wyslij({ zwrotka: { tresci: { pelna: { pl: 'Nowa treść' } } } })
+    expect(dane.zapiszUstawienia).toHaveBeenLastCalledWith({
+      przelaczniki: { ...DOMYSLNE_PRZELACZNIKI, autozwrotka: false },
+      zwrotka: { ...zwrotka, zatwierdzona: false, tresci: { ...zwrotka.tresci, pelna: { ...zwrotka.tresci.pelna, pl: 'Nowa treść' } } },
+    })
+    await wyslij({ zwrotka: { limitDzienny: 50 } })
+    expect(dane.zapiszUstawienia).toHaveBeenLastCalledWith({ zwrotka: { ...zwrotka, limitDzienny: 50 } })
   })
 })
 

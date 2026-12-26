@@ -4,13 +4,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ListaSpraw } from '@/components/skrzynka/ListaSpraw'
 import type { Sprawa } from '@/lib/skrzynka/typy'
 
-const klient = { sprawy: vi.fn(), szukaj: vi.fn(), zmien: vi.fn(), zmienWiele: vi.fn() }
+const klient = { sprawy: vi.fn(), szukaj: vi.fn(), zmien: vi.fn(), zmienWiele: vi.fn(), szkicWGmailu: vi.fn() }
 vi.mock('@/lib/skrzynka/klient', () => ({
   klientSkrzynki: {
     sprawy: (...a: unknown[]) => klient.sprawy(...a),
     szukaj: (...a: unknown[]) => klient.szukaj(...a),
     zmien: (...a: unknown[]) => klient.zmien(...a),
     zmienWiele: (...a: unknown[]) => klient.zmienWiele(...a),
+    szkicWGmailu: (...a: unknown[]) => klient.szkicWGmailu(...a),
   },
 }))
 
@@ -206,6 +207,31 @@ describe('ListaSpraw - Do przejrzenia i błędy', () => {
     expect(screen.getByRole('button', { name: /Temat t2/ })).toBeInTheDocument()
     expect(onZmiana).toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: /Załatwione \(/ })).not.toBeInTheDocument()
+  })
+
+  it('szkice po kolei: podsumowanie, a nieudana sprawa zostaje zaznaczona', async () => {
+    klient.sprawy.mockResolvedValue({ sprawy: ['t1', 't2', 't3'].map((id) => S(id, { status: 'do-odpowiedzi' })), nastepna: null })
+    klient.szkicWGmailu.mockReset()
+      .mockResolvedValueOnce({ wynik: 'utworzono', dw: null, luki: true })
+      .mockRejectedValueOnce(new Error('Asystent nie odpowiada.'))
+      .mockResolvedValueOnce({ wynik: 'jest-szkic' })
+    await lista({ status: 'do-odpowiedzi', szkice: 'wykonaj' })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Zaznacz wszystkie (3)' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Szkice w Gmailu (3)' }))
+    })
+    expect(klient.szkicWGmailu.mock.calls).toEqual([['t1'], ['t2'], ['t3']])
+    expect(screen.getByRole('status')).toHaveTextContent('Szkice w Gmailu: 1 · z miejscami do uzupełnienia: 1 · pominięte, bo ktoś już pisze: 1')
+    expect(screen.getByRole('alert')).toHaveTextContent('Nie udało się: 1. Asystent nie odpowiada.')
+    expect(screen.getByRole('checkbox', { name: 'Zaznacz: Temat t2' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Zaznacz: Temat t1' })).not.toBeChecked()
+  })
+
+  it('szkice wyłączone - przycisku nie ma', async () => {
+    klient.sprawy.mockResolvedValue({ sprawy: [S('t1', { status: 'do-odpowiedzi' })], nastepna: null })
+    await lista({ status: 'do-odpowiedzi' })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Zaznacz: Temat t1' }))
+    expect(screen.queryByRole('button', { name: /Szkice w Gmailu/ })).toBeNull()
   })
 
   it('zbiorcze akcje bez obecnej zakładki; błąd serwera - sprawy zostają', async () => {

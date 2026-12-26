@@ -3,7 +3,7 @@ import { tylkoWlasciciel } from '@/lib/asystent/tylkoWlasciciel'
 import { polaczKalendarz } from '@/lib/kalendarz/polaczenie'
 import { polaczDysk } from '@/lib/dysk/polaczenie'
 import { celStanu } from '@/lib/skrzynka/stanOauth'
-import { polaczSkrzynke } from '@/lib/skrzynka/synchronizacja'
+import { polaczSkrzynke, polaczZmiany } from '@/lib/skrzynka/synchronizacja'
 import { TYLKO_WLASCICIEL } from '@/lib/skrzynka/typy'
 
 export const runtime = 'nodejs'
@@ -28,6 +28,10 @@ export async function GET(req: NextRequest) {
   if (!kod || !cel) return wroc('stan')
   try {
     if (cel === 'dysk') return doDziennika(await polaczDysk(kod))
+    if (cel === 'zmiany') {
+      const wynik = await polaczZmiany(kod)
+      return wynik === 'ok' ? wroc(undefined, 'zmiany=ok&ustawienia=1') : wroc(wynik)
+    }
     if (cel === 'kalendarz') {
       const wynik = await polaczKalendarz(kod)
       return wynik === 'ok' ? wroc(undefined, 'kalendarz=ok') : wroc(wynik)

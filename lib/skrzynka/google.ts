@@ -3,6 +3,8 @@ import type { WatekPelnyApi } from './tresc'
 
 export const ZAKRES_WYSYLKI = 'https://www.googleapis.com/auth/gmail.send'
 export const ZAKRESY_GMAILA = ['https://www.googleapis.com/auth/gmail.readonly', ZAKRES_WYSYLKI]
+/** Etykiety, archiwizacja i szkice - dokładane osobną zgodą, dopiero gdy właściciel chce, żeby D.E.C.K. zmieniał coś w Gmailu. */
+export const ZAKRES_ZMIAN = 'https://www.googleapis.com/auth/gmail.modify'
 /** Tylko wydarzenia - D.E.C.K. nie może zmienić ustawień ani udostępnienia samego kalendarza. */
 export const ZAKRES_KALENDARZA = 'https://www.googleapis.com/auth/calendar.events'
 /** Dysk tylko dla plików, które D.E.C.K. sam utworzy - kopie Dziennika Stratega. */
@@ -28,7 +30,7 @@ const czyLimit = (status: number, tresc: string) =>
 const czekaj = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export type RodzajBledu =
-  | 'rozlaczona' | 'historia-za-stara' | 'brak-watku' | 'limit' | 'konfiguracja' | 'brak-zgody' | 'brak-adresata' | 'wylaczona' | 'inny'
+  | 'chroniony' | 'rozlaczona' | 'historia-za-stara' | 'brak-watku' | 'limit' | 'konfiguracja' | 'brak-zgody' | 'brak-adresata' | 'wylaczona' | 'inny'
 
 export class BladSkrzynki extends Error {
   readonly rodzaj: RodzajBledu
@@ -45,8 +47,9 @@ export function komunikatBledu(e: unknown): { status: number; error: string } {
   if (e instanceof BladSkrzynki && e.rodzaj === 'konfiguracja') return { status: 500, error: 'Skrzynka nie jest skonfigurowana na serwerze.' }
   if (e instanceof BladSkrzynki && e.rodzaj === 'limit') return { status: 429, error: 'Gmail chwilowo ogranicza tempo - spróbuję ponownie za minutę.' }
   if (e instanceof BladSkrzynki && e.rodzaj === 'brak-zgody') {
-    return { status: 403, error: 'Skrzynka nie ma zgody na wysyłkę - w Ustawieniach rozłącz ją i połącz ponownie, zaznaczając wszystkie uprawnienia.' }
+    return { status: 403, error: 'Skrzynka nie ma zgody Google na tę czynność - połącz ją ponownie w Ustawieniach, zaznaczając wszystkie uprawnienia.' }
   }
+  if (e instanceof BladSkrzynki && e.rodzaj === 'chroniony') return { status: 403, error: 'Ten wątek jest w archiwum zarządu 2022-23 - asystent go nie czyta.' }
   if (e instanceof BladSkrzynki && e.rodzaj === 'wylaczona') return { status: 409, error: 'Synchronizacja jest wyłączona w Ustawieniach skrzynki.' }
   if (e instanceof BladSkrzynki && e.rodzaj === 'brak-adresata') return { status: 400, error: 'W tym wątku nie ma do kogo odpowiedzieć - napisz z Gmaila.' }
   console.error('[skrzynka]', e)
@@ -88,6 +91,11 @@ export function adresZgodyKalendarza(stan: string, email: string): string {
 /** Zgoda na Dysk (kopie Dziennika) - tak samo dołożona do zgody skrzynki. */
 export function adresZgodyDysku(stan: string, email: string): string {
   return adresDolozonejZgody(ZAKRES_DYSKU, stan, email)
+}
+
+/** Zgoda na zmiany w Gmailu (etykiety, szkice) - dołożona, więc kalendarz i Dysk zostają połączone. */
+export function adresZgodyZmian(stan: string, email: string): string {
+  return adresDolozonejZgody(ZAKRES_ZMIAN, stan, email)
 }
 
 function adresDolozonejZgody(zakres: string, stan: string, email: string): string {
@@ -156,14 +164,24 @@ export interface Gmail {
   zatrzymaj(): Promise<void>
   zalacznik(wiadomoscId: string, id: string): Promise<{ data: string; size: number }>
   listaWatkow(zapytanie: string, strona: string | null): Promise<{ threads?: { id: string }[]; nextPageToken?: string; resultSizeEstimate?: number }>
-  historia(od: string, strona: string | null): Promise<{
-    history?: { messagesAdded?: { message: { threadId: string } }[] }[]
+  /** `zEtykietami` - także zmiany etykiet (ZROBIONE nadane ręcznie w Gmailu). */
+  historia(od: string, strona: string | null, zEtykietami?: boolean): Promise<{
+    history?: {
+      messagesAdded?: { message: { threadId: string } }[]
+      labelsAdded?: { message: { threadId: string }; labelIds?: string[] }[]
+      labelsRemoved?: { message: { threadId: string }; labelIds?: string[] }[]
+    }[]
     nextPageToken?: string
     historyId: string
   }>
-  obserwuj(temat: string): Promise<{ historyId: string; expiration: string }>
+  /** `zEtykietami` - powiadomienia o każdej zmianie, nie tylko w Odebranych i Wysłanych. */
+  obserwuj(temat: string, zEtykietami?: boolean): Promise<{ historyId: string; expiration: string }>
   /** Etykiety skrzynki (ID i nazwy) - tylko odczyt, mieści się w `gmail.readonly`. */
   etykiety(): Promise<{ labels?: { id: string; name: string }[] }>
+  /** Trzy metody niżej wymagają `ZAKRES_ZMIAN`. */
+  zalozEtykiete(nazwa: string): Promise<{ id: string; name: string }>
+  zmienEtykiety(watekId: string, dodaj: string[], zdejmij: string[]): Promise<void>
+  utworzSzkic(mime: string, watekId: string): Promise<{ id: string }>
 }
 
 const parametry = (p: Record<string, string | string[] | null>) => {
@@ -247,9 +265,18 @@ export function gmail(refreshToken: string, dostep?: string): Gmail {
     zalacznik: (wiadomoscId, id) =>
       wywolaj(`/messages/${encodeURIComponent(wiadomoscId)}/attachments/${encodeURIComponent(id)}`),
     listaWatkow: (zapytanie, strona) => wywolaj(`/threads?${parametry({ q: zapytanie, maxResults: '100', pageToken: strona })}`),
-    historia: (od, strona) => wywolaj(`/history?${parametry({ startHistoryId: od, historyTypes: 'messageAdded', pageToken: strona })}`),
-    // Tylko Odebrane i Wysłane - przeczytanie maila czy zmiana etykiety nie budzą serwera.
+    historia: (od, strona, zEtykietami) =>
+      wywolaj(`/history?${parametry({
+        startHistoryId: od, historyTypes: zEtykietami ? ['messageAdded', 'labelAdded', 'labelRemoved'] : 'messageAdded', pageToken: strona,
+      })}`),
     etykiety: () => wywolaj('/labels'),
-    obserwuj: (temat) => wywolaj('/watch', { topicName: temat, labelIds: ['INBOX', 'SENT'], labelFilterBehavior: 'include' }),
+    // Bez etykiet: tylko Odebrane i Wysłane - przeczytanie maila nie budzi serwera.
+    obserwuj: (temat, zEtykietami) =>
+      wywolaj('/watch', zEtykietami ? { topicName: temat } : { topicName: temat, labelIds: ['INBOX', 'SENT'], labelFilterBehavior: 'include' }),
+    zalozEtykiete: (nazwa) => wywolaj('/labels', { name: nazwa, labelListVisibility: 'labelShow', messageListVisibility: 'show' }),
+    zmienEtykiety: async (watekId, dodaj, zdejmij) => {
+      await wywolaj(`/threads/${encodeURIComponent(watekId)}/modify`, { addLabelIds: dodaj, removeLabelIds: zdejmij })
+    },
+    utworzSzkic: (mime, watekId) => wywolaj('/drafts', { message: { threadId: watekId, raw: Buffer.from(mime, 'utf8').toString('base64url') } }),
   }
 }

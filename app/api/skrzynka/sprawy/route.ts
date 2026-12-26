@@ -1,10 +1,12 @@
-import { NextResponse, type NextRequest } from 'next/server'
+import { NextResponse, after, type NextRequest } from 'next/server'
 import { tylkoWlasciciel } from '@/lib/asystent/tylkoWlasciciel'
 import { listaSpraw, zmienSprawe } from '@/lib/skrzynka/dane'
 import { komunikatBledu } from '@/lib/skrzynka/google'
+import { pokazWGmailu } from '@/lib/skrzynka/synchronizacja'
 import { STATUSY, TYLKO_WLASCICIEL, type Status } from '@/lib/skrzynka/typy'
 
 export const runtime = 'nodejs'
+export const maxDuration = 60
 
 /** Jedna zakładka listy spraw - tylko Firestore, bez Gmaila. */
 export async function GET(req: NextRequest) {
@@ -43,6 +45,7 @@ export async function POST(req: NextRequest) {
       }
     }
     await Promise.all(Array.from({ length: NARAZ }, pracownik))
+    after(() => pokazWGmailu([...new Set(ids as string[])]).catch((e) => console.error('[skrzynka] etykiety po zmianie:', e)))
     return NextResponse.json({ zmienione })
   } catch (e) {
     const { status: kod, error } = komunikatBledu(e)

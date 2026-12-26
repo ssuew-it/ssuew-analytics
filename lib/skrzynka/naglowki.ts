@@ -101,7 +101,8 @@ export function odczytajWatek(w: WatekApi): WatekZGmaila {
         bezAutoodpowiedzi: Boolean(h('X-Auto-Response-Suppress').trim()),
         temat: dekodujNaglowek(h('Subject')).trim(),
         etykiety: m.labelIds ?? [],
-        masowa: listaWypisu || listaId || precedence === 'bulk' || precedence === 'list' || czyAutomat(h('Auto-Submitted')),
+        ...(czyAutomat(h('Auto-Submitted')) ? { automat: true } : {}),
+        masowa: listaWypisu || listaId || ['bulk', 'list', 'junk'].includes(precedence) || czyAutomat(h('Auto-Submitted')),
         fragment: dekodujEncje(m.snippet ?? ''),
       }
     })
