@@ -3,36 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Maximize, X } from 'lucide-react'
 import { TloLogowania } from '@/components/deck/TloLogowania'
-import { ograniczonyRuch } from '@/lib/deck/rozbicie'
-import { easeOutCubic, formatNumber } from '@/lib/format'
+import { Licznik } from '@/components/ui/Licznik'
 import type { Scena } from '@/lib/prezentacja/sceny'
-
-const LICZENIE_MS = 1400
-
-/** Liczy od zera - na scenie to efekt wejścia, a obok nie ma innych liczb, które by myliło. */
-function Licznik({ wartosc, miejsca }: { wartosc: number; miejsca: number }) {
-  // Zero także przy ograniczonym ruchu: serwer nie zna ustawienia, a różny tekst psuje hydrację.
-  const [n, setN] = useState(0)
-  useEffect(() => {
-    if (ograniczonyRuch()) {
-      setN(wartosc)
-      return
-    }
-    const start = performance.now()
-    let uchwyt = requestAnimationFrame(function krok(teraz) {
-      const t = Math.min(1, Math.max(0, (teraz - start) / LICZENIE_MS))
-      setN(t < 1 ? wartosc * easeOutCubic(t) : wartosc)
-      if (t < 1) uchwyt = requestAnimationFrame(krok)
-    })
-    return () => cancelAnimationFrame(uchwyt)
-  }, [wartosc])
-  return (
-    <>
-      <span aria-hidden="true" className="tabular-nums">{formatNumber(n, miejsca)}</span>
-      <span className="sr-only">{formatNumber(wartosc, miejsca)}</span>
-    </>
-  )
-}
 
 const PRZYCISK = 'grid h-11 w-11 place-items-center rounded-lg border border-white/10 bg-black/30 text-deck-muted transition hover:border-deck-accent/40 hover:text-deck-text disabled:opacity-30'
 

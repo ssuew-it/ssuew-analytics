@@ -28,7 +28,8 @@ export function proxy(req: NextRequest) {
 }
 
 // Manifest i service worker przeglądarka pobiera bez ciasteczek - przekierowane
-// na /login psułyby dodanie do ekranu głównego i powiadomienia.
+// na /login psułyby dodanie do ekranu głównego i powiadomienia. `klipy/` to tła
+// filmu bez żadnych danych - wideo w kawałkach budziłoby funkcję przy każdym.
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest$|sw.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest$|sw.js$|klipy/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
 }

@@ -133,3 +133,8 @@ export function urzadzeniaRef() {
 export function organizacjeRef() {
   return bazaAdmin().collection('skrzynkaOrganizacje')
 }
+
+/** Poprawki właściciela do sprawozdania; dokument na okres (`2026`, `2026Z`). Tylko serwer - reguła końcowa. */
+export function sprawozdanieRef(zakres: string) {
+  return bazaAdmin().collection('sprawozdania').doc(zakres)
+}

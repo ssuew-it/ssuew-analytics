@@ -105,7 +105,11 @@ Tę samą listę codzienny cron (`/api/skrzynka/cron`, 05:00 UTC; na planie Hobb
 
 Nowych zmiennych środowiskowych nie ma. Klucze VAPID powstają przy pierwszym wejściu na `/powiadomienia` i leżą w Firestore `naDzis/klucze` (prywatny zaszyfrowany `SKRZYNKA_KLUCZ`); zmiana `SKRZYNKA_KLUCZ` wymaga usunięcia tego dokumentu i ponownego włączenia powiadomień na urządzeniach. Pozostałe dane: `naDzis/{decyzje,ustawienia,wysylka}` i `naDzisUrzadzenia`, tylko dla serwera.
 
-## Kokpit: start, Ctrl+K, mapa, raport, prezentacja
+## Uzupełnianie Analityki
+
+`/analytics/wpis`: **Czego brakuje** pokazuje luki i pozwala je wpisać na miejscu, **Wklej tabelę** przyjmuje komórki z Excela, Arkuszy Google albo zwykły tekst. Przed zapisem widać, co jest nowe, co się zmieni i co ma błąd. `/api/import` czyta arkusz na świeżo, więc ponowne wklejenie niczego nie dubluje. Reguły rozpoznawania: `lib/import`.
+
+## Kokpit: start, Ctrl+K, mapa, raport, prezentacja, sprawozdanie, film
 
 - **Poranny start** gra raz dziennie na urządzenie (`localStorage`), tylko gdy coś czeka; dotknięcie lub klawisz pomija.
 - **Czysty pokład**: pusta lista „Na dziś” dolicza dzień do serii (`naDzis/seria`). Weekend serii nie przerywa.
@@ -113,6 +117,9 @@ Nowych zmiennych środowiskowych nie ma. Klucze VAPID powstają przy pierwszym w
 - **`/mapa`**: moduły i otwarte sprawy z listy „Na dziś”. Tylko właściciel.
 - **`/raport`**: ostatnie 7 dni i 7 następnych, z drukiem do PDF. Tylko właściciel; tematy maili nie trafiają do raportu, więc można go pokazać zarządowi.
 - **`/prezentacja`**: liczby z Analityki na rzutnik, strzałki przełączają plansze. Także dla zarządu.
+
+- **`/sprawozdanie`**: szkic za semestr albo rok z tych samych modułów, do poprawienia, skopiowania i druku. Zapisują się tylko zmienione sekcje (Firestore `sprawozdania/{okres}`), reszta dalej idzie za danymi. Tylko właściciel.
+- **`/film`**: te same liczby jako minutowy film z muzyką. Ujęcie powstaje tylko wtedy, gdy są dane. Tła i muzyka: `public/klipy` (Higgsfield), bez danych Samorządu. Tylko właściciel.
 
 Animacje wyłączają się przy systemowym ograniczeniu ruchu.
 

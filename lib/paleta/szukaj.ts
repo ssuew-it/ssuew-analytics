@@ -21,7 +21,7 @@ const EKRANY: (WpisPalety & { tylkoWlasciciel?: true; slowa?: string })[] = [
   { tytul: 'Korelacje', opis: 'Analityka', link: '/analytics/korelacje' },
   { tytul: 'Prognozy', opis: 'Analityka', link: '/analytics/prognozy' },
   { tytul: 'Alerty', opis: 'Analityka', link: '/analytics/alerty' },
-  { tytul: 'Wpisz dane do Analityki', opis: 'Analityka', link: '/analytics/wpis', slowa: 'uzupelnij dodaj' },
+  { tytul: 'Wpisz dane do Analityki', opis: 'Analityka', link: '/analytics/wpis', slowa: 'uzupelnij dodaj braki wklej excel import' },
   { tytul: 'Prezentacja', opis: 'pełny ekran', link: '/prezentacja', slowa: 'rzutnik slajdy' },
   { tytul: 'Orbita', opis: 'ekran', link: '/orbita', slowa: 'zadania', tylkoWlasciciel: true },
   { tytul: 'Dziennik Stratega', opis: 'ekran', link: '/dziennik', slowa: 'ksiega', tylkoWlasciciel: true },
@@ -29,6 +29,8 @@ const EKRANY: (WpisPalety & { tylkoWlasciciel?: true; slowa?: string })[] = [
   { tytul: 'Strony', opis: 'ekran', link: '/strony', slowa: 'search console google', tylkoWlasciciel: true },
   { tytul: 'Mapa Samorządu', opis: 'ekran', link: '/mapa', slowa: 'konstelacja', tylkoWlasciciel: true },
   { tytul: 'Raport tygodnia', opis: 'ekran', link: '/raport', slowa: 'podsumowanie', tylkoWlasciciel: true },
+  { tytul: 'Sprawozdanie', opis: 'semestr albo rok', link: '/sprawozdanie', slowa: 'podsumowanie kadencja szkic', tylkoWlasciciel: true },
+  { tytul: 'Film z kadencji', opis: 'pełny ekran', link: '/film', slowa: 'wrapped wideo podsumowanie', tylkoWlasciciel: true },
   { tytul: 'Powiadomienia', opis: 'ustawienia', link: '/powiadomienia', slowa: 'mail telefon', tylkoWlasciciel: true },
 ]
 

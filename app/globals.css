@@ -943,10 +943,45 @@ body:has([data-bez-crt])::after {
 .scena-wiersz { animation: scena-wiersz 560ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes scena-wiersz { from { opacity: 0; transform: translateX(-28px); } }
 
+/* Film z kadencji. Linie kineskopu na literach wysokich na pół ekranu wyglądają jak błąd. */
+body:has(.film)::after { display: none; }
+.film-klip { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 900ms ease; }
+.film-cien { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(3, 6, 11, 0.82), rgba(3, 6, 11, 0.3) 62%, rgba(3, 6, 11, 0.1)), linear-gradient(0deg, rgba(3, 6, 11, 0.8), transparent 30%); }
+.film-blysk { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 32%, rgba(190, 255, 230, 0.5) 50%, transparent 68%); mix-blend-mode: screen; opacity: 0; animation: film-blysk 900ms cubic-bezier(0.3, 0, 0.2, 1); }
+@keyframes film-blysk { from { opacity: 1; transform: translateX(-90%); } to { opacity: 0; transform: translateX(90%); } }
+.film-tresc { animation: film-kamera 8s linear both; transform-origin: 20% 50%; }
+@keyframes film-kamera { from { transform: scale(0.97); } to { transform: scale(1.03); } }
+.film-nad, .film-wejscie { animation: film-wejscie 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes film-wejscie { from { opacity: 0; transform: translateY(26px); } }
+.film-slowo { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: 0.14em; margin-bottom: -0.14em; white-space: pre; }
+.film-slowo i { display: inline-block; font-style: inherit; animation: film-slowo 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes film-slowo { from { transform: translateY(110%) rotate(5deg); } }
+.film-liczba { animation: film-liczba 1300ms 420ms cubic-bezier(0.16, 1, 0.3, 1) both; transform-origin: left bottom; }
+@keyframes film-liczba { from { opacity: 0; transform: scale(1.5); filter: blur(18px); } }
+.film-zloto { color: #f0cf94; text-shadow: 0 0 70px rgba(217, 176, 106, 0.55); }
+.film-postep { transform-origin: left; animation: film-postep linear both; }
+@keyframes film-postep { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.film-start { box-shadow: 0 0 60px rgba(46, 230, 166, 0.4); transition: transform 160ms ease; }
+.film-start:hover { transform: scale(1.04); }
+.film-start:active { transform: scale(0.97); }
+[data-pauza] .film-postep, [data-pauza] .film-tresc { animation-play-state: paused; }
+
+/* Pole tekstowe rosnące z treścią: niewidoczna kopia wyznacza wysokość. */
+.pole-rosnace { display: grid; font-size: 16px; line-height: 1.65; }
+.pole-rosnace::after { content: attr(data-tekst); visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pole-rosnace > textarea { resize: none; overflow: hidden; background: transparent; font: inherit; color: inherit; }
+.pole-rosnace::after, .pole-rosnace > textarea { grid-area: 1 / 1; min-width: 0; padding: 8px 10px; margin: 0 -10px; border: 1px solid transparent; border-radius: 6px; }
+.pole-rosnace > textarea:hover { border-color: rgba(148, 163, 184, 0.24); }
+@media (min-width: 768px) { .pole-rosnace { font-size: 13.5px; } }
+
 /* Raport na papierze: czarny tekst na białym, bez tła i cieni. */
 @media print {
   body { background: #fff; color: #111; }
   body::before { display: none; }
   .raport, .raport * { color: #111 !important; }
+  body::after { display: none; }
+  .pole-rosnace { display: none; }
+  .raport-sekcja { background: none; border: 0; box-shadow: none; padding: 0; animation: none; }
+  .raport-sekcja h2 { break-after: avoid; }
   .raport-karta { background: #fff; border-color: #bbb; box-shadow: none; animation: none; break-inside: avoid; }
 }
