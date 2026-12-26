@@ -3,10 +3,11 @@ import type { DaneAnalityki } from '@/lib/kokpit/analityka'
 import { Suspense, use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { LogOut, Radio } from 'lucide-react'
+import { FileText, LogOut, Orbit, Presentation, Radio, Search } from 'lucide-react'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { LogoMark } from '@/components/ui/LogoMark'
 import { useAuth } from '@/lib/auth/useAuth'
+import { otworzPalete } from '@/components/paleta/Paleta'
 import { opiszTrwanie, type StanSesjiWspolnej } from '@/lib/planer/stan'
 import { useTeraz } from '@/lib/useTeraz'
 import { odmiana, type Fakt, type NajblizszeWydarzenie } from '@/lib/asystent/fakty'
@@ -77,6 +78,8 @@ type Props = {
   naDzis: Promise<PozycjaNaDzis[] | null> | null
 }
 
+const NARZEDZIE = 'deck-chip inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-[12.5px] text-deck-text transition hover:border-deck-accent/40 hover:text-deck-accent'
+
 export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty, odprawa, strony, skrzynka, dziennik, orbita, naDzis }: Props) {
   const router = useRouter()
   const { wyloguj } = useAuth()
@@ -132,6 +135,19 @@ export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty,
             <div className="mt-1.5 text-[10.5px] uppercase tracking-[0.12em] text-deck-muted/70">{dzis}</div>
           </div>
         </header>
+
+        <nav aria-label="Narzędzia" className="flex flex-wrap gap-2">
+          <button type="button" onClick={otworzPalete} className={NARZEDZIE}>
+            <Search size={14} aria-hidden="true" /> Szukaj <kbd className="hidden font-mono text-[10.5px] text-deck-muted sm:inline">Ctrl K</kbd>
+          </button>
+          {rola === 'owner' && (
+            <>
+              <Link href="/mapa" className={NARZEDZIE}><Orbit size={14} aria-hidden="true" /> Mapa</Link>
+              <Link href="/raport" className={NARZEDZIE}><FileText size={14} aria-hidden="true" /> Raport tygodnia</Link>
+            </>
+          )}
+          <Link href="/prezentacja" className={NARZEDZIE}><Presentation size={14} aria-hidden="true" /> Prezentacja</Link>
+        </nav>
 
         <Suspense fallback={null}>
           <BanerSesji planer={planer} />

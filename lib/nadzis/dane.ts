@@ -3,6 +3,7 @@ import webpush from 'web-push'
 import { naDzisRef, urzadzeniaRef } from '@/lib/firebase/admin'
 import { odszyfruj, zaszyfruj } from '@/lib/skrzynka/szyfr'
 import { nowaDecyzja, zbieramDecyzje, type Akcja, type Decyzja } from './decyzje'
+import { kolejnaSeria } from './seria'
 import type { Subskrypcja, UstawieniaNaDzis } from './ustawienia'
 
 const naDecyzje = (x: unknown): Decyzja[] =>
@@ -18,6 +19,18 @@ export async function zapiszDecyzje(id: string, akcja: Akcja, dni: number, teraz
   await ref.firestore.runTransaction(async (t) => {
     const stare = naDecyzje((await t.get(ref)).data()?.lista)
     t.set(ref, { lista: zbieramDecyzje(stare, id, nowaDecyzja(id, akcja, dni, teraz), teraz) })
+  })
+}
+
+/** Dolicza czysty dzień; w transakcji, bo telefon i komputer mogą opróżnić listę naraz. */
+export async function zapiszCzystyDzien(dzis: string): Promise<number> {
+  const ref = naDzisRef('seria')
+  return ref.firestore.runTransaction(async (t) => {
+    const d = (await t.get(ref)).data()
+    const stara = typeof d?.dzien === 'string' && typeof d?.ile === 'number' ? { dzien: d.dzien, ile: d.ile } : null
+    const nowa = kolejnaSeria(stara, dzis)
+    if (nowa !== stara) t.set(ref, nowa)
+    return nowa.ile
   })
 }
 

@@ -18,6 +18,8 @@ type Props = {
   miesiac: Miesiac
   /** Dzień wskazany kliknięciem w kratce; `null` przy dodawaniu z paska. */
   dzienStartowy?: number | null
+  /** Tytuł wpisany już w Ctrl+K. */
+  tytulStartowy?: string
   mozeEdytowac: boolean
   /** Usuwanie jest nieodwracalne - ma je wyłącznie właściciel, także w trakcie sesji. */
   mozeUsunac?: boolean
@@ -31,9 +33,9 @@ type Props = {
   onZamknij: () => void
 }
 
-function pusty(miesiac: Miesiac, dzien: number | null | undefined): NoweWydarzenie {
+function pusty(miesiac: Miesiac, dzien: number | null | undefined, tytul: string): NoweWydarzenie {
   return {
-    tytul: '', kategoria: 'ZEBRANIA', rok: miesiac.y, miesiac: miesiac.m,
+    tytul, kategoria: 'ZEBRANIA', rok: miesiac.y, miesiac: miesiac.m,
     dzien: dzien ?? 1, godzina: null, sala: null, osoby: [], ...POLA_DOMYSLNE,
   }
 }
@@ -47,11 +49,11 @@ function bezId({ id: _id, ...reszta }: Wydarzenie): NoweWydarzenie {
  * przemontowuje go przez `key`, gdy zmienia się wybrane wydarzenie.
  */
 export function PanelWydarzenia({
-  wydarzenie, miesiac, dzienStartowy, mozeEdytowac, mozeUsunac = false, sklad, watek,
+  wydarzenie, miesiac, dzienStartowy, tytulStartowy = '', mozeEdytowac, mozeUsunac = false, sklad, watek,
   onZapisz, onUsun, onZamknij,
 }: Props) {
   const [dane, setDane] = useState<NoweWydarzenie>(() =>
-    wydarzenie ? bezId(wydarzenie) : pusty(miesiac, dzienStartowy),
+    wydarzenie ? bezId(wydarzenie) : pusty(miesiac, dzienStartowy, tytulStartowy),
   )
   const [powtorzenia, setPowtorzenia] = useState(1)
 

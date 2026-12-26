@@ -813,3 +813,140 @@ body:has([data-bez-crt])::after {
 @media (prefers-reduced-motion: reduce) {
   .deck-kursor { animation: none; }
 }
+
+/* ============================================================
+   Kokpit: poranny start i czysty pokład.
+   ============================================================ */
+.deck-licznik { animation: deck-licznik 420ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+@keyframes deck-licznik {
+  from { transform: scale(1.7); opacity: 0.3; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* Fala po odhaczeniu ostatniej sprawy. Karty mają backdrop-filter, więc
+   „fixed” liczy się względem karty - stąd portal w PorannyStart, a tu fala w karcie. */
+.deck-rozblysk {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 12% 20%, rgba(46, 230, 166, 0.55), rgba(46, 230, 166, 0.12) 45%, transparent 70%);
+  animation: deck-rozblysk 1100ms ease-out both;
+}
+@keyframes deck-rozblysk {
+  0% { opacity: 0; transform: scale(0.2); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: scale(2.4); }
+}
+
+.deck-start {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle, rgba(10, 20, 20, 0.95), rgba(7, 9, 13, 0.99) 70%);
+  animation: deck-start-tlo var(--start-czas) ease-in both;
+}
+@keyframes deck-start-tlo {
+  0% { opacity: 0; }
+  6%, 86% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.deck-start-radar {
+  position: relative;
+  width: min(86vw, 62vh);
+  aspect-ratio: 1;
+  border: 1px solid rgba(46, 230, 166, 0.3);
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, transparent 0 calc(12.5% - 1px), rgba(46, 230, 166, 0.16) calc(12.5% - 1px) 12.5%),
+    linear-gradient(rgba(46, 230, 166, 0.14), rgba(46, 230, 166, 0.14)) center / 100% 1px no-repeat,
+    linear-gradient(rgba(46, 230, 166, 0.14), rgba(46, 230, 166, 0.14)) center / 1px 100% no-repeat;
+}
+.deck-start-wiazka {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 280deg, rgba(46, 230, 166, 0.45) 359deg, transparent 360deg);
+  animation: deck-border-flow var(--start-obrot) linear 1 both;
+}
+.deck-start-cel {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 18px currentColor;
+  animation: deck-start-cel 620ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+.deck-start-cel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  animation: deck-start-fala 900ms ease-out both;
+  animation-delay: inherit;
+}
+@keyframes deck-start-cel {
+  from { opacity: 0; transform: scale(3); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes deck-start-fala {
+  from { opacity: 0.9; transform: scale(1); }
+  to { opacity: 0; transform: scale(5); }
+}
+
+/* ============================================================
+   Mapa Samorządu: planety to moduły, księżyce to otwarte sprawy.
+   Położenia: --x/--y szeroki ekran, --tx/--ty telefon.
+   ============================================================ */
+.mapa-okno { overflow: hidden; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.16); background: radial-gradient(circle at 50% 45%, #0d1b1d, #07090d 70%); }
+.mapa { position: relative; height: max(620px, calc(100vh - 170px)); }
+.mapa-lot { transform: scale(7); opacity: 0; transition: transform var(--lot) cubic-bezier(0.6, 0, 0.9, 0.5), opacity var(--lot) ease-in; pointer-events: none; }
+.mapa-gwiazdy {
+  position: absolute; inset: 0;
+  background-image:
+    radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 60%, #9ff5d6, transparent),
+    radial-gradient(1.5px 1.5px at 45% 80%, #fff, transparent), radial-gradient(1px 1px at 85% 20%, #d9b06a, transparent),
+    radial-gradient(1px 1px at 10% 75%, #fff, transparent);
+  background-size: 190px 170px, 240px 210px, 310px 280px, 270px 330px, 220px 260px;
+  opacity: 0.5;
+  animation: deck-pulse 7s ease-in-out infinite;
+}
+.mapa-linie { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mapa-linie line { stroke: rgba(46, 230, 166, 0.2); stroke-dasharray: 3 9; animation: mapa-prad 2.4s linear infinite; }
+@keyframes mapa-prad { to { stroke-dashoffset: -24; } }
+.mapa-miejsce { position: absolute; left: var(--x); top: var(--y); display: grid; place-items: center; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; }
+.mapa-slonce { font: 700 13px var(--font-sans); letter-spacing: 0.12em; border: 1px solid rgba(46, 230, 166, 0.5); background: radial-gradient(circle, rgba(46, 230, 166, 0.35), rgba(46, 230, 166, 0.05)); box-shadow: 0 0 60px rgba(46, 230, 166, 0.3); }
+.mapa-tarcza { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; border: 1px solid rgba(148, 163, 184, 0.4); background: radial-gradient(circle at 32% 28%, #34506a, #141b26 72%); font-size: 17px; transition: transform 200ms ease, box-shadow 200ms ease; }
+.mapa-planeta[data-pilne] .mapa-tarcza { border-color: rgba(255, 138, 138, 0.6); background: radial-gradient(circle at 32% 28%, #7a3a40, #21131a 72%); }
+.mapa-planeta:hover .mapa-tarcza, .mapa-planeta:focus-visible .mapa-tarcza { transform: scale(1.14); box-shadow: 0 0 34px rgba(46, 230, 166, 0.45); }
+.mapa-orbita { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border: 1px solid; border-radius: 50%; animation: deck-border-flow linear infinite; pointer-events: none; }
+.mapa-orbita i { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; box-shadow: 0 0 12px currentColor; }
+.mapa-nazwa { position: absolute; top: calc(50% + 70px); white-space: nowrap; font-size: 13px; font-weight: 600; text-shadow: 0 0 8px #07090d, 0 0 4px #07090d; }
+.mapa-linie-telefon { display: none; }
+@media (max-width: 639px) {
+  .mapa { height: 760px; }
+  .mapa-miejsce { left: var(--tx); top: var(--ty); }
+  .mapa-linie-szerokie { display: none; }
+  .mapa-linie-telefon { display: block; }
+}
+
+/* Prezentacja: plansza wchodzi w całości, potem słupki i wiersze po kolei. */
+.scena { animation: scena-wejscie 620ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes scena-wejscie { from { opacity: 0; transform: translateY(34px) scale(0.985); } }
+.scena-slupek { transform-origin: bottom; animation: scena-slupek 800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes scena-slupek { from { transform: scaleY(0); } }
+.scena-wiersz { animation: scena-wiersz 560ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes scena-wiersz { from { opacity: 0; transform: translateX(-28px); } }
+
+/* Raport na papierze: czarny tekst na białym, bez tła i cieni. */
+@media print {
+  body { background: #fff; color: #111; }
+  body::before { display: none; }
+  .raport, .raport * { color: #111 !important; }
+  .raport-karta { background: #fff; border-color: #bbb; box-shadow: none; animation: none; break-inside: avoid; }
+}

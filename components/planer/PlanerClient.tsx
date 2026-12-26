@@ -1,5 +1,6 @@
 'use client'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { czytajSzkic } from '@/lib/paleta/szkic'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Inbox, ListChecks, Plus, Radio, Users } from 'lucide-react'
 import { KLUCZE_KATEGORII, type Kategoria, type Miesiac, type Semestr, type Wydarzenie } from '@/lib/planer/typy'
@@ -59,11 +60,13 @@ type Props = {
   /** Miesiące tuż za krańcami semestru; `null` - dalej Planer nie sięga. */
   poprzedni?: Miesiac | null
   nastepny?: Miesiac | null
+  /** Dzień miesiąca `start` z polecenia Ctrl+K - formularz nowego wydarzenia otwarty od razu. */
+  nowe?: number | null
 }
 
 const STRZALKA = 'deck-chip grid h-8 w-8 place-items-center rounded-lg text-deck-muted disabled:opacity-40'
 
-export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo, start = null, poprzedni = null, nastepny = null }: Props) {
+export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo, start = null, poprzedni = null, nastepny = null, nowe = null }: Props) {
   const wlascicielem = rola === 'owner'
   const [wydarzenia, setWydarzenia] = useState<Wydarzenie[]>(poczatkowy?.wydarzenia ?? [])
   // Bez tego przed pierwszą odpowiedzią Firestore widać „semestr jest pusty”.
@@ -82,9 +85,11 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo, start = n
   const [aktywne, setAktywne] = useState<Set<Kategoria>>(new Set(KLUCZE_KATEGORII))
   const [osoba, setOsoba] = useState('')
   const [wybrane, setWybrane] = useState<Wydarzenie | null>(null)
-  const [dodaje, setDodaje] = useState(false)
+  const [dodaje, setDodaje] = useState(nowe !== null)
+  /** Tytuł z Ctrl+K - tylko dla formularza otwartego z polecenia. */
+  const [tytulDodania, setTytulDodania] = useState(() => (nowe !== null ? czytajSzkic() : ''))
   /** Dzień wskazany przy dodawaniu z kratki - panel startuje z tą datą. */
-  const [dzienDodania, setDzienDodania] = useState<number | null>(null)
+  const [dzienDodania, setDzienDodania] = useState<number | null>(nowe)
   const [sesja, setSesja] = useState<StanSesjiWspolnej>(poczatkowy?.sesja ?? SESJA_WYLACZONA)
   const [propozycje, setPropozycje] = useState<Propozycja[]>([])
   const [skrzynkaOtwarta, setSkrzynkaOtwarta] = useState(false)
@@ -324,12 +329,14 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo, start = n
   }
 
   function dodajWDniu(dzien: number) {
+    setTytulDodania('')
     setWybrane(null)
     setDzienDodania(dzien)
     setDodaje(true)
   }
 
   function dodajZPaska() {
+    setTytulDodania('')
     setWybrane(null)
     setDzienDodania(null)
     setDodaje(true)
@@ -593,6 +600,7 @@ export function PlanerClient({ semestr, rola, kto, poczatkowy, naZywo, start = n
             wydarzenie={wybrane}
             miesiac={miesiac}
             dzienStartowy={dzienDodania}
+            tytulStartowy={tytulDodania}
             // Zarzad wypelnia tylko formularz nowego wydarzenia (zeby je zglosic);
             // istniejacego nie edytuje - moze jedynie proponowac przeniesienie.
             mozeEdytowac={piszeWprost || wybrane === null}

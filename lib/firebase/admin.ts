@@ -118,10 +118,10 @@ export function dzialaniaRef() {
 }
 
 /**
- * „Na dziś”: decyzje (zrobione, odłożone), ustawienia, klucze powiadomień
- * i znacznik wysyłki. Tylko serwer - reguła końcowa.
+ * „Na dziś”: decyzje (zrobione, odłożone), ustawienia, klucze powiadomień,
+ * znacznik wysyłki i seria czystych dni. Tylko serwer - reguła końcowa.
  */
-export function naDzisRef(dokument: 'decyzje' | 'ustawienia' | 'klucze' | 'wysylka') {
+export function naDzisRef(dokument: 'decyzje' | 'ustawienia' | 'klucze' | 'wysylka' | 'seria') {
   return bazaAdmin().collection('naDzis').doc(dokument)
 }
 

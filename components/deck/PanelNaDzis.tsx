@@ -1,13 +1,13 @@
 'use client'
-import { use, useEffect, useState } from 'react'
+import { use, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Bell, Check, Clock } from 'lucide-react'
+import { rozbij } from '@/lib/deck/rozbicie'
 import { klientNaDzis } from '@/lib/nadzis/klient'
-import type { ObszarNaDzis, Pilnosc, PozycjaNaDzis } from '@/lib/nadzis/lista'
+import type { Pilnosc, PozycjaNaDzis } from '@/lib/nadzis/lista'
+import { OBSZARY } from '@/lib/nadzis/obszary'
+import { PorannyStart } from './PorannyStart'
 
-const OBSZARY: Record<ObszarNaDzis, string> = {
-  system: 'System', skrzynka: 'Skrzynka', orbita: 'Orbita', dziennik: 'Dziennik', planer: 'Sesja Operacyjna', analityka: 'Analityka', strony: 'Strony',
-}
 const PILNOSCI: Record<Pilnosc, { nazwa: string; styl: string }> = {
   pilne: { nazwa: 'pilne', styl: 'text-deck-danger' },
   dzis: { nazwa: 'dziś', styl: 'text-deck-accent' },
@@ -19,11 +19,15 @@ const WIDOCZNE = 5
 
 const PRZYCISK = 'inline-flex min-h-9 items-center gap-1.5 rounded-md border border-white/10 px-2.5 text-[11.5px] text-deck-muted transition hover:border-deck-accent/40 hover:text-deck-text'
 
-function Naglowek({ ile }: { ile: number | null }) {
+function Naglowek({ ile, licznik }: { ile: number | null; licznik?: React.Ref<HTMLSpanElement> }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <h2 id="nadzis-tytul" className="text-[17px] font-semibold tracking-[-0.015em]">
-        Na dziś{ile ? <span className="ml-2 font-mono text-[13px] text-deck-accent">{ile}</span> : null}
+        Na dziś
+        {/* Klucz odtwarza podskok przy każdej zmianie liczby; miejsce zostaje także przy zerze - tam lecą cząsteczki. */}
+        <span ref={licznik} className="ml-2 inline-block min-w-3">
+          {ile ? <span key={ile} className="deck-licznik inline-block font-mono text-[13px] text-deck-accent">{ile}</span> : null}
+        </span>
       </h2>
       <Link href="/powiadomienia" className={PRZYCISK}>
         <Bell size={13} aria-hidden="true" /> Powiadomienia
@@ -52,6 +56,10 @@ export function PanelNaDzis({ pozycje }: { pozycje: Promise<PozycjaNaDzis[] | nu
   const [odkladana, setOdkladana] = useState<string | null>(null)
   const [wszystkie, setWszystkie] = useState(false)
   const [blad, setBlad] = useState<string | null>(null)
+  const [seria, setSeria] = useState<number | null>(null)
+  /** Rozbłysk tylko po odhaczeniu ostatniej sprawy, nie przy wejściu na pustą listę. */
+  const [rozblysk, setRozblysk] = useState(false)
+  const licznik = useRef<HTMLSpanElement>(null)
 
   const lista = (poczatkowe ?? []).filter((p) => !ukryte.has(p.id))
   const ile = lista.length
@@ -60,6 +68,16 @@ export function PanelNaDzis({ pozycje }: { pozycje: Promise<PozycjaNaDzis[] | nu
   useEffect(() => {
     if (poczatkowe && 'setAppBadge' in navigator) void navigator.setAppBadge(ile).catch(() => {})
   }, [poczatkowe, ile])
+
+  // Pusta lista to czysty dzień - także wtedy, gdy rano nic nie czekało.
+  const czysto = poczatkowe !== null && ile === 0
+  useEffect(() => {
+    if (!czysto) return
+    let aktualny = true
+    // Seria to dodatek: gdy zapis się nie uda, lista działa dalej bez niej.
+    klientNaDzis.czysto().then((s) => { if (aktualny) setSeria(s.ile) }, () => {})
+    return () => { aktualny = false }
+  }, [czysto])
 
   function ustawUkryta(id: string, ukryta: boolean) {
     setUkryte((u) => {
@@ -70,8 +88,10 @@ export function PanelNaDzis({ pozycje }: { pozycje: Promise<PozycjaNaDzis[] | nu
     })
   }
 
-  async function zdejmij(p: PozycjaNaDzis, dni?: number) {
+  async function zdejmij(p: PozycjaNaDzis, dni?: number, wiersz?: Element | null) {
+    if (!dni) rozbij(wiersz, licznik.current)
     setBlad(null)
+    setRozblysk(!dni && ile === 1)
     setOdkladana(null)
     ustawUkryta(p.id, true)
     setOstatnia({ pozycja: p, opis: dni ? `Odłożone ${ODLOZENIA.find((o) => o.dni === dni)!.nazwa}` : 'Zrobione' })
@@ -80,6 +100,7 @@ export function PanelNaDzis({ pozycje }: { pozycje: Promise<PozycjaNaDzis[] | nu
     } catch (e) {
       ustawUkryta(p.id, false)
       setOstatnia(null)
+      setRozblysk(false)
       setBlad((e as Error).message)
     }
   }
@@ -97,14 +118,23 @@ export function PanelNaDzis({ pozycje }: { pozycje: Promise<PozycjaNaDzis[] | nu
 
   return (
     <section aria-labelledby="nadzis-tytul" className="deck-card rounded-lg p-[18px]">
-      <Naglowek ile={ile} />
+      {poczatkowe && poczatkowe.length > 0 && <PorannyStart pozycje={poczatkowe} />}
+      {rozblysk && <div className="deck-rozblysk" aria-hidden="true" />}
+      <Naglowek ile={ile} licznik={licznik} />
 
       {blad && <p role="alert" className="mt-3 text-[12px] text-deck-danger">{blad}</p>}
 
       {poczatkowe === null ? (
         <p className="mt-3 text-[12.5px] text-deck-muted">Nie udało się zebrać listy - odśwież stronę za chwilę.</p>
       ) : ile === 0 ? (
-        <p className="mt-3 text-[12.5px] text-deck-muted">Nic nie czeka na Twoją reakcję.</p>
+        <div className="mt-3 text-[12.5px] text-deck-muted">
+          <p>Nic nie czeka na Twoją reakcję.</p>
+          {seria !== null && (
+            <p className="deck-licznik mt-1 text-[15px] font-semibold text-deck-accent">
+              Czysty pokład{seria > 1 ? ` - ${seria}. dzień roboczy z rzędu` : ''}
+            </p>
+          )}
+        </div>
       ) : (
         <ul className="mt-2 divide-y divide-white/8">
           {(wszystkie ? lista : lista.slice(0, WIDOCZNE)).map((p) => (
@@ -125,7 +155,7 @@ export function PanelNaDzis({ pozycje }: { pozycje: Promise<PozycjaNaDzis[] | nu
                   ))
                 ) : (
                   <>
-                    <button type="button" onClick={() => void zdejmij(p)} aria-label={`Zrobione: ${p.tytul}`} className={PRZYCISK}>
+                    <button type="button" onClick={(e) => void zdejmij(p, undefined, e.currentTarget.closest('li'))} aria-label={`Zrobione: ${p.tytul}`} className={PRZYCISK}>
                       <Check size={13} aria-hidden="true" /> Zrobione
                     </button>
                     <button type="button" onClick={() => setOdkladana(p.id)} aria-label={`Odłóż: ${p.tytul}`} className={PRZYCISK}>

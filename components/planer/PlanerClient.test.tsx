@@ -1,3 +1,4 @@
+import { zapiszSzkic } from '@/lib/paleta/szkic'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { POLA_DOMYSLNE, type Semestr, type Wydarzenie } from '@/lib/planer/typy'
@@ -71,6 +72,18 @@ describe('PlanerClient', () => {
     expect(screen.getByText('Luty 2027')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Następny miesiąc' })).toHaveAttribute('href', '/planer?semestr=2026L&miesiac=2027-03')
     expect(screen.getByRole('button', { name: 'Poprzedni miesiąc' })).toBeEnabled()
+  })
+
+  it('polecenie z Ctrl+K otwiera formularz z dniem i tytułem, zwykłe dodawanie zaczyna od pustego', () => {
+    zapiszSzkic('Gala')
+    render(<PlanerClient semestr={SEMESTR} rola="owner" kto="k" poczatkowy={null} naZywo start={{ m: 2, y: 2027 }} nowe={12} />)
+    act(() => firestore.wydarzenia?.([ZEBRANIE]))
+    expect(screen.getByLabelText('Tytuł')).toHaveValue('Gala')
+    expect(screen.getByLabelText('Dzień')).toHaveValue('12')
+    cleanup()
+    planer()
+    act(() => firestore.wydarzenia?.([ZEBRANIE]))
+    expect(screen.queryByLabelText('Tytuł')).toBeNull()
   })
 
   it('pusty semestr można otworzyć i obejrzeć jego miesiące', () => {

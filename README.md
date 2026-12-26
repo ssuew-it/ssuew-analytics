@@ -105,6 +105,17 @@ Tę samą listę codzienny cron (`/api/skrzynka/cron`, 05:00 UTC; na planie Hobb
 
 Nowych zmiennych środowiskowych nie ma. Klucze VAPID powstają przy pierwszym wejściu na `/powiadomienia` i leżą w Firestore `naDzis/klucze` (prywatny zaszyfrowany `SKRZYNKA_KLUCZ`); zmiana `SKRZYNKA_KLUCZ` wymaga usunięcia tego dokumentu i ponownego włączenia powiadomień na urządzeniach. Pozostałe dane: `naDzis/{decyzje,ustawienia,wysylka}` i `naDzisUrzadzenia`, tylko dla serwera.
 
+## Kokpit: start, Ctrl+K, mapa, raport, prezentacja
+
+- **Poranny start** gra raz dziennie na urządzenie (`localStorage`), tylko gdy coś czeka; dotknięcie lub klawisz pomija.
+- **Czysty pokład**: pusta lista „Na dziś” dolicza dzień do serii (`naDzis/seria`). Weekend serii nie przerywa.
+- **Ctrl+K** (na telefonie „Szukaj” w kokpicie): ekrany, wydarzenia, a dla właściciela także Orbita, Dziennik i Skrzynka. „dodaj zebranie 12 marca” otwiera wypełniony formularz w Planerze; zapisuje dopiero człowiek.
+- **`/mapa`**: moduły i otwarte sprawy z listy „Na dziś”. Tylko właściciel.
+- **`/raport`**: ostatnie 7 dni i 7 następnych, z drukiem do PDF. Tylko właściciel; tematy maili nie trafiają do raportu, więc można go pokazać zarządowi.
+- **`/prezentacja`**: liczby z Analityki na rzutnik, strzałki przełączają plansze. Także dla zarządu.
+
+Animacje wyłączają się przy systemowym ograniczeniu ruchu.
+
 ## Planer → Kalendarz Samorządowicza
 
 Przycisk **Wyślij do Kalendarza Samorządowicza** w Planerze (tylko właściciel) przenosi wydarzenia z kategorii Komisje, SSUEW, Projekty i Wydarzenia UE do głównego kalendarza kontakt@ (udostępnionego Działaczom jako Kalendarz Samorządowicza). Zebrania, Aplikacje i Inne nigdy tam nie trafiają. Wysyłka dotyczy jednego miesiąca bieżącego albo następnego semestru, wybieranego w oknie (domyślnie następny miesiąc). Najpierw podsumowanie (przejmę / dodam / zmienię / usunę) z polem wyboru przy każdej pozycji; odznaczone są pomijane tylko w tej wysyłce. Zapis dopiero po „Wyślij zaznaczone”, a serwer wykonuje tylko pozycje zaznaczone i nadal aktualne; Google nikogo nie powiadamia (`sendUpdates=none`), bez uczestników i bez osób z Planera.

@@ -2,19 +2,22 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { ktoNaStronie } from '@/lib/auth/naStronie'
+import { dniWMiesiacu } from '@/lib/planer/daty'
 import { miesiacNaTekst, semestryDoWyboru, wybranySemestr } from '@/lib/planer/semestry'
 import { obrazPlanera, type ObrazPlanera } from '@/lib/planer/obraz'
 import { PlanerClient } from '@/components/planer/PlanerClient'
 
-export default async function PlanerPage({ searchParams }: { searchParams: Promise<{ semestr?: string; miesiac?: string }> }) {
+export default async function PlanerPage({ searchParams }: { searchParams: Promise<{ semestr?: string; miesiac?: string; nowe?: string; raz?: string }> }) {
   const kto = await ktoNaStronie()
   if (!kto) redirect('/login')
 
   const teraz = new Date()
-  const { semestr: zAdresu, miesiac } = await searchParams
+  const { semestr: zAdresu, miesiac, nowe, raz } = await searchParams
   const semestry = semestryDoWyboru(teraz)
   const semestr = wybranySemestr(zAdresu, teraz)
   const start = semestr.miesiace.find((m) => miesiacNaTekst(m) === miesiac) ?? null
+  // Polecenie „dodaj ... 12 marca” z Ctrl+K; dzień spoza miesiąca pomijamy.
+  const dzienNowego = start && /^\d{1,2}$/.test(nowe ?? '') && Number(nowe) >= 1 && Number(nowe) <= dniWMiesiacu(start.y, start.m) ? Number(nowe) : null
   const i = semestry.findIndex((s) => s.id === semestr.id)
 
   // Konta z hasłem subskrybują Firestore same. Osoba na kodzie nie ma konta
@@ -60,7 +63,7 @@ export default async function PlanerPage({ searchParams }: { searchParams: Promi
 
       <PlanerClient
         // Inny semestr albo miesiąc z adresu to nowy ekran, nie stary stan z nowymi danymi.
-        key={`${semestr.id}-${miesiac ?? ''}`}
+        key={`${semestr.id}-${miesiac ?? ''}-${raz ?? ''}`}
         semestr={semestr}
         rola={kto.rola}
         kto={kto.email}
@@ -68,6 +71,7 @@ export default async function PlanerPage({ searchParams }: { searchParams: Promi
         naZywo={naZywo}
         start={start}
         poprzedni={semestry[i - 1]?.miesiace.at(-1) ?? null}
+        nowe={dzienNowego}
         nastepny={semestry[i + 1]?.miesiace[0] ?? null}
       />
     </main>
