@@ -6,9 +6,9 @@ describe('linkWpisu', () => {
     expect(linkWpisu('rekrutacja')).toBe('/analytics/wpis?tab=rekrutacja')
     expect(linkWpisu('kohorta', "J'25")).toBe('/analytics/wpis?tab=kohorta&edycja=J%2725')
   })
-  it('nieznana albo pusta zakładka to rekrutacja', () => {
+  it('nieznana albo pusta zakładka to lista braków', () => {
     expect(zakladkaZAdresu('kohorta')).toBe('kohorta')
-    expect(zakladkaZAdresu('cokolwiek')).toBe('rekrutacja')
-    expect(zakladkaZAdresu(null)).toBe('rekrutacja')
+    expect(zakladkaZAdresu('cokolwiek')).toBe('braki')
+    expect(zakladkaZAdresu(null)).toBe('braki')
   })
 })

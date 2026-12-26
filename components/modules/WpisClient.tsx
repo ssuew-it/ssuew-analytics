@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth/useAuth'
 import { nextOkres } from '@/lib/period'
 import { serieWgKategorii, ostatniPunkt } from '@/lib/kpi/serie'
 import { BentoCard } from '@/components/ui/BentoCard'
+import { UzupelnijDane } from '@/components/modules/UzupelnijDane'
 import { ModuleSkeleton } from '@/components/ui/ModuleSkeleton'
 
 type Tab = ZakladkaWpisu
@@ -165,21 +166,23 @@ export default function WpisClient() {
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,42rem)_minmax(0,1fr)]">
     <div className="min-w-0 space-y-3">
       <div className="flex gap-2 flex-wrap">
-        {(['rekrutacja', 'kohorta', 'kpi', 'rocznik', 'projekt'] as Tab[]).map((t) => (
+        {(['braki', 'tabela', 'rekrutacja', 'kohorta', 'kpi', 'rocznik', 'projekt'] as Tab[]).map((t) => (
           <button key={t} onClick={() => { setTab(t); setStatus(null) }}
             className={`text-[11px] px-3 py-1 rounded-md border ${tab === t ? 'bg-deck-accent/10 text-deck-accent border-deck-accent/40' : 'text-deck-muted border-deck-border'}`}>
-            {t === 'rekrutacja' ? 'Rekrutacja' : t === 'kohorta' ? 'Kohorta' : t === 'kpi' ? 'Pomiar KPI' : t === 'rocznik' ? 'Rocznik KPI' : 'Projekt'}
+            {t === 'braki' ? 'Czego brakuje' : t === 'tabela' ? 'Wklej tabelę' : t === 'rekrutacja' ? 'Rekrutacja' : t === 'kohorta' ? 'Kohorta' : t === 'kpi' ? 'Pomiar KPI' : t === 'rocznik' ? 'Rocznik KPI' : 'Projekt'}
           </button>
         ))}
       </div>
 
       <div className="text-[11px] text-deck-muted bg-deck-panel border border-deck-border rounded-md px-3 py-2 leading-relaxed">
+        {tab === 'braki' && 'Luki w arkuszu, od najważniejszych. Wpisz to, co masz pod ręką, i zapisz wszystko naraz.'}
+        {tab === 'tabela' && 'Rozpoznam rekrutacje, retencję, KPI, projekty i listy osób. Zanim cokolwiek zapiszę, zobaczysz, co się zmieni.'}
         {tab === 'rekrutacja' && 'Wyniki rekrutacji: edycja (np. J’26), zgłoszenia, przyjęci. Trafią do modułu Rekrutacje, Lejek i Prognozy.'}
         {tab === 'kohorta' && 'Kohorta: liczebność i retencja (avg/max). Zasili moduł Retencja i krzywe przeżycia.'}
         {tab === 'kpi' && 'Pojedynczy pomiar: kategoria, nazwa, okres i wartość (np. SKS / Listopad / 2025/2026 / 84). Służy też do uzupełniania dziur w historii.'}
         {tab === 'rocznik' && 'Najszybszy sposób na nowy rok: wpisz tegoroczne liczby obok istniejących metryk (poprzednie przenoszą się automatycznie) i zapisz wszystkie naraz.'}
         {tab === 'projekt' && 'Kondycja projektu w jednej edycji. Wystarczy nazwa i edycja - resztę uzupełnisz później. Puste pole liczy się jako zero i zwykle milczy; wyjątkiem są partnerzy finansowi - zero tam oznacza „brak partnera” i zapala flagę.'}
-        {' '}Wypełnij i kliknij „Zapisz" - zmiany od razu widać w modułach.
+        {tab !== 'braki' && tab !== 'tabela' && ' Wypełnij i kliknij „Zapisz” - zmiany od razu widać w modułach.'}
       </div>
 
       {status && (
@@ -187,6 +190,8 @@ export default function WpisClient() {
           {status.msg}
         </div>
       )}
+
+      {(tab === 'braki' || tab === 'tabela') && <UzupelnijDane key={tab} tryb={tab} />}
 
       {tab === 'rekrutacja' && (
         <BentoCard title="Dodaj albo popraw rekrutację">
