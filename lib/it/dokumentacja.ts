@@ -9,5 +9,6 @@ export const DOKUMENTACJA: Record<string, { opis: string; pliki: [nazwa: string,
   'baza-kz': { opis: 'Baza kontaktów zewnętrznych', pliki: [['Konfiguracja', 'docs/SETUP.md'], ['Projekt', 'docs/superpowers/specs/2026-12-09-baza-kz-design.md']] },
   'crmp-system': { opis: 'Rezerwacje stoisk i sal', pliki: [['Wdrożenie powiadomień', 'docs/superpowers/powiadomienia-wdrozenie.md'], ['Księga identyfikacji', 'KIWID_SSUEW.md'], ['Projekty i plany', 'docs/superpowers']] },
   'dni-adaptacyjne2026': { opis: 'Strona Dni Adaptacyjnych', pliki: [['Projekty i plany', 'docs/superpowers']] },
+  '.github': { opis: 'Zasady, szablony i spis projektów', pliki: [['Jak pracujemy', 'CONTRIBUTING.md'], ['Zgłaszanie luk', 'SECURITY.md']] },
   adapciak: { opis: 'Strona Adapciaka', pliki: [] },
 }

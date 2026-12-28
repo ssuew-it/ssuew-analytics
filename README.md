@@ -163,6 +163,8 @@ Strona `/it` (tylko właściciel) pokazuje stan organizacji `ssuew-it`: PR-y do 
 
 - „Na dziś” i poranny mail przypominają o PR czekającym 2 dni, PR zatwierdzonym, a niescalonym, gałęzi bez PR od 7 dni i nieudanych kontrolach (testy, wdrożenie) na gałęzi głównej.
 - Dane daje jedno zapytanie GraphQL (`lib/it/dane.ts`), pamiętane 5 minut. Wymaga `GITHUB_ODCZYT`: fine-grained token z dostępem **Public repositories** i bez innych uprawnień. D.E.C.K. niczego na GitHubie nie zmienia.
+- Karta projektu (opiekun, zastępca, data przeglądu) jest w Firestore `zespolIt/karty`; po 180 dniach od przeglądu przypomina o sobie w „Na dziś”. Zadania na start to zgłoszenia z etykietą `na-start`.
+- `/it/wdrozenia` składa dziennik z opisów commitów na gałęziach głównych z 30 dni (najwyżej 30 na projekt). Pomija `docs`, `ci`, `test`, `chore`, `build`, `refactor` i `style`.
 - Skróty do dokumentacji trzyma `lib/it/dokumentacja.ts`, zasady `lib/it/zasady.ts`. Nowe repozytorium pojawia się samo, skróty trzeba dopisać.
 
 ## Dziennik Stratega

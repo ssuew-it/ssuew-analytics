@@ -11,7 +11,7 @@ import { TABELE, type Tabela } from '@/lib/gas/schema'
  */
 const KOLEKCJE = [
   'ustawienia', 'dziennik', 'dziennikKadencje', 'dziennikWpisy', 'orbitaZadania',
-  'asystentNotatki', 'strony', 'sprawozdania', 'skrzynkaOrganizacje',
+  'asystentNotatki', 'strony', 'sprawozdania', 'skrzynkaOrganizacje', 'zespolIt',
 ] as const
 const POJEDYNCZE = ['skrzynka/ustawienia'] as const
 const W_SEMESTRZE = ['wydarzenia', 'propozycje', 'komentarze'] as const

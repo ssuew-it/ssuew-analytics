@@ -2,7 +2,8 @@ import { pobierzArkusz, pobierzPlaner, type DaneArkusza, type StanPlanera } from
 import { dzisWarszawa } from '@/lib/czas'
 import { czytajKsiege } from '@/lib/dziennik/dane'
 import type { Ksiega } from '@/lib/dziennik/typy'
-import { czytajRepozytoria, itPodlaczone } from '@/lib/it/dane'
+import { itPodlaczone } from '@/lib/it/dane'
+import { czytajItZKartami } from '@/lib/it/karty'
 import { czytajStanKopii } from '@/lib/kopia/kopia'
 import { czytajZadania } from '@/lib/orbita/dane'
 import type { Zadanie } from '@/lib/orbita/typy'
@@ -68,7 +69,7 @@ export async function pobierzNaDzis(teraz: Date, o: ObietniceNaDzis = zapytajMod
     o.zadania,
     o.strony,
     albo('kopia', czytajStanKopii()),
-    itPodlaczone() ? albo('it', czytajRepozytoria()) : undefined,
+    itPodlaczone() ? albo('it', czytajItZKartami()) : undefined,
     // Nieczytelne decyzje pokażą za dużo, nigdy za mało.
     albo('decyzje', czytajDecyzje()).then((d): Decyzja[] => d ?? []),
   ])

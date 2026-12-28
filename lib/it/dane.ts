@@ -8,7 +8,12 @@ import { naRepozytoria, type RepoIt, type SuroweRepo } from './model'
  */
 const ZAPYTANIE = `query($org: String!) { organization(login: $org) { repositories(first: 50, orderBy: {field: PUSHED_AT, direction: DESC}) { nodes {
   name url homepageUrl isArchived pushedAt
-  defaultBranchRef { name target { ... on Commit { committedDate statusCheckRollup { state } } } }
+  defaultBranchRef { name target { ... on Commit {
+    committedDate statusCheckRollup { state }
+    # message, nie messageHeadline: nagłówek GitHub ucina po 72 znakach.
+    history(first: 30) { nodes { oid message committedDate author { name user { login } } } }
+  } } }
+  issues(states: OPEN, labels: ["na-start"], first: 10) { nodes { number title url } }
   pullRequests(states: OPEN, first: 20, orderBy: {field: CREATED_AT, direction: ASC}) { nodes {
     number title url createdAt isDraft reviewDecision author { login }
     commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
@@ -43,5 +48,5 @@ async function pobierz(): Promise<RepoIt[]> {
   return naRepozytoria(lista)
 }
 
-/** Pięć minut pamięci: z listy korzysta też kokpit przy każdym wejściu. */
-export const czytajRepozytoria = unstable_cache(pobierz, ['it-repozytoria'], { revalidate: 300 })
+/** Pięć minut pamięci: z listy korzysta też kokpit przy każdym wejściu. Zmiana kształtu `RepoIt` = nowy numer, bo pamięć przeżywa wdrożenie. */
+export const czytajRepozytoria = unstable_cache(pobierz, ['it-repozytoria', '2'], { revalidate: 300 })
