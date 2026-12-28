@@ -26,6 +26,13 @@ const zawiera = (tekst: string, slowa: string[]) => {
   const t = bezOgonkow(tekst)
   return slowa.some((s) => s.trim() !== '' && t.includes(bezOgonkow(s.trim())))
 }
+/** Prośba o rozesłanie czegoś - także płatnego wydarzenia koła, więc wygrywa z oznakami reklamy. */
+const PROSBA = /udostepni|rozpowszech|rozpropag|opublikow|publikacj|przekazani[ea]|ankiet|survey|share (this|our|the)|promote our/
+/** Oznaki handlowego maila bez nagłówków listy mailingowej - rozsyłanego jak zwykła wiadomość. */
+const REKLAMA =
+  /webinar|\brabat|cennik|oferta handlowa|w imieniu firmy|nasz(a|ej) firm|nasz(e|ych) uslug|zapraszamy do zakupu|wypisz sie|zwieksz(y|yc)? sprzedaz|pozycjonowani|\bseo\b|backlink|guest post|sponsored (post|article)|your website|our services|free (demo|quote)|unsubscribe/
+export const czyProsba = (tekst: string) => PROSBA.test(bezOgonkow(tekst))
+export const czyReklama = (tekst: string) => REKLAMA.test(bezOgonkow(tekst)) && !czyProsba(tekst)
 const domenaAdresu = (email: string) => email.slice(email.lastIndexOf('@') + 1).toLowerCase()
 
 const wynik = (kategoria: Kategoria, regula: string, n: Partial<Klasyfikacja> = {}): Klasyfikacja => ({
@@ -66,6 +73,7 @@ export function klasyfikuj(w: WatekZGmaila, k: { nasz: string; listy: ListyKlasy
   // Tylko nagłówki z reguły 5 - nie cała flaga `masowa`: autoodpowiedź (Auto-Submitted) to nie newsletter, a E3 zdejmuje newsletterom INBOX.
   if (m.listaWypisu || m.listaId || m.etykiety.includes('CATEGORY_PROMOTIONS')) return wynik('newsletter', '5-newsletter')
   if (domena === STUDENCI) return wynik('studenci', '6-studenci')
+  if (czyReklama(`${m.temat} ${m.fragment}`)) return wynik('oferta', '9-reklama')
   if (zawiera(`${m.temat} ${m.fragment}`, k.listy.slowaPromocji)) return wynik('promocja', '8-promocja')
 
   const obcy = new Set([...m.doTo, ...m.dw].map((x) => x.email).filter((e) => domenaAdresu(e) !== naszaDomena))

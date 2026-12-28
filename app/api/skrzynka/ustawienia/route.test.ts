@@ -81,10 +81,10 @@ describe('zapis w Gmailu i autozwrotka', () => {
   it('zmiana treści cofa zatwierdzenie i wyłącza zwrotkę', async () => {
     const zwrotka = { ...DOMYSLNA_ZWROTKA, zatwierdzona: true, linkRodo: 'https://a.pl/rodo' }
     dane.czytajUstawienia.mockResolvedValue(obecne({ zwrotka, przelaczniki: { ...DOMYSLNE_PRZELACZNIKI, autozwrotka: true } }))
-    await wyslij({ zwrotka: { tresci: { pelna: { pl: 'Nowa treść' } } } })
+    await wyslij({ zwrotka: { tresci: { student: { pl: 'Nowa treść' } } } })
     expect(dane.zapiszUstawienia).toHaveBeenLastCalledWith({
       przelaczniki: { ...DOMYSLNE_PRZELACZNIKI, autozwrotka: false },
-      zwrotka: { ...zwrotka, zatwierdzona: false, tresci: { ...zwrotka.tresci, pelna: { ...zwrotka.tresci.pelna, pl: 'Nowa treść' } } },
+      zwrotka: { ...zwrotka, zatwierdzona: false, tresci: { ...zwrotka.tresci, student: { ...zwrotka.tresci.student, pl: 'Nowa treść' } } },
     })
     await wyslij({ zwrotka: { limitDzienny: 50 } })
     expect(dane.zapiszUstawienia).toHaveBeenLastCalledWith({ zwrotka: { ...zwrotka, limitDzienny: 50 } })

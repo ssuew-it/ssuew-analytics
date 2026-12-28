@@ -45,10 +45,10 @@ describe('sprawdzUstawienia - Skrzynka 4', () => {
   const K = { sklad: SKLAD, nasz: 'kontakt@samorzad.ue.wroc.pl' }
   it('autozwrotka: pusta treść, zły link, limit i kategoria spoza spraw odrzucone', () => {
     const z = (zwrotka: object) => sprawdzUstawienia({ zwrotka }, K)
-    expect(z({ tresci: { pelna: { pl: '  ' } } })).toEqual({ blad: 'Treść autozwrotki nie może być pusta.' })
+    expect(z({ tresci: { student: { pl: '  ' } } })).toEqual({ blad: 'Treść autozwrotki nie może być pusta.' })
     expect(z({ linkRodo: 'javascript:alert(1)' })).toHaveProperty('blad')
     expect(z({ limitDzienny: 5000 })).toHaveProperty('blad')
-    expect(z({ warianty: { newsletter: 'pelna' } })).toHaveProperty('blad')
+    expect(z({ warianty: { newsletter: 'student' } })).toHaveProperty('blad')
     expect(z({ linkRodo: ' https://a.pl/rodo ', limitDzienny: 50 })).toEqual({ zmiana: { zwrotka: { linkRodo: 'https://a.pl/rodo', limitDzienny: 50 } } })
   })
 

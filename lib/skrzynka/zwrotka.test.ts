@@ -21,9 +21,12 @@ const powod = (...a: Parameters<typeof ocen>) => {
 }
 
 describe('ocenZwrotke', () => {
-  it('człowiek dostaje, prośba o promocję krótką, oferta żadnej', () => {
-    expect(ocen()).toEqual({ wyslij: true, do: 'ola@student.ue.wroc.pl', jezyk: 'pl', wariant: 'pelna' })
-    expect(ocen({}, { kategoria: 'promocja' })).toMatchObject({ wariant: 'krotka' })
+  it('każdy rodzaj nadawcy dostaje swoją treść, oferta żadnej', () => {
+    expect(ocen()).toEqual({ wyslij: true, do: 'ola@student.ue.wroc.pl', jezyk: 'pl', wariant: 'student' })
+    expect(ocen({ od: adres('rektorat@ue.wroc.pl') }, { kategoria: 'uczelnia' })).toMatchObject({ wariant: 'uczelnia' })
+    expect(ocen({ temat: 'Prośba o udostępnienie ankiety' }, { kategoria: 'promocja' })).toMatchObject({ wariant: 'promocja' })
+    expect(ocen({ temat: 'Zaproszenie na galę' }, { kategoria: 'promocja' })).toMatchObject({ wariant: 'ogolna' })
+    expect(ocen({ od: adres('ola@gmail.com') }, { kategoria: 'nieokreslona' })).toMatchObject({ wariant: 'ogolna' })
     expect(powod({}, { kategoria: 'oferta' })).toBe('kategoria bez zwrotki')
   })
 
@@ -45,7 +48,9 @@ describe('ocenZwrotke', () => {
     ['poczta masowa albo prośba o brak zwrotek', { listaWypisu: true }],
     ['poczta masowa albo prośba o brak zwrotek', { automat: true }],
     ['poczta masowa albo prośba o brak zwrotek', { bezAutoodpowiedzi: true }],
-    ['kontakt@ tylko w UDW', { doTo: [adres('inny@uczelnia.pl')] }],
+    ['kontakt@ tylko w DW albo UDW', { doTo: [adres('inny@uczelnia.pl')] }],
+    ['kontakt@ tylko w DW albo UDW', { doTo: [adres('rektor@ue.wroc.pl')], dw: [adres(NASZ)] }],
+    ['wiadomość do wielu osób', { dw: ['a', 'b', 'c', 'd', 'e'].map((x) => adres(`${x}@ue.wroc.pl`)) }],
     ['wiadomość starsza niż dobę', { kiedy: TERAZ - 25 * 3_600_000 }],
   ])('nie wysyła: %s', (p, n) => expect(powod(n)).toBe(p))
 
@@ -64,18 +69,33 @@ describe('treść', () => {
 
   it('numer tylko w drobnym dopisku pod stopką, nigdy w treści', () => {
     const u = { ...DOMYSLNA_ZWROTKA, linkRodo: 'https://samorzad.ue.wroc.pl/rodo' }
-    const { tekst, html } = trescZwrotki(u, { wariant: 'pelna', jezyk: 'oba', numer: 'SSUEW-2026-0142', stopka: '-- \nSSUEW', stopkaHtml: '' })
+    const { tekst, html } = trescZwrotki(u, { wariant: 'student', jezyk: 'oba', numer: 'SSUEW-2026-0142', stopka: '-- \nSSUEW', stopkaHtml: '' })
     expect(tekst).toContain('Dzień dobry')
     expect(tekst).toContain('Hello')
     expect(tekst.indexOf('ref. 2026-0142')).toBeGreaterThan(tekst.indexOf('SSUEW'))
     expect(tekst).not.toContain('SSUEW-2026')
-    expect(html).toContain('color:#999999')
+    expect(html).toContain('color:#8a949e')
     expect(html).toContain('https://samorzad.ue.wroc.pl/rodo')
+  })
+
+  it('akapity i pogrubienie w HTML, w wersji tekstowej bez gwiazdek; znaczniki z treści nie działają', () => {
+    const u = { ...DOMYSLNA_ZWROTKA, tresci: { ...DOMYSLNA_ZWROTKA.tresci, ogolna: { pl: 'Raz **ważne**\n\nDwa <img src=x>', en: 'x' } } }
+    const { tekst, html } = trescZwrotki({ ...u, linkRodo: '' }, { wariant: 'ogolna', jezyk: 'pl', numer: null, stopka: 'S', stopkaHtml: '' })
+    expect(html).toContain('Raz <strong>ważne</strong></p><p')
+    expect(html).toContain('&lt;img')
+    expect(tekst).toBe('Raz ważne\n\nDwa <img src=x>\n\nS')
+  })
+
+  it('uczelnia: ton oficjalny w obu językach', () => {
+    const { tekst } = trescZwrotki(DOMYSLNA_ZWROTKA, { wariant: 'uczelnia', jezyk: 'oba', numer: null, stopka: '', stopkaHtml: '' })
+    expect(tekst).toContain('Szanowni Państwo')
+    expect(tekst).toContain('Z wyrazami szacunku')
+    expect(tekst).toContain('Yours faithfully')
   })
 
   it('gotowa dopiero zatwierdzona i z linkiem', () => {
     expect(czyGotowa(DOMYSLNA_ZWROTKA)).toBe(false)
-    expect(czyGotowa({ ...DOMYSLNA_ZWROTKA, zatwierdzona: true })).toBe(false)
+    expect(czyGotowa({ ...DOMYSLNA_ZWROTKA, zatwierdzona: true, linkRodo: '' })).toBe(false)
     expect(czyGotowa({ ...DOMYSLNA_ZWROTKA, zatwierdzona: true, linkRodo: 'https://a.pl/rodo' })).toBe(true)
   })
 })

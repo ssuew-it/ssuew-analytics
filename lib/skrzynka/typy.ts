@@ -89,9 +89,12 @@ export interface StanWGmailu {
 }
 
 export type JezykZwrotki = 'pl' | 'en' | 'oba'
-export type WariantZwrotki = 'pelna' | 'krotka' | 'brak'
+/** Osobna treść dla każdego rodzaju nadawcy - student i rektorat nie dostają tego samego maila. */
+export const TRESCI_ZWROTKI = ['student', 'uczelnia', 'promocja', 'ogolna'] as const
+export type TrescZwrotki = (typeof TRESCI_ZWROTKI)[number]
+export type WariantZwrotki = TrescZwrotki | 'brak'
 export interface UstawieniaZwrotki {
-  tresci: Record<'pelna' | 'krotka', { pl: string; en: string }>
+  tresci: Record<TrescZwrotki, { pl: string; en: string }>
   warianty: Partial<Record<Kategoria, WariantZwrotki>>
   linkRodo: string
   limitDzienny: number

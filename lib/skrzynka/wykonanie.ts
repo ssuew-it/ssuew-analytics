@@ -3,7 +3,7 @@ import { trybDzialania } from './dzialania'
 import { czyPusty, opisPlanu, stanPoPlanie, type OdczytEtykiet, type PlanEtykiet } from './etykiety'
 import { BladSkrzynki, type Gmail } from './google'
 import { przygotujOdpowiedz, zbudujMail } from './mime'
-import { KATEGORIE_SPRAW, type Dzialanie, type Sprawa, type StanWGmailu, type UstawieniaSkrzynki, type WatekZGmaila } from './typy'
+import { KATEGORIE_SPRAW, type Dzialanie, type Sprawa, type StanWGmailu, type TrescZwrotki, type UstawieniaSkrzynki, type WatekZGmaila } from './typy'
 import { czyGotowa, ocenZwrotke, trescZwrotki } from './zwrotka'
 import { dzisWarszawa } from '@/lib/czas'
 
@@ -91,6 +91,7 @@ export async function ponumeruj(nowe: Sprawa[], prefiks: string, teraz: number):
   }
 }
 
+const OPIS_TRESCI: Record<TrescZwrotki, string> = { student: 'dla studenta', uczelnia: 'dla uczelni', promocja: 'na prośbę o promocję', ogolna: 'ogólna' }
 const OPIS_JEZYKA = { pl: 'po polsku', en: 'po angielsku', oba: 'w dwóch językach' }
 
 /**
@@ -113,7 +114,7 @@ export async function wyslijZwrotki(
         kiedy: k.teraz,
         watek: sprawa.id,
         rodzaj: 'autozwrotka',
-        szczegoly: `zwrotka ${o.wariant === 'krotka' ? 'krótka' : 'pełna'} ${OPIS_JEZYKA[o.jezyk]} do ${o.do}`,
+        szczegoly: `zwrotka ${OPIS_TRESCI[o.wariant]} ${OPIS_JEZYKA[o.jezyk]} do ${o.do}`,
         powod,
         wynik,
       })

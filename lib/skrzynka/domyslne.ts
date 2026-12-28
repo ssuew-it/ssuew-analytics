@@ -34,20 +34,29 @@ export const DOMYSLNA_KLASYFIKACJA: ListyKlasyfikacji = {
   },
 }
 
-/** Projekt §9, E4: ludzki ton, bez numeru sprawy w treści. Niezatwierdzona, dopóki właściciel jej nie przeczyta. */
+/** Treści uzgodnione 2026-12-28; numeru sprawy w nich nie ma. `**tak**` pogrubia. Niezatwierdzona, dopóki właściciel jej nie przeczyta. */
 export const DOMYSLNA_ZWROTKA: UstawieniaZwrotki = {
   tresci: {
-    pelna: {
-      pl: 'Dzień dobry,\n\ndziękujemy za wiadomość - dotarła do Samorządu Studentów Uniwersytetu Ekonomicznego we Wrocławiu. Ktoś z nas ją przeczyta i odpisze, zwykle w ciągu 3 dni roboczych.\n\nJeśli chcesz coś dodać, po prostu odpowiedz na tego maila.\n\nPozdrawiamy',
-      en: 'Hello,\n\nthank you for your message - it has reached the Student Union of Wroclaw University of Economics and Business. One of us will read it and reply, usually within 3 working days.\n\nIf you would like to add anything, just reply to this email.\n\nBest regards',
+    student: {
+      pl: 'Dzień dobry,\n\ndziękujemy za wiadomość. Dotarła do Samorządu Studentów Uniwersytetu Ekonomicznego we Wrocławiu, a Twoją sprawą zajmie się osoba odpowiedzialna za ten obszar.\n\nOdpowiadamy zwykle **w ciągu 3 dni roboczych**. Jeśli chcesz coś dodać, odpowiedz na tego maila.\n\nPozdrawiamy',
+      en: 'Hello,\n\nthank you for your message. It has reached the Student Union of Wroclaw University of Economics and Business, and the person responsible for this area will look into it.\n\nWe usually reply **within 3 working days**. If you would like to add anything, just reply to this email.\n\nBest regards',
     },
-    krotka: {
-      pl: 'Dzień dobry,\n\ndziękujemy, prośba do nas dotarła. Dostajemy ich dużo i nie na każdą odpisujemy - jeśli ją opublikujemy, damy znać.\n\nPozdrawiamy',
-      en: 'Hello,\n\nthank you, we have received your request. We get many of them and cannot reply to each one - if we publish it, we will let you know.\n\nBest regards',
+    uczelnia: {
+      pl: 'Szanowni Państwo,\n\npotwierdzamy otrzymanie wiadomości. Przekażemy ją właściwej osobie w Zarządzie Samorządu Studentów i odpowiemy najszybciej, jak to możliwe.\n\nZ wyrazami szacunku',
+      en: 'Dear Sir or Madam,\n\nwe confirm that we have received your message. We will pass it on to the appropriate member of the Student Union Board and reply as soon as possible.\n\nYours faithfully',
+    },
+    promocja: {
+      pl: 'Dzień dobry,\n\ndziękujemy za przesłanie materiałów. Sprawdzimy, czy możemy je opublikować w naszych kanałach, i odezwiemy się, jeśli będziemy potrzebowali szczegółów.\n\nPozdrawiamy',
+      en: 'Hello,\n\nthank you for sending us your materials. We will check whether we can publish them in our channels and get in touch if we need any details.\n\nBest regards',
+    },
+    ogolna: {
+      pl: 'Dzień dobry,\n\npotwierdzamy, że wiadomość dotarła do Samorządu Studentów Uniwersytetu Ekonomicznego we Wrocławiu. Jeśli sprawa wymaga odpowiedzi, wrócimy do niej najszybciej, jak to możliwe.\n\nPozdrawiamy',
+      en: 'Hello,\n\nwe confirm that your message has reached the Student Union of Wroclaw University of Economics and Business. If it requires a reply, we will get back to you as soon as possible.\n\nBest regards',
     },
   },
-  warianty: { studenci: 'pelna', uczelnia: 'pelna', promocja: 'krotka', oferta: 'brak', nieokreslona: 'brak' },
-  linkRodo: '',
+  warianty: { studenci: 'student', uczelnia: 'uczelnia', promocja: 'promocja', oferta: 'brak', nieokreslona: 'ogolna' },
+  // Polityka prywatności strony Samorządu obejmuje też korespondencję (pkt 3a).
+  linkRodo: 'https://samorzad.ue.wroc.pl/pl/prywatnosc',
   limitDzienny: 200,
   zatwierdzona: false,
   prefiksNumeru: 'SSUEW',

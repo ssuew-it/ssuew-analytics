@@ -5,7 +5,7 @@ import { dzisWarszawa, polnocWarszawa } from '@/lib/czas'
 import { przesunDate } from '@/lib/planer/trwanie'
 import { progAlarmu } from './statusy'
 import { DNI_MIEDZY_ZWROTKAMI } from './zwrotka'
-import { WERSJA_DANYCH, WERSJA_KLUCZY } from './typy'
+import { TRESCI_ZWROTKI, WERSJA_DANYCH, WERSJA_KLUCZY, type TrescZwrotki } from './typy'
 import { DOMYSLNA_KLASYFIKACJA, DOMYSLNA_ZWROTKA, DOMYSLNE_PRZELACZNIKI } from './domyslne'
 import {
   KATEGORIE, STATUSY, TYPY_ORGANIZACJI, type Dzialanie, type Kategoria, type StronaDzialan, type ListyKlasyfikacji, type OsobaZespolu, type Przelaczniki, type KartaKontaktu, type KartaOrganizacji, type Kontakt, type LicznikiSkrzynki, type Organizacja,
@@ -457,13 +457,13 @@ function naZwrotke(x: unknown): UstawieniaZwrotki {
   const o = obiekt(x)
   const d = DOMYSLNA_ZWROTKA
   const t = obiekt(o.tresci)
-  const tresc = (w: 'pelna' | 'krotka') => {
+  const tresc = (w: TrescZwrotki) => {
     const y = obiekt(t[w])
     return { pl: typeof y.pl === 'string' ? y.pl : d.tresci[w].pl, en: typeof y.en === 'string' ? y.en : d.tresci[w].en }
   }
-  const warianty = Object.entries(obiekt(o.warianty)).filter(([k, v]) => naKategorie(k) && ['pelna', 'krotka', 'brak'].includes(v as string))
+  const warianty = Object.entries(obiekt(o.warianty)).filter(([k, v]) => naKategorie(k) && [...TRESCI_ZWROTKI, 'brak'].includes(v as string))
   return {
-    tresci: { pelna: tresc('pelna'), krotka: tresc('krotka') },
+    tresci: Object.fromEntries(TRESCI_ZWROTKI.map((w) => [w, tresc(w)])) as UstawieniaZwrotki['tresci'],
     warianty: { ...d.warianty, ...Object.fromEntries(warianty) },
     linkRodo: typeof o.linkRodo === 'string' ? o.linkRodo : d.linkRodo,
     limitDzienny: typeof o.limitDzienny === 'number' && o.limitDzienny > 0 ? o.limitDzienny : d.limitDzienny,

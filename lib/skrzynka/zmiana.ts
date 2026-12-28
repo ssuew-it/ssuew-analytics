@@ -2,7 +2,7 @@ import { czystyHtml } from './html'
 import { organizacjaZEmaila } from './kontakty'
 import { czyGotowa } from './zwrotka'
 import {
-  KATEGORIE, KATEGORIE_SPRAW, STATUSY, TYPY_ORGANIZACJI, type Kategoria, type ListyKlasyfikacji, type OsobaZespolu, type Przelaczniki, type Status,
+  KATEGORIE, KATEGORIE_SPRAW, STATUSY, TRESCI_ZWROTKI, TYPY_ORGANIZACJI, type TrescZwrotki, type Kategoria, type ListyKlasyfikacji, type OsobaZespolu, type Przelaczniki, type Status,
   type TypOrganizacji, type UstawieniaSkrzynki, type UstawieniaZwrotki, type WariantZwrotki, type ZmianaSprawy,
 } from './typy'
 
@@ -52,7 +52,7 @@ export type ZmianaUstawien = Partial<Omit<UstawieniaSkrzynki, 'przelaczniki' | '
 }
 
 export type ZmianaZwrotki = Partial<Omit<UstawieniaZwrotki, 'tresci'>> & {
-  tresci?: { pelna?: { pl?: string; en?: string }; krotka?: { pl?: string; en?: string } }
+  tresci?: Partial<Record<TrescZwrotki, { pl?: string; en?: string }>>
 }
 
 const BEZ_ZGODY = 'Najpierw pozwól D.E.C.K. na zmiany w Gmailu - przycisk jest pod przełącznikami.'
@@ -175,7 +175,7 @@ function sprawdzZwrotke(x: unknown): { z: ZmianaZwrotki } | { blad: string } {
     const t = obiekt(o.tresci)
     if (!t) return zla
     z.tresci = {}
-    for (const w of ['pelna', 'krotka'] as const) {
+    for (const w of TRESCI_ZWROTKI) {
       if (t[w] === undefined) continue
       const y = obiekt(t[w])
       if (!y) return zla
@@ -192,7 +192,7 @@ function sprawdzZwrotke(x: unknown): { z: ZmianaZwrotki } | { blad: string } {
   }
   if (o.warianty !== undefined) {
     const w = obiekt(o.warianty)
-    if (!w || !Object.entries(w).every(([kat, v]) => KATEGORIE_SPRAW.includes(kat as Kategoria) && ['pelna', 'krotka', 'brak'].includes(v as string))) return zla
+    if (!w || !Object.entries(w).every(([kat, v]) => KATEGORIE_SPRAW.includes(kat as Kategoria) && [...TRESCI_ZWROTKI, 'brak'].includes(v as string))) return zla
     z.warianty = w as Partial<Record<Kategoria, WariantZwrotki>>
   }
   if (o.linkRodo !== undefined) {
@@ -224,7 +224,7 @@ export function scalZwrotke(o: UstawieniaZwrotki, z: ZmianaZwrotki): UstawieniaZ
     ...o,
     ...reszta,
     warianty: { ...o.warianty, ...warianty },
-    tresci: { pelna: { ...o.tresci.pelna, ...tresci?.pelna }, krotka: { ...o.tresci.krotka, ...tresci?.krotka } },
+    tresci: Object.fromEntries(TRESCI_ZWROTKI.map((w) => [w, { ...o.tresci[w], ...tresci?.[w] }])) as UstawieniaZwrotki['tresci'],
   }
   const inna = JSON.stringify([o.tresci, o.linkRodo]) !== JSON.stringify([n.tresci, n.linkRodo])
   return { ...n, zatwierdzona: z.zatwierdzona ?? (inna ? false : o.zatwierdzona) }

@@ -1,19 +1,21 @@
 import { czyFormularz } from './formularz'
 import { htmlNaTekst, tekstNaHtml } from './html'
-import { bezOgonkow } from './klasyfikacja'
+import { bezOgonkow, czyProsba } from './klasyfikacja'
 import { domena } from './kontakty'
 import { AUTOMATY, kierunki } from './statusy'
-import type { JezykZwrotki, Sprawa, UstawieniaZwrotki, WatekZGmaila } from './typy'
+import type { JezykZwrotki, Sprawa, TrescZwrotki, UstawieniaZwrotki, WatekZGmaila } from './typy'
 
 /** Ten sam adres dostaje zwrotkę najwyżej raz na tyle dni. */
 export const DNI_MIEDZY_ZWROTKAMI = 7
 /** Starsza wiadomość (np. po długiej przerwie synchronizacji) nie dostaje spóźnionego „dotarło”. */
 export const MAKS_WIEK_MS = 24 * 3_600_000
+/** Więcej odbiorców to rozsyłka - automatyczne „potwierdzamy” byłoby w niej nie na miejscu. */
+const MAKS_ODBIORCOW = 5
 const NIE_CZLOWIEK = /(^|[._-])(no-?reply|mailer-daemon|postmaster|bounces?)([._+-].*)?@/i
 
 export type OcenaZwrotki =
   | { wyslij: false; powod: string }
-  | { wyslij: true; do: string; jezyk: JezykZwrotki; wariant: 'pelna' | 'krotka' }
+  | { wyslij: true; do: string; jezyk: JezykZwrotki; wariant: TrescZwrotki }
 
 const POLSKIE = /\b(dzien dobry|czesc|witam|prosze|prosba|pozdrawiam|dziekuje|czy|jest|sie|nie|dla|oraz|szanowni|studentow|w sprawie)\b/
 const ANGIELSKIE = /\b(the|dear|hello|hi|please|regards|thank|thanks|would|could|you|your|is|are|have|with|for|about|student|exchange)\b/g
@@ -51,9 +53,13 @@ export function ocenZwrotke(
     if (AUTOMATY.test(a.email) || NIE_CZLOWIEK.test(a.email)) return nie('automat')
   }
   if (!formularz && (m.masowa || m.listaId || m.listaWypisu || m.automat || m.bezAutoodpowiedzi)) return nie('poczta masowa albo prośba o brak zwrotek')
-  // Mail w UDW to zwykle wysyłka do wielu osób naraz.
-  if (![...m.doTo, ...m.dw].some((a) => a.email.toLowerCase() === nasz)) return nie('kontakt@ tylko w UDW')
-  return { wyslij: true, do: odbiorca.email, jezyk: jezykWiadomosci(`${m.temat.replace(/^\s*\[[^\]]*\]/, '')} ${m.fragment}`), wariant }
+  // Potwierdza adresat, nie ktoś dołączony do wiadomości.
+  if (!formularz && !m.doTo.some((a) => a.email.toLowerCase() === nasz)) return nie('kontakt@ tylko w DW albo UDW')
+  if (!formularz && m.doTo.length + m.dw.length > MAKS_ODBIORCOW) return nie('wiadomość do wielu osób')
+  const tekst = `${m.temat.replace(/^\s*\[[^\]]*\]/, '')} ${m.fragment}`
+  // „Zaproszenie” też wpada do próśb o promocję, a na zaproszenie nie odpowiada się „dziękujemy za materiały”.
+  const bezMaterialow = s.kategoria === 'promocja' && wariant === 'promocja' && !czyProsba(tekst)
+  return { wyslij: true, do: odbiorca.email, jezyk: jezykWiadomosci(tekst), wariant: bezMaterialow ? 'ogolna' : wariant }
 }
 
 /** Włączyć można tylko treść, którą właściciel zatwierdził, z działającym linkiem do informacji o danych. */
@@ -64,26 +70,49 @@ export function czyGotowa(u: UstawieniaZwrotki): boolean {
 /** `SSUEW-2026-0142` → `ref. 2026-0142`. */
 const dopisekNumeru = (numer: string | null) => (numer ? `ref. ${numer.split('-').slice(-2).join('-')}` : '')
 
-/** Treść z dopiskami pod stopką: link do informacji o danych i drobny szary numer sprawy - bez słowa o nim w treści. */
+const POGRUBIENIE = /\*\*(?=\S)(.+?)\*\*/g
+const TLO_LINII = '#d9dfe5'
+
+/** Akapity z pustych linii, `**pogrubienie**`, reszta to zwykły tekst - nic z treści nie staje się HTML-em. */
+const akapity = (tresc: string) =>
+  tresc
+    .split(/\n\s*\n/)
+    .map((a) => `<p style="margin:0 0 14px">${tekstNaHtml(a.trim()).replace(POGRUBIENIE, '<strong>$1</strong>')}</p>`)
+    .join('')
+
+/**
+ * Mail z lekkim układem: akapity, pogrubienia i cienka linia nad stopką. Bez
+ * kolorowego tła i obrazków - ma wyglądać jak list, nie jak newsletter. Pod
+ * stopką drobno link do informacji o danych i numer sprawy.
+ */
 export function trescZwrotki(
   u: UstawieniaZwrotki,
-  o: { wariant: 'pelna' | 'krotka'; jezyk: JezykZwrotki; numer: string | null; stopka: string; stopkaHtml: string },
+  o: { wariant: TrescZwrotki; jezyk: JezykZwrotki; numer: string | null; stopka: string; stopkaHtml: string },
 ): { tekst: string; html: string } {
   const t = u.tresci[o.wariant]
   const tresc = (o.jezyk === 'oba' ? [t.pl, t.en] : [t[o.jezyk]]).map((x) => x.trim())
-  const rodo = {
-    pl: `Jak przetwarzamy dane: ${u.linkRodo}`,
-    en: `How we process personal data: ${u.linkRodo}`,
-    oba: `Jak przetwarzamy dane / How we process personal data: ${u.linkRodo}`,
+  const opisLinku = {
+    pl: 'Jak przetwarzamy dane osobowe',
+    en: 'How we process personal data',
+    oba: 'Jak przetwarzamy dane osobowe / How we process personal data',
   }[o.jezyk]
-  const drobne = [u.linkRodo ? rodo : '', dopisekNumeru(o.numer)].filter(Boolean)
+  const ref = dopisekNumeru(o.numer)
   const stopkaTekst = o.stopka || (o.stopkaHtml ? htmlNaTekst(o.stopkaHtml) : '')
-  const tekst = [tresc.join('\n\n* * *\n\n'), stopkaTekst, drobne.join('\n')].filter(Boolean).join('\n\n')
+  const drobneTekst = [u.linkRodo ? `${opisLinku}: ${u.linkRodo}` : '', ref].filter(Boolean).join('\n')
+  const tekst = [tresc.join('\n\n* * *\n\n').replace(POGRUBIENIE, '$1'), stopkaTekst, drobneTekst].filter(Boolean).join('\n\n')
+
+  const drobneHtml = [
+    u.linkRodo ? `<a href="${tekstNaHtml(u.linkRodo)}" style="color:#8a949e;text-decoration:underline">${opisLinku}</a>` : '',
+    ref,
+  ].filter(Boolean).join(' &nbsp;·&nbsp; ')
+  const linia = `<div style="border-top:1px solid ${TLO_LINII};margin:6px 0 18px;font-size:0;line-height:0">&nbsp;</div>`
   const html =
-    '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
-    `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px">${tresc.map(tekstNaHtml).join('<br><br>* * *<br><br>')}</div><br>` +
-    (o.stopkaHtml || (stopkaTekst ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px">${tekstNaHtml(stopkaTekst)}</div>` : '')) +
-    (drobne.length ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:10px;color:#999999;margin-top:12px">${drobne.map(tekstNaHtml).join('<br>')}</div>` : '') +
-    '</body></html>'
+    `<!doctype html><html lang="${o.jezyk === 'en' ? 'en' : 'pl'}"><head><meta charset="utf-8"></head><body style="margin:0;padding:0">` +
+    '<div style="max-width:600px;padding:8px 4px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1f2a35">' +
+    tresc.map(akapity).join(linia) +
+    linia +
+    (o.stopkaHtml || (stopkaTekst ? `<div style="font-size:13px;line-height:1.5;color:#4a5662">${tekstNaHtml(stopkaTekst)}</div>` : '')) +
+    (drobneHtml ? `<div style="margin-top:14px;font-size:11px;line-height:1.5;color:#8a949e">${drobneHtml}</div>` : '') +
+    '</div></body></html>'
   return { tekst, html }
 }

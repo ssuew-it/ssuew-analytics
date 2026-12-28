@@ -51,7 +51,7 @@ describe('ZwrotkaSkrzynki', () => {
   const pokaz = (n: object = {}) => render(<ZwrotkaSkrzynki z={{ ...DOMYSLNA_ZWROTKA, ...n }} stopka="SSUEW" stopkaHtml="" zapisz={zapisz} trwa={false} />)
 
   it('zatwierdzić można tylko zapisaną treść z linkiem', async () => {
-    pokaz()
+    pokaz({ linkRodo: '' })
     expect(screen.getByRole('button', { name: 'Zatwierdzam treść' })).toBeDisabled()
     fireEvent.change(screen.getByLabelText('Link RODO'), { target: { value: 'https://a.pl/rodo' } })
     expect(screen.getByText('Najpierw zapisz zmiany.')).toBeInTheDocument()

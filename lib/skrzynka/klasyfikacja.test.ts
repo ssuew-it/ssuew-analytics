@@ -90,6 +90,13 @@ describe('klasyfikuj', () => {
     expect(kat(watek(wiad('firma@biz.pl', { temat: 'Nowość', dw: wielu.slice(0, 4) })))).toEqual(['nieokreslona', '10-reszta'])
   })
 
+  it('reklama wysłana jak zwykły mail - oferta, a prośba koła o udostępnienie webinaru dalej promocja', () => {
+    expect(kat(watek(wiad('biuro@firma.pl', { temat: 'Zaproszenie na webinar' })))).toEqual(['oferta', '9-reklama'])
+    expect(kat(watek(wiad('john@seo.com', { temat: 'Rank #1', fragment: 'I found your website and' })))).toEqual(['oferta', '9-reklama'])
+    expect(kat(watek(wiad('kolo@gmail.com', { temat: 'Prośba o udostępnienie webinaru' })))).toEqual(['promocja', '8-promocja'])
+    expect(kat(watek(wiad('202015@student.ue.wroc.pl', { temat: 'Pytanie o webinar' })))).toEqual(['studenci', '6-studenci'])
+  })
+
   it('reszta - nieokreslona', () => {
     expect(kat(watek(wiad('jan@gmail.com', { temat: 'Pytanie o salę' })))).toEqual(['nieokreslona', '10-reszta'])
   })

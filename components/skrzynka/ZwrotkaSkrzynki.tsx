@@ -2,17 +2,17 @@
 import { useState } from 'react'
 import { bezpiecznyHtml } from '@/lib/skrzynka/html'
 import { ETYKIETY_KATEGORII } from '@/lib/skrzynka/widok'
-import { KATEGORIE_SPRAW, type JezykZwrotki, type Kategoria, type UstawieniaZwrotki, type WariantZwrotki } from '@/lib/skrzynka/typy'
+import { KATEGORIE_SPRAW, TRESCI_ZWROTKI, type JezykZwrotki, type TrescZwrotki, type Kategoria, type UstawieniaZwrotki, type WariantZwrotki } from '@/lib/skrzynka/typy'
 import type { ZmianaUstawien } from '@/lib/skrzynka/zmiana'
 import { trescZwrotki } from '@/lib/skrzynka/zwrotka'
 
-const WARIANTY: Record<WariantZwrotki, string> = { pelna: 'pełna', krotka: 'krótka', brak: 'bez zwrotki' }
-const POLA = [
-  { w: 'pelna', j: 'pl', nazwa: 'Pełna, po polsku' },
-  { w: 'pelna', j: 'en', nazwa: 'Pełna, po angielsku' },
-  { w: 'krotka', j: 'pl', nazwa: 'Krótka, po polsku' },
-  { w: 'krotka', j: 'en', nazwa: 'Krótka, po angielsku' },
-] as const
+const WARIANTY: Record<WariantZwrotki, string> = {
+  student: 'dla studenta', uczelnia: 'dla uczelni', promocja: 'prośba o promocję', ogolna: 'ogólna', brak: 'bez zwrotki',
+}
+const POLA = TRESCI_ZWROTKI.flatMap((w) => [
+  { w, j: 'pl' as const, nazwa: `${WARIANTY[w]}, po polsku` },
+  { w, j: 'en' as const, nazwa: `${WARIANTY[w]}, po angielsku` },
+])
 const JEZYKI: Record<JezykZwrotki, string> = { pl: 'polski', en: 'angielski', oba: 'oba języki' }
 
 /**
@@ -30,7 +30,7 @@ export function ZwrotkaSkrzynki({ z, stopka, stopkaHtml, zapisz, trwa }: {
   const [warianty, setWarianty] = useState(z.warianty)
   const [link, setLink] = useState(z.linkRodo)
   const [limit, setLimit] = useState(String(z.limitDzienny))
-  const [podglad, setPodglad] = useState<{ wariant: 'pelna' | 'krotka'; jezyk: JezykZwrotki }>({ wariant: 'pelna', jezyk: 'pl' })
+  const [podglad, setPodglad] = useState<{ wariant: TrescZwrotki; jezyk: JezykZwrotki }>({ wariant: 'student', jezyk: 'pl' })
 
   const zmienione =
     JSON.stringify([tresci, warianty, link.trim(), Number(limit)]) !== JSON.stringify([z.tresci, z.warianty, z.linkRodo, z.limitDzienny])
@@ -40,7 +40,7 @@ export function ZwrotkaSkrzynki({ z, stopka, stopkaHtml, zapisz, trwa }: {
   return (
     <div className="space-y-3">
       <p className="text-deck-muted">
-        Idzie raz, po pierwszej wiadomości od człowieka, w tym samym wątku. Nie dostają jej automaty, listy mailingowe, wysyłki w UDW ani nikt, kto dostał ją w ostatnich 7 dniach. Sprawa dalej czeka na odpowiedź.
+        Idzie raz, po pierwszej wiadomości od człowieka, w tym samym wątku. Nie dostają jej automaty, reklamy, listy mailingowe, maile do wielu osób albo z kontakt@ tylko w DW ani nikt, kto dostał ją w ostatnich 7 dniach. Sprawa dalej czeka na odpowiedź. Pusta linia zaczyna akapit, a **dwie gwiazdki** pogrubiają.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
         {POLA.map(({ w, j, nazwa }) => (
@@ -90,9 +90,12 @@ export function ZwrotkaSkrzynki({ z, stopka, stopkaHtml, zapisz, trwa }: {
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2 text-deck-muted">
           <span>Podgląd</span>
-          <select aria-label="Podgląd: wersja" value={podglad.wariant} onChange={(e) => setPodglad((p) => ({ ...p, wariant: e.target.value as 'pelna' | 'krotka' }))} className={pole}>
-            <option value="pelna">pełna</option>
-            <option value="krotka">krótka</option>
+          <select aria-label="Podgląd: wersja" value={podglad.wariant} onChange={(e) => setPodglad((p) => ({ ...p, wariant: e.target.value as TrescZwrotki }))} className={pole}>
+            {TRESCI_ZWROTKI.map((w) => (
+              <option key={w} value={w}>
+                {WARIANTY[w]}
+              </option>
+            ))}
           </select>
           <select aria-label="Podgląd: język" value={podglad.jezyk} onChange={(e) => setPodglad((p) => ({ ...p, jezyk: e.target.value as JezykZwrotki }))} className={pole}>
             {(Object.keys(JEZYKI) as JezykZwrotki[]).map((j) => (
