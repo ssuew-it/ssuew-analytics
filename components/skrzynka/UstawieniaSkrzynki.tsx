@@ -6,6 +6,7 @@ import { bezpiecznyHtml } from '@/lib/skrzynka/html'
 import { klientSkrzynki } from '@/lib/skrzynka/klient'
 import type { UstawieniaSkrzynki as Ustawienia } from '@/lib/skrzynka/typy'
 import type { ZmianaUstawien } from '@/lib/skrzynka/zmiana'
+import { KopiaCalosci } from './KopiaCalosci'
 import { DziennikDzialan } from './DziennikDzialan'
 import { KlasyfikacjaSkrzynki } from './KlasyfikacjaSkrzynki'
 import { PrzelacznikiSkrzynki } from './PrzelacznikiSkrzynki'
@@ -276,6 +277,14 @@ export function UstawieniaSkrzynki({ kalendarz = false, dysk = false, zmiany = f
             <a href="/api/skrzynka/dysk" className={`${przycisk} inline-flex`}>Połącz Dysk</a>
           </div>
         )}
+      </section>
+
+      <section aria-label="Kopia zapasowa" className="space-y-2">
+        <h3 className={naglowek}>Kopia zapasowa D.E.C.K.</h3>
+        <p className="text-deck-muted">
+          Raz w tygodniu D.E.C.K. zapisuje na Dysku kontakt@ jeden plik z Planerem, Orbitą, Dziennikiem, danymi Analityki i ustawieniami. Bez haseł, kodów dostępu i maili. Są w nim nazwiska członków, więc nie udostępniaj go dalej.
+        </p>
+        <KopiaCalosci przycisk={przycisk} />
       </section>
 
       <div className="space-y-2">

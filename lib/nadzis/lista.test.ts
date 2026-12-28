@@ -66,6 +66,14 @@ describe('zbierzNaDzis', () => {
     ])
   })
 
+  it('kopia zapasowa: ostrzeżenie dopiero, gdy ostatnia jest starsza niż 8 dni i próba się nie udała', () => {
+    const l = (kiedy: number | null, blad: string | null) => zbierzNaDzis(spokoj({ kopia: { kiedy, link: null, blad } })).map((p) => p.tytul)
+    expect(l(TERAZ - 7 * DZIEN, 'x')).toEqual([])
+    expect(l(null, null)).toEqual([])
+    expect(l(TERAZ - 9 * DZIEN, 'x')).toEqual(['Kopia zapasowa D.E.C.K. nie powstaje'])
+    expect(l(null, 'x')).toHaveLength(1)
+  })
+
   it('wyczerpany limit autozwrotek zgłasza się przez dobę', () => {
     const z = (limitZwrotek: number) => zbierzNaDzis(spokoj({
       skrzynka: { stan: 'polaczona', watchWygasa: TERAZ + 6 * DZIEN, ostatniaSynchronizacja: TERAZ, poTerminie: 0, sprawy: [], limitZwrotek },

@@ -140,6 +140,11 @@ export function urzadzeniaRef() {
   return bazaAdmin().collection('naDzisUrzadzenia')
 }
 
+/** Wynik ostatniej kopii zapasowej całości. Tylko serwer - reguła końcowa. */
+export function kopiaStanRef() {
+  return bazaAdmin().collection('kopia').doc('stan')
+}
+
 export function organizacjeRef() {
   return bazaAdmin().collection('skrzynkaOrganizacje')
 }

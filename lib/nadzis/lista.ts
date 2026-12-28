@@ -8,6 +8,7 @@ import type { Zadanie } from '@/lib/orbita/typy'
 import { kolizjeWMiesiacu } from '@/lib/planer/kolizje'
 import { adresMiesiaca } from '@/lib/planer/semestry'
 import { dniMiedzy, naIso, porownajDaty, przesunDate, zIso, type Data } from '@/lib/planer/trwanie'
+import type { StanKopii } from '@/lib/kopia/kopia'
 import type { SygnalySkrzynki } from '@/lib/skrzynka/sygnaly'
 import type { LicznikiSkrzynki } from '@/lib/skrzynka/typy'
 import { buildAlerts } from '@/lib/stats'
@@ -52,6 +53,7 @@ export interface ZrodlaNaDzis {
   dziennik: Ksiega | null
   orbita: Zadanie[] | null
   strony: WynikStrony[] | null
+  kopia?: StanKopii | null
 }
 
 const DZIEN_MS = 86_400_000
@@ -62,6 +64,8 @@ const PROG_SYNCHRONIZACJI_MS = 2 * DZIEN_MS
 const DNI_PILNE = 3
 const DNI_BLISKIE = 7
 const DNI_KOLIZJI = 14
+/** Kopia powstaje co tydzień; dzień zwłoki to jeszcze jedna próba, dalej coś nie działa. */
+const PROG_KOPII_MS = 8 * DZIEN_MS
 
 const dwie = (n: number) => String(n).padStart(2, '0')
 const krotka = (d: Data) => `${dwie(d.dzien)}.${dwie(d.miesiac)}`
@@ -83,6 +87,9 @@ function system(z: ZrodlaNaDzis): PozycjaNaDzis[] {
   }
   if (s?.limitZwrotek && s.limitZwrotek > z.teraz - DZIEN_MS) {
     dodaj(`zwrotki:${naIso(z.dzis)}`, 'Skończył się dzienny limit autozwrotek', 'sprawdź w Skrzynce, czy to nie fala spamu', '/skrzynka?ustawienia=1')
+  }
+  if (z.kopia?.blad && (z.kopia.kiedy ?? 0) < z.teraz - PROG_KOPII_MS) {
+    dodaj(`kopia:${z.kopia.kiedy ?? 0}`, 'Kopia zapasowa D.E.C.K. nie powstaje', z.kopia.blad, '/skrzynka?ustawienia=1')
   }
   const nieodczytane = [
     ...z.arkusz.zawiodly,

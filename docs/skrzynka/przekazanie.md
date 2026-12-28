@@ -40,6 +40,8 @@ Nie klikaj „Rozłącz” przy zwykłej zmianie osób. Rozłączenie z usuwanie
 
 **Trzeba natychmiast zatrzymać wszystko.** Ustawienia → Przełączniki: włącz tryb próbny. System dalej liczy sprawy, ale niczego nie zmienia w Gmailu i niczego sam nie wysyła.
 
+**Zniknęły dane Planera, Dziennika albo Orbity.** Na Dysku kontakt@ są cotygodniowe pliki `deck-kopia-RRRR-MM-DD.json`. Jak z nich odtworzyć bazę, opisuje README, część „Kopia zapasowa całości”.
+
 ## Jak długo trzymamy dane
 
 - Sprawa bez ruchu od 24 miesięcy znika z D.E.C.K., razem z osobą, która nie ma innych spraw. Mail zostaje w Gmailu.

@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "gas": "node scripts/gas.mjs",
-    "gemini": "node scripts/gemini.mjs"
+    "gemini": "node scripts/gemini.mjs",
+    "kopia": "node scripts/przywroc-kopie.mjs"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",

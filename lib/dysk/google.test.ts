@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { BladDysku, LIMIT_EKSPORTU, zapiszNaDysku } from '@/lib/dysk/google'
+import { BladDysku, LIMIT_EKSPORTU, zapiszNaDysku, zapiszPlikNaDysku } from '@/lib/dysk/google'
 
 const fetchMock = vi.fn()
 beforeEach(() => {
@@ -32,6 +32,14 @@ describe('zapiszNaDysku', () => {
     expect(cialo).toContain('"name":"Dziennik Stratega - stan na 19.11.2026"')
     expect(cialo).toContain('Content-Type: text/html; charset=UTF-8')
     expect(cialo).toContain('<p>ż</p>')
+  })
+
+  it('plik JSON idzie bez konwersji', async () => {
+    fetchMock.mockResolvedValue(odp(200, { id: 'f2' }))
+    expect(await zapiszPlikNaDysku('d', 'kopia.json', '{"a":1}')).toEqual({ id: 'f2', link: 'https://drive.google.com/open?id=f2' })
+    const cialo = String(fetchMock.mock.calls[0][1].body)
+    expect(cialo).toContain('"mimeType":"application/json"')
+    expect(cialo).toContain('Content-Type: application/json; charset=UTF-8\r\n\r\n{"a":1}')
   })
 
   it('mapuje błędy Google', async () => {

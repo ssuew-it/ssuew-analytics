@@ -104,6 +104,14 @@ Skrzynka 4, etapy E5, E6 i E8.
 - **Przypomnienia (E6)** w „Na dziś” i porannym mailu: zwroty, uczelnia czekająca od poprzedniego dnia roboczego, cisza przez 5 dni roboczych po przekazaniu i liczba spraw, w których od tygodnia czekamy na odpowiedź (`lib/skrzynka/sygnaly.ts`).
 - **Instrukcja i przekazanie (E8)**: `/skrzynka/instrukcja` dla zarządu, `docs/skrzynka/przekazanie.md` dla następnej kadencji. Cron usuwa z D.E.C.K. sprawy bez ruchu od 24 miesięcy, a maili w Gmailu nie rusza.
 
+## Kopia zapasowa całości
+
+Zadanie `/api/kopia/cron` (codziennie 4:00 UTC) raz w tygodniu zapisuje na Dysku kontakt@ plik `deck-kopia-RRRR-MM-DD.json`; nieudaną próbę ponawia następnego dnia, a po 8 dniach bez kopii ostrzega w „Na dziś”. Ręcznie: Skrzynka → Ustawienia → **Zrób kopię teraz** albo **Pobierz plik**. Dysk musi być połączony.
+
+W pliku są: semestry Planera z wydarzeniami, propozycjami i komentarzami, Dziennik, Orbita, notatki asystenta, sprawozdania, lista stron, ustawienia i organizacje Skrzynki oraz zakładki arkusza. Celowo nie ma: tokenów i kluczy, kodów dostępu, spraw i kontaktów Skrzynki (są w Gmailu), rozmów z asystentem. Listę trzyma `lib/kopia/zbierz.ts` - **nową kolekcję trzeba tam dopisać**. Plik zawiera nazwiska członków, starych kopii D.E.C.K. nie usuwa.
+
+Odtwarzanie bazy: `npm run kopia -- <plik>` tylko porównuje, `--brakujace` dopisuje brakujące dokumenty, `--nadpisz` cofa też zmienione. Wymaga `FIREBASE_SERVICE_ACCOUNT` w środowisku. Arkusz najłatwiej cofnąć w Arkuszach Google (Plik → Historia zmian), kopia jest na wypadek utraty całego pliku.
+
 ## Planer: semestry
 
 Każdy miesiąc należy do jednego semestru: zimowy to październik-luty, letni marzec-wrzesień (razem z wakacjami). W nagłówku Planera wybiera się semestr - od pierwszego (`2026Z`) do dwóch następnych po bieżącym - a strzałki miesięcy przechodzą przez granicę semestru. Adres: `/planer?semestr=2026L&miesiac=2027-07`. Wydarzenia mieszkają w `semestry/{id}`; Sesję Operacyjną włącza się osobno w każdym semestrze. Kokpit i asystent widzą bieżący semestr razem z następnym.

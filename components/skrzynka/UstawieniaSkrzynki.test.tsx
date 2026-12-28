@@ -15,6 +15,8 @@ vi.mock('@/lib/skrzynka/klient', () => ({
     zgodnosc: (...a: unknown[]) => klient.zgodnosc(...a),
   },
 }))
+// Kopia ma własny test i własne zapytanie przy wejściu.
+vi.mock('@/components/skrzynka/KopiaCalosci', () => ({ KopiaCalosci: () => null }))
 
 const U = {
   stopka: '-- \nSamorząd', pomijaneAdresy: ['news@sklep.pl'], pomijaneDomeny: ['reklama.pl'],

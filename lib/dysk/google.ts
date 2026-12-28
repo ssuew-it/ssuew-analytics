@@ -1,4 +1,4 @@
-/** Kopie Dziennika na Dysku kontakt@ - jedno żądanie multipart z konwersją HTML do dokumentu Google. */
+/** Kopie na Dysku kontakt@ - jedno żądanie multipart: HTML zamieniany na dokument Google albo plik JSON bez zmian. */
 const ADRES = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink'
 
 /** Drive przyjmuje multipart do 5 MB; zostawiamy zapas na metadane. */
@@ -23,18 +23,26 @@ function rodzajBledu(status: number, tresc: string): RodzajBleduDysku {
   return 'google'
 }
 
-export async function zapiszNaDysku(dostep: string, nazwa: string, html: string): Promise<{ id: string; link: string }> {
-  if (Buffer.byteLength(html, 'utf8') > LIMIT_EKSPORTU) throw new BladDysku('za-duzy', 'Księga przekracza 4 MB')
+/** Strona HTML jako dokument Google. */
+export const zapiszNaDysku = (dostep: string, nazwa: string, html: string) =>
+  wyslij(dostep, nazwa, html, 'text/html', 'application/vnd.google-apps.document')
+
+/** Plik JSON bez konwersji. */
+export const zapiszPlikNaDysku = (dostep: string, nazwa: string, json: string) =>
+  wyslij(dostep, nazwa, json, 'application/json', 'application/json')
+
+async function wyslij(dostep: string, nazwa: string, tresc: string, typ: string, typNaDysku: string): Promise<{ id: string; link: string }> {
+  if (Buffer.byteLength(tresc, 'utf8') > LIMIT_EKSPORTU) throw new BladDysku('za-duzy', `Plik „${nazwa}” przekracza 4 MB`)
   const granica = `deck-${crypto.randomUUID()}`
   const cialo = [
     `--${granica}`,
     'Content-Type: application/json; charset=UTF-8',
     '',
-    JSON.stringify({ name: nazwa, mimeType: 'application/vnd.google-apps.document' }),
+    JSON.stringify({ name: nazwa, mimeType: typNaDysku }),
     `--${granica}`,
-    'Content-Type: text/html; charset=UTF-8',
+    `Content-Type: ${typ}; charset=UTF-8`,
     '',
-    html,
+    tresc,
     `--${granica}--`,
     '',
   ].join('\r\n')
@@ -45,10 +53,10 @@ export async function zapiszNaDysku(dostep: string, nazwa: string, html: string)
     cache: 'no-store',
   })
   if (!res.ok) {
-    const tresc = await res.text().catch(() => '')
-    throw new BladDysku(rodzajBledu(res.status, tresc), `Google Drive ${res.status}: ${tresc.slice(0, 300)}`)
+    const odmowa = await res.text().catch(() => '')
+    throw new BladDysku(rodzajBledu(res.status, odmowa), `Google Drive ${res.status}: ${odmowa.slice(0, 300)}`)
   }
   const d = (await res.json().catch(() => ({}))) as { id?: string; webViewLink?: string }
   if (!d.id) throw new BladDysku('google', 'Google Drive nie zwrócił identyfikatora pliku')
-  return { id: d.id, link: d.webViewLink ?? `https://docs.google.com/document/d/${d.id}/edit` }
+  return { id: d.id, link: d.webViewLink ?? `https://drive.google.com/open?id=${d.id}` }
 }
