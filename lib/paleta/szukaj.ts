@@ -29,6 +29,8 @@ const EKRANY: (WpisPalety & { tylkoWlasciciel?: true; slowa?: string })[] = [
   { tytul: 'Skrzynka w liczbach', opis: 'ekran', link: '/skrzynka/statystyki', slowa: 'statystyki mail kontakt sla czas odpowiedzi' },
   { tytul: 'Jak pracujemy z kontakt@', opis: 'instrukcja', link: '/skrzynka/instrukcja', slowa: 'skrzynka mail pomoc zarzad' },
   { tytul: 'Strony', opis: 'ekran', link: '/strony', slowa: 'search console google', tylkoWlasciciel: true },
+  { tytul: 'Zespół IT', opis: 'ekran', link: '/it', slowa: 'github pr pull request galezie repozytoria dokumentacja', tylkoWlasciciel: true },
+  { tytul: 'Jak pracuje Zespół IT', opis: 'zasady', link: '/it/zasady', slowa: 'github instrukcja pomoc', tylkoWlasciciel: true },
   { tytul: 'Mapa Samorządu', opis: 'ekran', link: '/mapa', slowa: 'konstelacja', tylkoWlasciciel: true },
   { tytul: 'Raport tygodnia', opis: 'ekran', link: '/raport', slowa: 'podsumowanie', tylkoWlasciciel: true },
   { tytul: 'Sprawozdanie', opis: 'semestr albo rok', link: '/sprawozdanie', slowa: 'podsumowanie kadencja szkic', tylkoWlasciciel: true },

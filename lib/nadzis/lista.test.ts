@@ -43,6 +43,13 @@ describe('zbierzNaDzis', () => {
     expect(zbierzNaDzis(spokoj())).toEqual([])
   })
 
+  it('IT: sprawy z GitHuba, brak odczytu zgłoszony, niepodłączone milczy', () => {
+    const repo = { nazwa: 'crmp', url: 'u', strona: null, glowna: 'main', zmiana: TERAZ, testy: 'blad' as const, pr: [], galezie: [], uciete: false }
+    expect(zbierzNaDzis(spokoj({ it: [repo] }))).toMatchObject([{ id: `it:testy:crmp:${TERAZ}`, obszar: 'it', pilnosc: 'pilne', link: '/it' }])
+    expect(zbierzNaDzis(spokoj({ it: null }))[0].tytul).toContain('IT')
+    expect(zbierzNaDzis(spokoj({ it: undefined }))).toEqual([])
+  })
+
   it('sprawy skrzynki po terminie osobno, nadwyżka jednym wierszem', () => {
     const l = zbierzNaDzis(spokoj({
       skrzynka: { stan: 'polaczona', watchWygasa: TERAZ + 6 * DZIEN, ostatniaSynchronizacja: TERAZ, poTerminie: 4, sprawy: [{ id: 's1', temat: 'Dyplom', organizacja: 'uew.pl', oczekujeOd: TERAZ - 5 * DZIEN }] },
@@ -67,7 +74,7 @@ describe('zbierzNaDzis', () => {
   })
 
   it('kopia zapasowa: ostrzeżenie dopiero, gdy ostatnia jest starsza niż 8 dni i próba się nie udała', () => {
-    const l = (kiedy: number | null, blad: string | null) => zbierzNaDzis(spokoj({ kopia: { kiedy, link: null, blad } })).map((p) => p.tytul)
+    const l = (kiedy: number | null, blad: string | null) => zbierzNaDzis(spokoj({ kopia: { kiedy, link: null, folder: null, blad } })).map((p) => p.tytul)
     expect(l(TERAZ - 7 * DZIEN, 'x')).toEqual([])
     expect(l(null, null)).toEqual([])
     expect(l(TERAZ - 9 * DZIEN, 'x')).toEqual(['Kopia zapasowa D.E.C.K. nie powstaje'])

@@ -8,13 +8,14 @@ import type { Zadanie } from '@/lib/orbita/typy'
 import { kolizjeWMiesiacu } from '@/lib/planer/kolizje'
 import { adresMiesiaca } from '@/lib/planer/semestry'
 import { dniMiedzy, naIso, porownajDaty, przesunDate, zIso, type Data } from '@/lib/planer/trwanie'
+import { sprawyIt, type RepoIt } from '@/lib/it/model'
 import type { StanKopii } from '@/lib/kopia/kopia'
 import type { SygnalySkrzynki } from '@/lib/skrzynka/sygnaly'
 import type { LicznikiSkrzynki } from '@/lib/skrzynka/typy'
 import { buildAlerts } from '@/lib/stats'
 import type { WynikStrony } from '@/lib/strony/model'
 
-export type ObszarNaDzis = 'system' | 'skrzynka' | 'orbita' | 'dziennik' | 'planer' | 'analityka' | 'strony'
+export type ObszarNaDzis = 'system' | 'skrzynka' | 'orbita' | 'dziennik' | 'planer' | 'analityka' | 'strony' | 'it'
 export type Pilnosc = 'pilne' | 'dzis' | 'wkrotce'
 
 /** Jedna rzecz do zrobienia na liście „Na dziś”. */
@@ -54,6 +55,8 @@ export interface ZrodlaNaDzis {
   orbita: Zadanie[] | null
   strony: WynikStrony[] | null
   kopia?: StanKopii | null
+  /** `undefined` - GitHub niepodłączony. */
+  it?: RepoIt[] | null
 }
 
 const DZIEN_MS = 86_400_000
@@ -98,6 +101,7 @@ function system(z: ZrodlaNaDzis): PozycjaNaDzis[] {
     ...(z.dziennik ? [] : ['Dziennik']),
     ...(z.orbita ? [] : ['Orbita']),
     ...(z.strony ? [] : ['Strony']),
+    ...(z.it === null ? ['Zespół IT (GitHub)'] : []),
   ]
   if (nieodczytane.length) {
     dodaj(`odczyt:${naIso(z.dzis)}`, `Nie udało się odczytać: ${nieodczytane.join(', ')}`, 'lista może być niepełna - odśwież za chwilę', '/')
@@ -289,11 +293,14 @@ function strony(z: ZrodlaNaDzis): PozycjaNaDzis[] {
   })
 }
 
+const it = (z: ZrodlaNaDzis): PozycjaNaDzis[] =>
+  sprawyIt(z.it ?? [], z.teraz).map(({ id, pilnosc, tytul, szczegol }) => ({ id: `it:${id}`, obszar: 'it', pilnosc, tytul, szczegol, link: '/it' }))
+
 const KOLEJNOSC: Record<Pilnosc, number> = { pilne: 0, dzis: 1, wkrotce: 2 }
 
 /** Wszystko, co dziś wymaga reakcji, ze wszystkich modułów. Czysta funkcja - bez „zrobione” i „odłóż”. */
 export function zbierzNaDzis(z: ZrodlaNaDzis): PozycjaNaDzis[] {
-  return [system, skrzynka, orbita, dziennik, planer, analityka, strony]
+  return [system, skrzynka, orbita, dziennik, planer, analityka, strony, it]
     .flatMap((f) => f(z))
     .sort((a, b) => KOLEJNOSC[a.pilnosc] - KOLEJNOSC[b.pilnosc])
 }

@@ -106,7 +106,7 @@ Skrzynka 4, etapy E5, E6 i E8.
 
 ## Kopia zapasowa całości
 
-Zadanie `/api/kopia/cron` (codziennie 4:00 UTC) raz w tygodniu zapisuje na Dysku kontakt@ plik `deck-kopia-RRRR-MM-DD.json`; nieudaną próbę ponawia następnego dnia, a po 8 dniach bez kopii ostrzega w „Na dziś”. Ręcznie: Skrzynka → Ustawienia → **Zrób kopię teraz** albo **Pobierz plik**. Dysk musi być połączony.
+Zadanie `/api/kopia/cron` (codziennie 4:00 UTC) raz w tygodniu zapisuje na Dysku kontakt@ plik `deck-kopia-RRRR-MM-DD.json`; nieudaną próbę ponawia następnego dnia, a po 8 dniach bez kopii ostrzega w „Na dziś”. Ręcznie: Skrzynka → Ustawienia → **Zrób kopię teraz** albo **Pobierz plik**. Dysk musi być połączony. Pliki trafiają do folderu **DECK - kopie**, który D.E.C.K. zakłada sam i pamięta po identyfikatorze, więc można go przenieść w dowolne miejsce Dysku.
 
 W pliku są: semestry Planera z wydarzeniami, propozycjami i komentarzami, Dziennik, Orbita, notatki asystenta, sprawozdania, lista stron, ustawienia i organizacje Skrzynki oraz zakładki arkusza. Celowo nie ma: tokenów i kluczy, kodów dostępu, spraw i kontaktów Skrzynki (są w Gmailu), rozmów z asystentem. Listę trzyma `lib/kopia/zbierz.ts` - **nową kolekcję trzeba tam dopisać**. Plik zawiera nazwiska członków, starych kopii D.E.C.K. nie usuwa.
 
@@ -156,6 +156,14 @@ Jednorazowo:
 1. `deck-samorzad` → APIs & Services → Library: włącz **Google Calendar API**.
 2. OAuth consent screen: dodaj zakres `calendar.events` (sam kalendarz i jego udostępnienie zostają nietknięte).
 3. D.E.C.K. jako kontakt@ → Skrzynka → Ustawienia → **Połącz kalendarz**. Ten sam adres powrotu co skrzynka; zgoda dokłada kalendarz do zgody Gmaila (`include_granted_scopes`), skrzynka nie łączy się od nowa. Zgoda bez uprawnień Gmaila jest odrzucana, żeby skrzynka nie straciła dostępu.
+
+## Zespół IT
+
+Strona `/it` (tylko właściciel) pokazuje stan organizacji `ssuew-it`: PR-y do sprawdzenia, gałęzie z pracą bez PR, wyniki testów i skróty do dokumentacji. `/it/zasady` to jedna strona zasad do wydruku.
+
+- „Na dziś” i poranny mail przypominają o PR czekającym 2 dni, PR zatwierdzonym, a niescalonym, gałęzi bez PR od 7 dni i nieudanych kontrolach (testy, wdrożenie) na gałęzi głównej.
+- Dane daje jedno zapytanie GraphQL (`lib/it/dane.ts`), pamiętane 5 minut. Wymaga `GITHUB_ODCZYT`: fine-grained token z dostępem **Public repositories** i bez innych uprawnień. D.E.C.K. niczego na GitHubie nie zmienia.
+- Skróty do dokumentacji trzyma `lib/it/dokumentacja.ts`, zasady `lib/it/zasady.ts`. Nowe repozytorium pojawia się samo, skróty trzeba dopisać.
 
 ## Dziennik Stratega
 

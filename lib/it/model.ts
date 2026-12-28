@@ -1,0 +1,152 @@
+export type Testy = 'ok' | 'blad' | 'trwa' | null
+export type StanPr = 'szkic' | 'czeka' | 'poprawki' | 'zatwierdzony'
+
+export interface PrIt {
+  nr: number
+  tytul: string
+  url: string
+  autor: string
+  od: number
+  stan: StanPr
+  testy: Testy
+}
+
+export interface GalazIt {
+  nazwa: string
+  url: string
+  autor: string
+  /** Ostatni commit. */
+  ostatni: number
+  /** Commity, których nie ma na gałęzi głównej; `null` - GitHub nie umiał porównać. */
+  wlasne: number | null
+  maPr: boolean
+}
+
+export interface RepoIt {
+  nazwa: string
+  url: string
+  strona: string | null
+  /** `main` albo `master`. */
+  glowna: string
+  /** Ostatni commit na gałęzi głównej. */
+  zmiana: number
+  /** Zbiorczy wynik kontroli GitHuba na gałęzi głównej: testy (gdzie są) i wdrożenie na Vercelu. */
+  testy: Testy
+  pr: PrIt[]
+  galezie: GalazIt[]
+  /** Gałęzi jest więcej, niż pobieramy. */
+  uciete: boolean
+}
+
+export interface SprawaIt {
+  id: string
+  pilnosc: 'pilne' | 'dzis' | 'wkrotce'
+  tytul: string
+  szczegol: string
+  url: string
+}
+
+const DZIEN_MS = 86_400_000
+/** Zasady zespołu - te same liczby stoją w `lib/it/zasady.ts`. */
+export const DNI_NA_SPRAWDZENIE = 2
+export const DNI_BEZ_RUCHU = 7
+
+export const ileDni = (od: number, teraz: number) => Math.max(0, Math.floor((teraz - od) / DZIEN_MS))
+const dni = (n: number) => (n === 1 ? '1 dzień' : `${n} dni`)
+
+/** Praca, która utknęła: ma własne commity, a nikt nie otworzył PR. */
+export const bezPr = (g: GalazIt) => !g.maPr && (g.wlasne ?? 0) > 0
+
+const KOLEJNOSC = { pilne: 0, dzis: 1, wkrotce: 2 }
+
+/** Co w repozytoriach czeka na reakcję. Zasila ekran IT i „Na dziś”. */
+export function sprawyIt(repozytoria: RepoIt[], teraz: number): SprawaIt[] {
+  return repozytoria
+    .flatMap((r) => {
+      const wynik: SprawaIt[] = []
+      if (r.testy === 'blad') {
+        wynik.push({ id: `testy:${r.nazwa}:${r.zmiana}`, pilnosc: 'pilne', tytul: `${r.nazwa}: kontrole nie przechodzą na ${r.glowna}`, szczegol: 'napraw albo cofnij ostatnią zmianę', url: `${r.url}/commits/${r.glowna}` })
+      }
+      for (const p of r.pr) {
+        const wiek = ileDni(p.od, teraz)
+        // Stan w id: odhaczony PR wraca, gdy zmieni się to, co trzeba z nim zrobić.
+        const wspolne = { id: `pr:${r.nazwa}:${p.nr}:${p.stan}`, szczegol: `#${p.nr} · ${p.autor} · czeka ${dni(wiek)}`, url: p.url }
+        if (p.stan === 'zatwierdzony') wynik.push({ ...wspolne, pilnosc: 'dzis', tytul: `Scal PR w ${r.nazwa}: ${p.tytul}` })
+        else if (p.stan === 'czeka' && wiek >= DNI_NA_SPRAWDZENIE) wynik.push({ ...wspolne, pilnosc: 'dzis', tytul: `Sprawdź PR w ${r.nazwa}: ${p.tytul}` })
+        else if (p.stan === 'poprawki' && wiek >= DNI_BEZ_RUCHU) wynik.push({ ...wspolne, pilnosc: 'wkrotce', tytul: `PR w ${r.nazwa} czeka na poprawki: ${p.tytul}` })
+      }
+      for (const g of r.galezie) {
+        const wiek = ileDni(g.ostatni, teraz)
+        if (!bezPr(g) || wiek < DNI_BEZ_RUCHU) continue
+        wynik.push({ id: `galaz:${r.nazwa}:${g.nazwa}:${g.ostatni}`, pilnosc: 'wkrotce', tytul: `Gałąź bez PR w ${r.nazwa}: ${g.nazwa}`, szczegol: `${g.autor} · ostatni commit ${dni(wiek)} temu`, url: g.url })
+      }
+      return wynik
+    })
+    .sort((a, b) => KOLEJNOSC[a.pilnosc] - KOLEJNOSC[b.pilnosc])
+}
+
+type Zbiorczy = { statusCheckRollup: { state: string } | null } | null
+/** Kształt odpowiedzi GraphQL - patrz `ZAPYTANIE` w `lib/it/dane.ts`. */
+export interface SuroweRepo {
+  name: string
+  url: string
+  homepageUrl: string | null
+  isArchived: boolean
+  pushedAt: string
+  defaultBranchRef: { name: string; target: (Zbiorczy & { committedDate?: string }) | null } | null
+  pullRequests: {
+    nodes: {
+      number: number; title: string; url: string; createdAt: string; isDraft: boolean; reviewDecision: string | null
+      author: { login: string } | null
+      commits: { nodes: { commit: Zbiorczy }[] }
+    }[]
+  }
+  refs: {
+    totalCount: number
+    nodes: {
+      name: string
+      target: { committedDate: string; author: { name: string | null; user: { login: string } | null } | null }
+      associatedPullRequests: { totalCount: number }
+      compare: { behindBy: number } | null
+    }[]
+  } | null
+}
+
+function testy(c: Zbiorczy | undefined): Testy {
+  const s = c?.statusCheckRollup?.state
+  if (!s) return null
+  return s === 'SUCCESS' ? 'ok' : s === 'FAILURE' || s === 'ERROR' ? 'blad' : 'trwa'
+}
+
+const stanPr = (szkic: boolean, decyzja: string | null): StanPr =>
+  szkic ? 'szkic' : decyzja === 'APPROVED' ? 'zatwierdzony' : decyzja === 'CHANGES_REQUESTED' ? 'poprawki' : 'czeka'
+
+const adresGalezi = (repo: string, nazwa: string) => `${repo}/tree/${nazwa.split('/').map(encodeURIComponent).join('/')}`
+
+export function naRepozytoria(surowe: SuroweRepo[]): RepoIt[] {
+  return surowe.filter((r) => !r.isArchived).map((r) => {
+    const glowna = r.defaultBranchRef?.name ?? 'main'
+    const refs = r.refs?.nodes ?? []
+    return {
+      nazwa: r.name,
+      url: r.url,
+      strona: r.homepageUrl || null,
+      glowna,
+      zmiana: Date.parse(r.defaultBranchRef?.target?.committedDate ?? r.pushedAt),
+      testy: testy(r.defaultBranchRef?.target),
+      pr: r.pullRequests.nodes.map((p) => ({
+        nr: p.number, tytul: p.title, url: p.url, autor: p.author?.login ?? 'nieznany', od: Date.parse(p.createdAt),
+        stan: stanPr(p.isDraft, p.reviewDecision), testy: testy(p.commits.nodes[0]?.commit),
+      })),
+      galezie: refs.filter((g) => g.name !== glowna).map((g) => ({
+        nazwa: g.name,
+        url: adresGalezi(r.url, g.name),
+        autor: g.target.author?.user?.login ?? g.target.author?.name ?? 'nieznany',
+        ostatni: Date.parse(g.target.committedDate),
+        wlasne: g.compare?.behindBy ?? null,
+        maPr: g.associatedPullRequests.totalCount > 0,
+      })),
+      uciete: (r.refs?.totalCount ?? 0) > refs.length,
+    }
+  })
+}

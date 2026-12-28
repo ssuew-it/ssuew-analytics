@@ -1,0 +1,43 @@
+import { Suspense } from 'react'
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { PanelIt, SzkieletIt } from '@/components/it/PanelIt'
+import { PodlaczGithub } from '@/components/it/PodlaczGithub'
+import { NaglowekEkranu } from '@/components/ui/NaglowekEkranu'
+import { ktoNaStronie } from '@/lib/auth/naStronie'
+import { czytajRepozytoria, itPodlaczone } from '@/lib/it/dane'
+import { ORGANIZACJA } from '@/lib/it/dokumentacja'
+
+const CHIP = 'inline-flex min-h-9 items-center rounded-md border border-white/10 px-3 text-[12px] text-deck-muted transition hover:border-deck-accent/40 hover:text-deck-text'
+
+export default async function ItPage() {
+  const kto = await ktoNaStronie()
+  if (!kto) redirect('/login')
+  if (kto.rola !== 'owner') redirect('/')
+  return (
+    <main className="mx-auto w-full max-w-[1360px] p-[clamp(16px,2.4vw,34px)]">
+      <NaglowekEkranu tytul="Zespół IT" opis="Co czeka na sprawdzenie, co utknęło na gałęziach i gdzie jest dokumentacja.">
+        <div className="flex flex-wrap gap-2">
+          <Link href="/it/zasady" className={CHIP}>Jak pracujemy</Link>
+          <a href={`https://github.com/${ORGANIZACJA}`} target="_blank" rel="noopener noreferrer" className={CHIP}>Otwórz GitHub</a>
+        </div>
+      </NaglowekEkranu>
+      {itPodlaczone() ? (
+        <Suspense fallback={<SzkieletIt />}>
+          <Dane />
+        </Suspense>
+      ) : (
+        <PodlaczGithub />
+      )}
+    </main>
+  )
+}
+
+async function Dane() {
+  const repozytoria = await czytajRepozytoria().catch((e) => {
+    console.error('[it] ekran:', e)
+    return null
+  })
+  if (!repozytoria) return <p role="alert" className="text-[12.5px] text-deck-danger">GitHub nie odpowiedział - odśwież za chwilę. Jeśli to się powtarza, token GITHUB_ODCZYT mógł wygasnąć.</p>
+  return <PanelIt repozytoria={repozytoria} teraz={new Date().getTime()} />
+}
