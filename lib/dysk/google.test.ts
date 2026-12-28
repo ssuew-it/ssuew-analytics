@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { BladDysku, LIMIT_EKSPORTU, zapiszNaDysku, zapiszPlikNaDysku } from '@/lib/dysk/google'
+import { BladDysku, LIMIT_EKSPORTU, folderNaDysku, zapiszNaDysku, zapiszPlikNaDysku } from '@/lib/dysk/google'
 
 const fetchMock = vi.fn()
 beforeEach(() => {
@@ -60,5 +60,42 @@ describe('zapiszNaDysku', () => {
 
   it('limit liczy bajty, nie znaki', async () => {
     expect(await rodzaj(zapiszNaDysku('d', 'n', 'ż'.repeat(LIMIT_EKSPORTU / 2 + 1)))).toBe('za-duzy')
+  })
+})
+
+describe('folderNaDysku', () => {
+  const FOLDER = { id: 'k1', webViewLink: 'https://drive/k1', trashed: false }
+
+  it('zapamiętany folder zostaje, także po przeniesieniu', async () => {
+    fetchMock.mockResolvedValue(odp(200, FOLDER))
+    expect(await folderNaDysku('d', 'DECK - kopie', 'k1')).toEqual({ id: 'k1', link: 'https://drive/k1' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toContain('/files/k1?')
+    // Folder może trafić na dysk współdzielony.
+    expect(fetchMock.mock.calls[0][0]).toContain('supportsAllDrives=true')
+  })
+
+  it('bez zapamiętanego, usunięty albo w koszu - zakłada nowy', async () => {
+    fetchMock.mockImplementation(async () => odp(200, { ...FOLDER, id: 'k2' }))
+    expect((await folderNaDysku('d', 'DECK - kopie', null)).id).toBe('k2')
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST')
+    expect(String(fetchMock.mock.calls[0][1].body)).toContain('application/vnd.google-apps.folder')
+    fetchMock.mockResolvedValueOnce(odp(404, 'notFound'))
+    expect((await folderNaDysku('d', 'DECK - kopie', 'k1')).id).toBe('k2')
+    fetchMock.mockResolvedValueOnce(odp(200, { ...FOLDER, trashed: true }))
+    expect((await folderNaDysku('d', 'DECK - kopie', 'k1')).id).toBe('k2')
+  })
+
+  it('awaria Google nie zakłada drugiego folderu', async () => {
+    fetchMock.mockResolvedValue(odp(500, 'backendError'))
+    expect(await rodzaj(folderNaDysku('d', 'DECK - kopie', 'k1'))).toBe('google')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('plik trafia do wskazanego folderu', async () => {
+    fetchMock.mockResolvedValue(odp(200, { id: 'f' }))
+    await zapiszPlikNaDysku('d', 'kopia.json', '{}', 'k1')
+    expect(String(fetchMock.mock.calls[0][1].body)).toContain('"parents":["k1"]')
+    expect(fetchMock.mock.calls[0][0]).toContain('supportsAllDrives=true')
   })
 })

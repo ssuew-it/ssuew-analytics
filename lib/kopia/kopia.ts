@@ -1,5 +1,5 @@
 import { dzisWarszawa } from '@/lib/czas'
-import { BladDysku, zapiszPlikNaDysku, type RodzajBleduDysku } from '@/lib/dysk/google'
+import { BladDysku, folderNaDysku, zapiszPlikNaDysku, type RodzajBleduDysku } from '@/lib/dysk/google'
 import { bazaAdmin, kopiaStanRef } from '@/lib/firebase/admin'
 import { czytajStan } from '@/lib/skrzynka/dane'
 import { naIso } from '@/lib/planer/trwanie'
@@ -10,11 +10,14 @@ import { zbierzKopie } from './zbierz'
 const DZIEN_MS = 86_400_000
 /** Zadanie rusza codziennie, a kopię robi co tydzień - nieudaną ponawia następnego dnia. */
 const CO_ILE_MS = 6.5 * DZIEN_MS
+const FOLDER = 'DECK - kopie'
 
 export interface StanKopii {
   /** Ostatnia udana. */
   kiedy: number | null
   link: string | null
+  /** Folder z kopiami - można go przenieść na Dysku w dowolne miejsce. */
+  folder: string | null
   /** Czemu nie powiodła się ostatnia próba; `null` - powiodła się. */
   blad: string | null
 }
@@ -33,6 +36,7 @@ export async function czytajStanKopii(): Promise<StanKopii> {
   return {
     kiedy: typeof d?.kiedy === 'number' ? d.kiedy : null,
     link: typeof d?.link === 'string' ? d.link : null,
+    folder: typeof d?.folder === 'string' ? d.folder : null,
     blad: typeof d?.blad === 'string' ? d.blad : null,
   }
 }
@@ -44,7 +48,12 @@ async function wyslij(teraz: Date): Promise<{ link: string } | { blad: string }>
     const stan = await czytajStan()
     if (!stan?.polaczona || !stan.dysk) return { blad: KOMUNIKATY['brak-dysku'] }
     const tresc = JSON.stringify(await zbierzKopie(bazaAdmin(), teraz))
-    const { link } = await zapiszPlikNaDysku(await odswiezDostep(odszyfruj(stan.token)), nazwaKopii(teraz), tresc)
+    const dostep = await odswiezDostep(odszyfruj(stan.token))
+    const zapisany = (await kopiaStanRef().get()).data()?.folderId
+    const folder = await folderNaDysku(dostep, FOLDER, typeof zapisany === 'string' ? zapisany : null)
+    // Przed wysłaniem pliku: gdy on się nie uda, następna próba nie założy drugiego folderu.
+    await kopiaStanRef().set({ folderId: folder.id, folder: folder.link }, { merge: true })
+    const { link } = await zapiszPlikNaDysku(dostep, nazwaKopii(teraz), tresc, folder.id)
     return { link }
   } catch (e) {
     console.error('[kopia]', e)
