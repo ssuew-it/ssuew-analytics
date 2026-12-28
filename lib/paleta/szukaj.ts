@@ -26,6 +26,8 @@ const EKRANY: (WpisPalety & { tylkoWlasciciel?: true; slowa?: string })[] = [
   { tytul: 'Orbita', opis: 'ekran', link: '/orbita', slowa: 'zadania', tylkoWlasciciel: true },
   { tytul: 'Dziennik Stratega', opis: 'ekran', link: '/dziennik', slowa: 'ksiega', tylkoWlasciciel: true },
   { tytul: 'Skrzynka', opis: 'ekran', link: '/skrzynka', slowa: 'mail poczta kontakt', tylkoWlasciciel: true },
+  { tytul: 'Skrzynka w liczbach', opis: 'ekran', link: '/skrzynka/statystyki', slowa: 'statystyki mail kontakt sla czas odpowiedzi' },
+  { tytul: 'Jak pracujemy z kontakt@', opis: 'instrukcja', link: '/skrzynka/instrukcja', slowa: 'skrzynka mail pomoc zarzad' },
   { tytul: 'Strony', opis: 'ekran', link: '/strony', slowa: 'search console google', tylkoWlasciciel: true },
   { tytul: 'Mapa Samorządu', opis: 'ekran', link: '/mapa', slowa: 'konstelacja', tylkoWlasciciel: true },
   { tytul: 'Raport tygodnia', opis: 'ekran', link: '/raport', slowa: 'podsumowanie', tylkoWlasciciel: true },

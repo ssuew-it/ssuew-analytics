@@ -13,6 +13,7 @@ import { czyFormularz } from './formularz'
 import { kategorieZEtykiet, klasyfikuj } from './klasyfikacja'
 import { ocenPrzekazanie, stanZPrzekazaniem, type StanPrzekazania } from './przekazanie'
 import { trybDzialania } from './dzialania'
+import { czasySprawy } from './statystyki'
 import { DOMYSLNA_KLASYFIKACJA, DOMYSLNA_ZWROTKA, DOMYSLNE_PRZELACZNIKI } from './domyslne'
 import { czyChroniony, czyPusty, czyZalega, decyzjaCzlowieka, doPominieciaZReguly, odczytajEtykiety, opisPlanu, planEtykiet, stanPoPlanie, takSamoWGmailu } from './etykiety'
 import { NADAWCA, ponumeruj, wykonajPlany, wyslijZwrotki, type DoWykonania } from './wykonanie'
@@ -228,6 +229,7 @@ async function przetworz(
       kategoriaReczna: recznie,
       gmail: pop?.gmail ?? null,
       numer: pop?.numer ?? null,
+      ...czasySprawy(ws, kier),
       priorytet: klas ? klas.priorytet : (pop?.priorytet ?? null),
       przypisanaZrodlo: p.przypisanaZrodlo,
       przekazanie: p.przekazanie,

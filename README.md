@@ -98,6 +98,12 @@ Skrzynka 4, etapy E3, E4 i E7. Wszystko jest domyślnie wyłączone, a w trybie 
 - **Szkice w Gmailu (E7)**: na liście „Do odpowiedzi” i „W toku” zaznaczasz sprawy, a asystent zapisuje szkice w ich wątkach, z osobą z obszaru w DW. Wysyła zawsze człowiek. Wątek, w którym ktoś już pisze, jest pomijany.
 - Wątków z `Archiwum/Zarząd 2022-23` D.E.C.K. nie zmienia i nie wysyła do modelu.
 
+Skrzynka 4, etapy E5, E6 i E8.
+
+- **Statystyki (E5)**: `/skrzynka/statystyki`, także dla zarządu, z eksportem do Excela. Czas liczy się w dniach roboczych (bez świąt) od pierwszej wiadomości do pierwszej odpowiedzi człowieka. Termin to 3 dni robocze (`DNI_ALARMU`), ten sam co w autozwrotce. Podział na osoby widzi tylko właściciel, a plik go nie zawiera. Dane do statystyk powstają przy przeliczeniu do wersji 5, które rusza samo przy pierwszym wejściu do `/skrzynka`.
+- **Przypomnienia (E6)** w „Na dziś” i porannym mailu: zwroty, uczelnia czekająca od poprzedniego dnia roboczego, cisza przez 5 dni roboczych po przekazaniu i liczba spraw, w których od tygodnia czekamy na odpowiedź (`lib/skrzynka/sygnaly.ts`).
+- **Instrukcja i przekazanie (E8)**: `/skrzynka/instrukcja` dla zarządu, `docs/skrzynka/przekazanie.md` dla następnej kadencji. Cron usuwa z D.E.C.K. sprawy bez ruchu od 24 miesięcy, a maili w Gmailu nie rusza.
+
 ## Planer: semestry
 
 Każdy miesiąc należy do jednego semestru: zimowy to październik-luty, letni marzec-wrzesień (razem z wakacjami). W nagłówku Planera wybiera się semestr - od pierwszego (`2026Z`) do dwóch następnych po bieżącym - a strzałki miesięcy przechodzą przez granicę semestru. Adres: `/planer?semestr=2026L&miesiac=2027-07`. Wydarzenia mieszkają w `semestry/{id}`; Sesję Operacyjną włącza się osobno w każdym semestrze. Kokpit i asystent widzą bieżący semestr razem z następnym.

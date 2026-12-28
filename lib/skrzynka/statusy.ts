@@ -1,6 +1,7 @@
 import { dzisWarszawa, polnocWarszawa } from '@/lib/czas'
-import { przesunDate, type Data } from '@/lib/planer/trwanie'
+import { przesunDate } from '@/lib/planer/trwanie'
 import { czyFormularz } from './formularz'
+import { czyRoboczy } from './roboczy'
 import type { Kierunek, StanSprawy, WatekZGmaila, WiadomoscMeta } from './typy'
 
 export const DNI_ALARMU = 3
@@ -117,11 +118,6 @@ export function ocenSprawe(
   }
 }
 
-const roboczy = (d: Data) => {
-  const t = new Date(Date.UTC(d.rok, d.miesiac - 1, d.dzien)).getUTCDay()
-  return t >= 1 && t <= 5
-}
-
 /**
  * Chwila graniczna alarmu: co czeka od wcześniej, jest po terminie. To
  * północ (Warszawa) czwartego dnia roboczego wstecz, licząc dziś - wtedy
@@ -131,7 +127,7 @@ export function progAlarmu(teraz: number): number {
   let d = dzisWarszawa(new Date(teraz))
   let n = 0
   for (;;) {
-    if (roboczy(d)) n++
+    if (czyRoboczy(d)) n++
     if (n === DNI_ALARMU + 1) return polnocWarszawa(d)
     d = przesunDate(d, -1)
   }

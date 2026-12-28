@@ -5,7 +5,8 @@ import type { Ksiega } from '@/lib/dziennik/typy'
 import { czytajZadania } from '@/lib/orbita/dane'
 import type { Zadanie } from '@/lib/orbita/typy'
 import { biezacySemestr } from '@/lib/planer/semestry'
-import { czytajStan, liczniki, sprawyPoTerminie } from '@/lib/skrzynka/dane'
+import { czytajStan, liczniki, sprawyPoTerminie, sprawyZRuchem } from '@/lib/skrzynka/dane'
+import { sygnaly } from '@/lib/skrzynka/sygnaly'
 import type { LicznikiSkrzynki } from '@/lib/skrzynka/typy'
 import { statystykiStron } from '@/lib/strony/dane'
 import type { WynikStrony } from '@/lib/strony/model'
@@ -16,6 +17,8 @@ import { zbierzNaDzis, type PozycjaNaDzis, type SkrzynkaNaDzis } from './lista'
 /** Starsze sprawy po terminie są na liście jednym wierszem - inaczej zasypałyby dzisiejsze. */
 const DNI_SWIEZE = 30
 const ILE_SPRAW = 5
+/** Miesięczny ruch razem z newsletterami to ok. 60 wątków. */
+const ILE_Z_RUCHEM = 300
 
 /** Obietnice modułów. `null` - źródła nie dało się odczytać. */
 export interface ObietniceNaDzis {
@@ -46,9 +49,11 @@ export function zapytajModuly(teraz: Date): ObietniceNaDzis {
 }
 
 async function skrzynkaNaDzis(teraz: number, l: Promise<LicznikiSkrzynki | null>): Promise<SkrzynkaNaDzis | null> {
-  const [x, stan, sprawy] = await Promise.all([l, czytajStan(), sprawyPoTerminie(teraz, DNI_SWIEZE, ILE_SPRAW)])
+  const [x, stan, sprawy, ruch] = await Promise.all([
+    l, czytajStan(), sprawyPoTerminie(teraz, DNI_SWIEZE, ILE_SPRAW), sprawyZRuchem(teraz, DNI_SWIEZE, ILE_Z_RUCHEM),
+  ])
   if (!x) return null
-  return { stan: x.stan, watchWygasa: stan?.watchWygasa ?? null, limitZwrotek: stan?.limitZwrotek ?? null, ostatniaSynchronizacja: x.ostatniaSynchronizacja, poTerminie: x.poTerminie, sprawy }
+  return { stan: x.stan, watchWygasa: stan?.watchWygasa ?? null, limitZwrotek: stan?.limitZwrotek ?? null, ostatniaSynchronizacja: x.ostatniaSynchronizacja, poTerminie: x.poTerminie, sprawy, sygnaly: sygnaly(ruch, teraz) }
 }
 
 /** Lista bez spraw odhaczonych i odłożonych. */

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { porannePowiadomienia } from '@/lib/nadzis/poranne'
-import { usunStareDzialania, usunStareZwrotki } from '@/lib/skrzynka/dane'
+import { usunStareDzialania, usunStareSprawy, usunStareZwrotki } from '@/lib/skrzynka/dane'
 import { komunikatBledu } from '@/lib/skrzynka/google'
 import { dogonEtykiety, odnowObserwacje, synchronizuj } from '@/lib/skrzynka/synchronizacja'
 
@@ -37,6 +37,8 @@ export async function GET(req: NextRequest) {
   await usunStareDzialania(Date.now()).catch((e) => console.error('[skrzynka] cron - dziennik:', e))
 
   await usunStareZwrotki(Date.now()).catch((e) => console.error('[skrzynka] cron - zwrotki:', e))
+
+  await usunStareSprawy(Date.now()).catch((e) => console.error('[skrzynka] cron - sprawy sprzed 24 miesięcy:', e))
 
   let tresc: Record<string, unknown>
   let status = obserwacja ? 500 : 200

@@ -111,14 +111,14 @@ import {
   DOMYSLNA_STOPKA, czytajSprawe, czytajSprawy, czytajStan, czytajUstawienia, dodajPomijanie, kartaKontaktu, kartaOrganizacji, kluczListy,
   RETENCJA_DZIALAN_MS, listaDzialan, wszystkieSprawy, wyczyscNieaktualne, usunStareDzialania, zapiszDzialania,
   liczniki, listaKontaktow, listaOrganizacji, listaSpraw, obrazSkrzynki, pomijane, rozlaczStan, skladZarzadu, usunDaneSkrzynki, uzupelnijKlucze,
-  nadajNumery, usunStareZwrotki, zapiszGmail, zarezerwujZwrotke, wezDzierzawe, zapiszStan, zapiszUstawienia, zapiszWynik, zmienOrganizacje, zmienSprawe, zwolnijDzierzawe,
+  RETENCJA_SPRAW_MS, sprawyDoLiczb, usunStareSprawy, nadajNumery, usunStareZwrotki, zapiszGmail, zarezerwujZwrotke, wezDzierzawe, zapiszStan, zapiszUstawienia, zapiszWynik, zmienOrganizacje, zmienSprawe, zwolnijDzierzawe,
 } from '@/lib/skrzynka/dane'
 
 const sprawa = (id: string, n: Partial<Sprawa> = {}): Sprawa => ({
   id, temat: 'T', status: 'do-odpowiedzi', oczekujeOd: 100, nowa: true, kontakt: 'anna@firma.pl', organizacja: 'firma.pl',
   ostatnia: { kiedy: 100, kierunek: 'oni', fragment: 'f' }, wiadomosci: 1, przypisana: null, kategoriaGmail: null, zmieniono: 1,
   kategoria: 'nieokreslona', regula: null, kategoriaReczna: false, priorytet: null, przypisanaZrodlo: null, przekazanie: null,
-  formularzBezAdresu: false, kategorieWGmailu: [], gmail: null, numer: null, ...n,
+  formularzBezAdresu: false, kategorieWGmailu: [], gmail: null, numer: null, poczatek: null, pierwszaOdpowiedz: null, ...n,
 })
 
 beforeEach(() => baza.clear())
@@ -512,7 +512,7 @@ describe('rozłączenie', () => {
     await polacz()
     await rozlaczStan()
     expect(await czytajStan()).toBeNull()
-    expect(baza.get('skrzynka/stan')).toEqual({ polaczona: false, wersjaDanych: 4 })
+    expect(baza.get('skrzynka/stan')).toEqual({ polaczona: false, wersjaDanych: 5 })
     expect(baza.has('skrzynkaSprawy/t1')).toBe(true)
     expect((await liczniki(0)).stan).toBe('brak')
   })
@@ -612,5 +612,28 @@ describe('zapis w Gmailu i zwrotki', () => {
     await usunStareZwrotki(T + 7 * DOBA + 1)
     expect([...baza.keys()].filter((k) => k.startsWith('skrzynkaZwrotki/'))).toEqual(['skrzynkaZwrotki/c@x.pl'])
     expect(await zarezerwujZwrotke('ola@x.pl', T + 8 * DOBA, 2)).toBe('ok')
+  })
+})
+
+describe('statystyki i retencja', () => {
+  const T = Date.UTC(2026, 11, 28)
+  const z = (id: string, kiedy: number, n: object = {}) => sprawa(id, { ostatnia: { kiedy, kierunek: 'oni', fragment: '' }, ...n })
+
+  it('sprawyDoLiczb: tylko zgłoszenia z okresu i tylko pola do liczb', async () => {
+    await zapiszWynik({ sprawy: [z('a', T, { poczatek: T - 5 }), z('b', T, { poczatek: T - 50 }), z('c', T, { poczatek: null })], kontakty: [], organizacje: [] })
+    const w = await sprawyDoLiczb(T - 10)
+    expect(w).toHaveLength(1)
+    expect(Object.keys(w[0]).sort()).toEqual(['kategoria', 'oczekujeOd', 'pierwszaOdpowiedz', 'poczatek', 'przypisana', 'status'])
+  })
+
+  it('po 24 miesiącach sprawa znika, a osoba tylko wtedy, gdy nie ma innej', async () => {
+    const stara = T - RETENCJA_SPRAW_MS - 1
+    const osoba = (email: string) => ({ email, imie: '', organizacja: null, typ: null })
+    await zapiszWynik({
+      sprawy: [z('stara', stara, { kontakt: 'a@x.pl' }), z('stara2', stara, { kontakt: 'b@x.pl' }), z('nowa', T, { kontakt: 'b@x.pl' })],
+      kontakty: [osoba('a@x.pl'), osoba('b@x.pl')], organizacje: [],
+    })
+    expect(await usunStareSprawy(T)).toBe(2)
+    expect([...baza.keys()].filter((k) => /^(sprawy|kontakty|skrzynkaSprawy|skrzynkaKontakty)/.test(k)).map((k) => k.split('/')[1]).sort()).toEqual(['b@x.pl', 'nowa'])
   })
 })

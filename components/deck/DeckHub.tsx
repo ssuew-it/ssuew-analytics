@@ -3,7 +3,7 @@ import type { DaneAnalityki } from '@/lib/kokpit/analityka'
 import { Suspense, use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Clapperboard, FileText, LogOut, Orbit, Presentation, Radio, ScrollText, Search } from 'lucide-react'
+import { ChartColumn, Clapperboard, FileText, LogOut, Mail, Orbit, Presentation, Radio, ScrollText, Search } from 'lucide-react'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { LogoMark } from '@/components/ui/LogoMark'
 import { useAuth } from '@/lib/auth/useAuth'
@@ -146,6 +146,12 @@ export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty,
               <Link href="/raport" className={NARZEDZIE}><FileText size={14} aria-hidden="true" /> Raport tygodnia</Link>
               <Link href="/sprawozdanie" className={NARZEDZIE}><ScrollText size={14} aria-hidden="true" /> Sprawozdanie</Link>
               <Link href="/film" className={NARZEDZIE}><Clapperboard size={14} aria-hidden="true" /> Film z kadencji</Link>
+            </>
+          )}
+          {rola !== 'owner' && (
+            <>
+              <Link href="/skrzynka/instrukcja" className={NARZEDZIE}><Mail size={14} aria-hidden="true" /> Jak pracujemy z kontakt@</Link>
+              <Link href="/skrzynka/statystyki" className={NARZEDZIE}><ChartColumn size={14} aria-hidden="true" /> Skrzynka w liczbach</Link>
             </>
           )}
           <Link href="/prezentacja" className={NARZEDZIE}><Presentation size={14} aria-hidden="true" /> Prezentacja</Link>

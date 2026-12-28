@@ -5,6 +5,7 @@ import { dzisWarszawa, polnocWarszawa } from '@/lib/czas'
 import { przesunDate } from '@/lib/planer/trwanie'
 import { progAlarmu } from './statusy'
 import { DNI_MIEDZY_ZWROTKAMI } from './zwrotka'
+import type { SprawaDoLiczb } from './statystyki'
 import { TRESCI_ZWROTKI, WERSJA_DANYCH, WERSJA_KLUCZY, type TrescZwrotki } from './typy'
 import { DOMYSLNA_KLASYFIKACJA, DOMYSLNA_ZWROTKA, DOMYSLNE_PRZELACZNIKI } from './domyslne'
 import {
@@ -161,6 +162,8 @@ function naSprawe(id: string, x: DocumentData): Sprawa {
     kategorieWGmailu: Array.isArray(x.kategorieWGmailu) ? x.kategorieWGmailu.flatMap((k: unknown) => naKategorie(k) ?? []) : [],
     gmail: naStanWGmailu(x.gmail),
     numer: typeof x.numer === 'string' ? x.numer : null,
+    poczatek: typeof x.poczatek === 'number' ? x.poczatek : null,
+    pierwszaOdpowiedz: typeof x.pierwszaOdpowiedz === 'number' ? x.pierwszaOdpowiedz : null,
   }
 }
 
@@ -697,6 +700,42 @@ export async function sprawyPoTerminie(teraz: number, dni: number, ile: number):
     const x = naSprawe(d.id, d.data())
     return { id: x.id, temat: x.temat, organizacja: x.organizacja, oczekujeOd: x.oczekujeOd ?? teraz }
   })
+}
+
+/** Zgłoszenia od chwili `od`, zawężone do pól potrzebnych statystykom - tematy i adresy zostają na serwerze. */
+export async function sprawyDoLiczb(od: number): Promise<SprawaDoLiczb[]> {
+  const w = await sprawyRef().where('poczatek', '>=', od).get()
+  return w.docs.map((d) => {
+    const { status, kategoria, oczekujeOd, przypisana, poczatek, pierwszaOdpowiedz } = naSprawe(d.id, d.data())
+    return { status, kategoria, oczekujeOd, przypisana, poczatek: poczatek ?? od, pierwszaOdpowiedz: pierwszaOdpowiedz ?? null }
+  })
+}
+
+/** Sprawy z ruchem w ostatnich `dni` dniach, od najnowszej - z nich liczą się przypomnienia. */
+export async function sprawyZRuchem(teraz: number, dni: number, ile: number): Promise<Sprawa[]> {
+  const w = await sprawyRef().where('ostatnia.kiedy', '>=', teraz - dni * DZIEN_MS).orderBy('ostatnia.kiedy', 'desc').limit(ile).get()
+  return w.docs.map((d) => naSprawe(d.id, d.data()))
+}
+
+/** Projekt Skrzynki 4, E8: sprawa bez ruchu od 24 miesięcy znika z D.E.C.K. Mail zostaje w Gmailu. */
+export const RETENCJA_SPRAW_MS = 730 * 24 * 3_600_000
+
+/** Usuwa przeterminowane sprawy i osoby, które nie mają już żadnej innej. Zwraca liczbę usuniętych spraw. */
+export async function usunStareSprawy(teraz: number): Promise<number> {
+  const k = sprawyRef()
+  let n = 0
+  for (;;) {
+    const z = await k.where('ostatnia.kiedy', '<', teraz - RETENCJA_SPRAW_MS).limit(PARTIA).get()
+    if (z.empty) return n
+    const osoby = new Set(z.docs.map((d) => d.get('kontakt')).filter((x): x is string => typeof x === 'string'))
+    const partia = k.firestore.batch()
+    for (const d of z.docs) partia.delete(d.ref)
+    await partia.commit()
+    n += z.docs.length
+    for (const email of osoby) {
+      if ((await k.where('kontakt', '==', email).limit(1).get()).empty) await kontaktyRef().doc(email).delete()
+    }
+  }
 }
 
 const MAKS_PO_TERMINIE = 10

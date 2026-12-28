@@ -288,3 +288,12 @@ Odstępstwa od §9 i braki:
 - Do Pominiętych automat przenosi dopiero wtedy, gdy zapis etykiet naprawdę działa (włączony, bez trybu próbnego, ze zgodą).
 - Szablony S1-S12 nie zostały dostarczone. Szkice powstają bez nich.
 - Szkice robi się dla zaznaczonych spraw, jedna sprawa na żądanie, bez zadania w tle.
+
+## 14. Dopisek 2026-12-28: E5, E6 i E8 zbudowane
+
+Uproszczenia względem §9:
+
+- Jeden termin, 3 dni robocze, dla wszystkich kategorii. Bez osobnych terminów i bez edytowanych przerw, liczą się tylko weekendy i święta ustawowe. Uczelnia ma zamiast tego wcześniejsze przypomnienie.
+- Mierzymy czas do pierwszej odpowiedzi człowieka. Czasu do zamknięcia nie, bo zależy od tego, kiedy ktoś kliknie.
+- Osobnego maila z podsumowaniem nie ma. Przypomnienia weszły do „Na dziś” i porannego maila.
+- Retencja: sprawy bez ruchu od 24 miesięcy usuwa cron, osoby razem z ostatnią sprawą.

@@ -8,6 +8,7 @@ import type { Zadanie } from '@/lib/orbita/typy'
 import { kolizjeWMiesiacu } from '@/lib/planer/kolizje'
 import { adresMiesiaca } from '@/lib/planer/semestry'
 import { dniMiedzy, naIso, porownajDaty, przesunDate, zIso, type Data } from '@/lib/planer/trwanie'
+import type { SygnalySkrzynki } from '@/lib/skrzynka/sygnaly'
 import type { LicznikiSkrzynki } from '@/lib/skrzynka/typy'
 import { buildAlerts } from '@/lib/stats'
 import type { WynikStrony } from '@/lib/strony/model'
@@ -38,6 +39,7 @@ export interface SkrzynkaNaDzis {
   /** Ile spraw po terminie łącznie - `sprawy` to tylko najświeższe z nich. */
   poTerminie: number
   sprawy: { id: string; temat: string; organizacja: string | null; oczekujeOd: number }[]
+  sygnaly?: SygnalySkrzynki
 }
 
 /** Surowe dane modułów; `null` - źródła nie dało się odczytać. */
@@ -57,7 +59,6 @@ const DZIEN_MS = 86_400_000
 const PROG_OBSERWACJI_MS = 2 * DZIEN_MS
 const PROG_SYNCHRONIZACJI_MS = 2 * DZIEN_MS
 /** Obowiązkowy termin Dziennika staje się pilny. */
-const DOBA_MS = 86_400_000
 const DNI_PILNE = 3
 const DNI_BLISKIE = 7
 const DNI_KOLIZJI = 14
@@ -80,7 +81,7 @@ function system(z: ZrodlaNaDzis): PozycjaNaDzis[] {
       dodaj('synchronizacja', 'Skrzynka nie synchronizuje się od ponad 2 dni', 'otwórz Skrzynkę i kliknij „Dociągnij”', '/skrzynka')
     }
   }
-  if (s?.limitZwrotek && s.limitZwrotek > z.teraz - DOBA_MS) {
+  if (s?.limitZwrotek && s.limitZwrotek > z.teraz - DZIEN_MS) {
     dodaj(`zwrotki:${naIso(z.dzis)}`, 'Skończył się dzienny limit autozwrotek', 'sprawdź w Skrzynce, czy to nie fala spamu', '/skrzynka?ustawienia=1')
   }
   const nieodczytane = [
@@ -109,6 +110,24 @@ function skrzynka(z: ZrodlaNaDzis): PozycjaNaDzis[] {
     szczegol: [`czeka ${dni(Math.max(1, Math.floor((z.teraz - x.oczekujeOd) / DZIEN_MS)))}`, x.organizacja].filter(Boolean).join(' · '),
     link: '/skrzynka',
   }))
+  const g = s.sygnaly
+  if (g) {
+    const wspolne = { obszar: 'skrzynka', link: '/skrzynka' } as const
+    wynik.push(
+      ...g.zwroty.map((x): PozycjaNaDzis => ({ ...wspolne, id: `skrzynka:zwrot:${x.id}:${x.od}`, pilnosc: 'pilne', tytul: `Mail nie doszedł: ${x.temat}`, szczegol: 'sprawdź adres i wyślij jeszcze raz' })),
+      ...g.uczelnia.map((x): PozycjaNaDzis => ({ ...wspolne, id: `skrzynka:uczelnia:${x.id}:${x.od}`, pilnosc: 'dzis', tytul: `Odpisz uczelni: ${x.temat}`, szczegol: 'czeka od poprzedniego dnia roboczego' })),
+      ...g.przekazane.map((x): PozycjaNaDzis => ({ ...wspolne, id: `skrzynka:cisza:${x.id}:${x.od}`, pilnosc: 'dzis', tytul: `Zapytaj: ${x.osoba} - ${x.temat}`, szczegol: `w wątku cisza od ${x.dni} dni roboczych` })),
+    )
+    if (g.dopytac > 0) {
+      wynik.push({
+        ...wspolne,
+        id: `skrzynka:dopytac:${g.dopytac}`,
+        pilnosc: 'wkrotce',
+        tytul: `Bez odpowiedzi od tygodnia: ${odmiana(g.dopytac, ['sprawa', 'sprawy', 'spraw'])}`,
+        szczegol: 'zakładka „Czeka na nich” - dopytaj albo zamknij',
+      })
+    }
+  }
   const reszta = s.poTerminie - s.sprawy.length
   if (reszta > 0) {
     wynik.push({

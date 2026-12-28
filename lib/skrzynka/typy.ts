@@ -3,9 +3,10 @@ export const TYLKO_WLASCICIEL = 'Skrzynka jest tylko dla właściciela'
 /**
  * Wersja danych w `skrzynka/stan`: 2 - sprawy mają klucz listy (2a);
  * 3 - „Do odpowiedzi” przeliczone po uznaniu odpowiedzi zespołu z innych adresów samorządu;
- * 4 - kategorie, przekazania przez DW i źródło przypisania (Skrzynka 4).
+ * 4 - kategorie, przekazania przez DW i źródło przypisania (Skrzynka 4);
+ * 5 - czas zgłoszenia i pierwszej odpowiedzi, do statystyk.
  */
-export const WERSJA_DANYCH = 4
+export const WERSJA_DANYCH = 5
 /** Od tej wersji sprawy mają klucz listy. */
 export const WERSJA_KLUCZY = 2
 
@@ -196,6 +197,10 @@ export interface Sprawa extends StanSprawy {
   gmail?: StanWGmailu | null
   /** `SSUEW-2026-0142` - dla porządku, w mailach najwyżej drobny dopisek. */
   numer?: string | null
+  /** Kiedy do nas napisali; `null` - wątek zaczęliśmy my. */
+  poczatek?: number | null
+  /** Pierwsza odpowiedź człowieka z naszej strony - autozwrotka się nie liczy. */
+  pierwszaOdpowiedz?: number | null
 }
 
 export interface Kontakt {

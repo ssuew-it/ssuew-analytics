@@ -38,7 +38,8 @@ export default async function SkrzynkaPage({ searchParams }: { searchParams: Pro
 
   return (
     <main className="mx-auto w-full max-w-[1360px] p-[clamp(16px,2.4vw,34px)]">
-      <header className="mb-5">
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
         <Link
           href="/"
           className="mb-2 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-deck-muted transition hover:text-deck-text"
@@ -47,6 +48,11 @@ export default async function SkrzynkaPage({ searchParams }: { searchParams: Pro
         </Link>
         <h1 className="text-lg font-semibold text-deck-text">Skrzynka</h1>
         <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-deck-muted/70">kontakt@samorzad.ue.wroc.pl</p>
+        </div>
+        <nav aria-label="Skrzynka" className="flex flex-wrap gap-2 text-[12px]">
+          <Link href="/skrzynka/statystyki" className="deck-chip rounded-md px-3 py-1.5 text-deck-muted transition hover:text-deck-text">W liczbach</Link>
+          <Link href="/skrzynka/instrukcja" className="deck-chip rounded-md px-3 py-1.5 text-deck-muted transition hover:text-deck-text">Instrukcja dla zarządu</Link>
+        </nav>
       </header>
       {/* Do przeglądarki idą tylko liczby i postęp - nigdy token. */}
       <PanelSkrzynki

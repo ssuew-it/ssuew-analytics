@@ -53,6 +53,19 @@ describe('zbierzNaDzis', () => {
     ])
   })
 
+  it('przypomnienia ze skrzynki: zwrot pilny, uczelnia i cisza na dziś, dopytanie jednym wierszem', () => {
+    const x = { id: 't', temat: 'Senat', od: 1 }
+    const l = zbierzNaDzis(spokoj({
+      skrzynka: {
+        stan: 'polaczona', watchWygasa: TERAZ + 6 * DZIEN, ostatniaSynchronizacja: TERAZ, poTerminie: 0, sprawy: [],
+        sygnaly: { zwroty: [x], uczelnia: [x], przekazane: [{ ...x, osoba: 'Anna', dni: 6 }], dopytac: 3 },
+      },
+    }))
+    expect(l.map((p) => [p.pilnosc, p.tytul])).toEqual([
+      ['pilne', 'Mail nie doszedł: Senat'], ['dzis', 'Odpisz uczelni: Senat'], ['dzis', 'Zapytaj: Anna - Senat'], ['wkrotce', 'Bez odpowiedzi od tygodnia: 3 sprawy'],
+    ])
+  })
+
   it('wyczerpany limit autozwrotek zgłasza się przez dobę', () => {
     const z = (limitZwrotek: number) => zbierzNaDzis(spokoj({
       skrzynka: { stan: 'polaczona', watchWygasa: TERAZ + 6 * DZIEN, ostatniaSynchronizacja: TERAZ, poTerminie: 0, sprawy: [], limitZwrotek },
