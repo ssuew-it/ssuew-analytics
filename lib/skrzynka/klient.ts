@@ -35,7 +35,8 @@ export const klientSkrzynki = {
     wywolaj<{ zgodne: number; razem: number; rozbieznosci: { id: string; temat: string; system: Kategoria; gmail: Kategoria[] }[] }>(
       '/api/skrzynka/zgodnosc',
     ),
-  raportUzgodnienia: () => wywolaj<{ pozycje: PozycjaUzgodnienia[]; sprawdzone: number }>('/api/skrzynka/uzgodnienie'),
+  doUzgodnienia: () => wywolaj<{ ids: string[] }>('/api/skrzynka/uzgodnienie'),
+  raportUzgodnienia: (ids: string[]) => wywolaj<{ pozycje: PozycjaUzgodnienia[] }>(`/api/skrzynka/uzgodnienie?${new URLSearchParams({ ids: ids.join(',') })}`),
   uzgodnij: (ids: string[]) => wywolaj<{ sprawdzone: number }>('/api/skrzynka/uzgodnienie', json('POST', { ids })),
   szkicWGmailu: (id: string) => wywolaj<WynikSzkicu>(`/api/skrzynka/sprawy/${encodeURIComponent(id)}/szkic`, { method: 'POST' }),
   rozlacz: (usunDane: boolean) => wywolaj<{ ok: true }>('/api/skrzynka/rozlacz', json('POST', { usunDane })),

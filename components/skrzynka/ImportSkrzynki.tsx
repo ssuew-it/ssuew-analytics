@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { klientSkrzynki } from '@/lib/skrzynka/klient'
 
-/** Strona to ok. 1000 jednostek Gmaila; co 6 s daje 10 000 na minutę przy limicie 15 000 - zapas na bieżącą synchronizację. */
-export const ODSTEP_STRON_MS = 6_000
+/** Strona to 100 wątków po 40 jednostek; co 50 s daje 4800 na minutę przy limicie 6000 - zapas na bieżącą synchronizację. */
+export const ODSTEP_STRON_MS = 50_000
 /** Limit Gmaila liczy się na minutę - po minucie import rusza sam. */
 export const PRZERWA_LIMITU_MS = 60_000
 const czekaj = (ms: number) => new Promise((r) => setTimeout(r, ms))

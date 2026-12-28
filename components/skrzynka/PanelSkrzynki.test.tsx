@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { ODSTEP_STRON_MS } from '@/components/skrzynka/ImportSkrzynki'
 import { PanelSkrzynki } from '@/components/skrzynka/PanelSkrzynki'
 import type { LicznikiSkrzynki } from '@/lib/skrzynka/typy'
 
@@ -191,13 +192,13 @@ describe('import skrzynki', () => {
       await vi.advanceTimersByTimeAsync(ms)
     })
 
-  it('strona po stronie, nie częściej niż co 6 s; na koniec odświeżenie', async () => {
+  it('strona po stronie, nie częściej niż pozwala Gmail; na koniec odświeżenie', async () => {
     klient.importuj
       .mockResolvedValueOnce({ nastepnaStrona: 'p2', zrobione: 100, razem: 230 })
       .mockResolvedValueOnce({ nastepnaStrona: null, zrobione: 230, razem: 230 })
     await start({ trwa: true, zrobione: 0, razem: 0, strona: null })
     expect(klient.importuj.mock.calls).toEqual([[null]])
-    await uplyw(5_999)
+    await uplyw(ODSTEP_STRON_MS - 1)
     expect(klient.importuj).toHaveBeenCalledTimes(1)
     await uplyw(1)
     expect(klient.importuj.mock.calls).toEqual([[null], ['p2']])

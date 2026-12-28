@@ -34,7 +34,7 @@ vi.mock('@/lib/skrzynka/google', async (oryginal) => ({
 }))
 
 import {
-  czytajWatekDlaModelu, dogonEtykiety, importujStrone, pokazWGmailu, polaczZmiany, raportUzgodnienia, uzgodnij, klientGmaila, odnowObserwacje, polaczSkrzynke, przeliczZgloszenia, przetworzWatki, rozlaczSkrzynke, synchronizuj, wyslijMailSystemowy, wyslijOdpowiedz,
+  czytajWatekDlaModelu, dogonEtykiety, importujStrone, pokazWGmailu, polaczZmiany, raportUzgodnienia, uzgodnij, watkiDoUzgodnienia, klientGmaila, odnowObserwacje, polaczSkrzynke, przeliczZgloszenia, przetworzWatki, rozlaczSkrzynke, synchronizuj, wyslijMailSystemowy, wyslijOdpowiedz,
 } from '@/lib/skrzynka/synchronizacja'
 import { BladSkrzynki } from '@/lib/skrzynka/google'
 
@@ -799,9 +799,10 @@ describe('etykiety w Gmailu (E3)', () => {
     dane.wszystkieSprawy.mockResolvedValue([zapisanaZ('t1'), zapisanaZ('stara', { status: 'zalatwiona' })])
     g.listaWatkow.mockResolvedValue({ threads: [{ id: 't2' }] })
     g.watek.mockImplementation(async (id: string) => watekZ(id, [{ od: STUDENT, kiedy: 100 }]))
-    const r = await raportUzgodnienia(TERAZ)
-    expect(r.sprawdzone).toBe(2)
-    expect(r.pozycje.map((p) => p.id)).toEqual(['t1', 't2'])
+    // Sama lista nie czyta wątków: czytanie kosztuje limit Gmaila i idzie partiami.
+    expect(await watkiDoUzgodnienia()).toEqual(['t1', 't2'])
+    expect(g.watek).not.toHaveBeenCalled()
+    expect((await raportUzgodnienia(['t1', 't2'], TERAZ)).map((p) => p.id)).toEqual(['t1', 't2'])
     for (const f of [dane.zapiszWynik, dane.zapiszDzialania, dane.zapiszGmail, dane.nadajNumery, g.zmienEtykiety, g.wyslij]) expect(f).not.toHaveBeenCalled()
     await expect(uzgodnij(['t1'], TERAZ)).rejects.toMatchObject({ rodzaj: 'wylaczona' })
   })

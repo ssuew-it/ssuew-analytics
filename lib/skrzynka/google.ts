@@ -45,7 +45,11 @@ export class BladSkrzynki extends Error {
 export function komunikatBledu(e: unknown): { status: number; error: string } {
   if (e instanceof BladSkrzynki && e.rodzaj === 'rozlaczona') return { status: 409, error: 'Skrzynka jest rozłączona - połącz ją ponownie.' }
   if (e instanceof BladSkrzynki && e.rodzaj === 'konfiguracja') return { status: 500, error: 'Skrzynka nie jest skonfigurowana na serwerze.' }
-  if (e instanceof BladSkrzynki && e.rodzaj === 'limit') return { status: 429, error: 'Gmail chwilowo ogranicza tempo - spróbuję ponownie za minutę.' }
+  if (e instanceof BladSkrzynki && e.rodzaj === 'limit') {
+    // Bez tego wpisu limitu nie widać w logach, a dopiero treść mówi, który to limit.
+    console.warn('[skrzynka] limit Gmaila:', e.message)
+    return { status: 429, error: 'Gmail chwilowo ogranicza tempo - spróbuj ponownie za minutę.' }
+  }
   if (e instanceof BladSkrzynki && e.rodzaj === 'brak-zgody') {
     return { status: 403, error: 'Skrzynka nie ma zgody Google na tę czynność - połącz ją ponownie w Ustawieniach, zaznaczając wszystkie uprawnienia.' }
   }
