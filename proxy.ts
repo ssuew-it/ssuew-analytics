@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { PARAM_POWROTU } from '@/lib/auth/powrot'
 
-const PUBLICZNE = ['/login']
+const PUBLICZNE = ['/login', '/zglos']
 
 /**
  * Wyłącznie wygoda: nie pokazuj pustych ekranów bez sesji.

@@ -3,7 +3,12 @@ import { naIso } from '@/lib/planer/trwanie'
 import { odmiana } from '@/lib/asystent/fakty'
 import { DOKUMENTACJA } from '@/lib/it/dokumentacja'
 import { bezPr, ileDni, sprawyIt, type GalazIt, type PrIt, type RepoIt, type SprawaIt, type Testy } from '@/lib/it/model'
+import { konstelacja } from '@/lib/it/konstelacja'
+import { narzedziaProjektu } from '@/lib/it/uslugi'
+import { Awarie } from './Awarie'
 import { KartaProjektu } from './KartaProjektu'
+import { MapaIt } from './MapaIt'
+import { Narzedzia } from './Narzedzia'
 import { SkrotyDokumentacji } from './SkrotyDokumentacji'
 
 const TESTY: Record<Exclude<Testy, null>, { nazwa: string; styl: string }> = {
@@ -46,6 +51,7 @@ export function PanelIt({ repozytoria, teraz }: { repozytoria: RepoIt[]; teraz: 
   ]
   return (
     <div className="grid gap-3">
+      <MapaIt planety={konstelacja(repozytoria, teraz)} />
       <section className="deck-card rounded-lg p-[18px]" aria-labelledby="it-sprawy">
         <dl className="flex flex-wrap gap-x-10 gap-y-3 border-b border-white/8 pb-4">
           {liczby.map((l) => (
@@ -70,6 +76,8 @@ export function PanelIt({ repozytoria, teraz }: { repozytoria: RepoIt[]; teraz: 
         )}
       </section>
 
+      <div className="grid gap-3 lg:grid-cols-2">
+      <Awarie lista={repozytoria.flatMap((r) => r.awarie)} />
       <section className="deck-card rounded-lg p-[18px]" aria-labelledby="it-na-start">
         <h2 id="it-na-start" className="text-[15px] font-semibold">Zadania na start</h2>
         {naStart.length === 0 ? (
@@ -85,6 +93,7 @@ export function PanelIt({ repozytoria, teraz }: { repozytoria: RepoIt[]; teraz: 
           </ul>
         )}
       </section>
+      </div>
 
       <ul className="grid gap-3 lg:grid-cols-2">
         {repozytoria.map((r) => <li key={r.nazwa} className="min-w-0"><Repo r={r} teraz={teraz} /></li>)}
@@ -96,9 +105,9 @@ export function PanelIt({ repozytoria, teraz }: { repozytoria: RepoIt[]; teraz: 
 function Repo({ r, teraz }: { r: RepoIt; teraz: number }) {
   return (
     <article className="deck-card h-full rounded-lg p-[18px]">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <h2 className="text-[15px] font-semibold"><a href={r.url} target="_blank" rel="noopener noreferrer" className={LINK}>{r.nazwa}</a></h2>
-        {r.strona && <a href={r.strona} target="_blank" rel="noopener noreferrer" className={`text-[12px] text-deck-muted ${LINK}`}>otwórz stronę</a>}
+        <Narzedzia repo={r.nazwa} lista={narzedziaProjektu(r)} male />
       </div>
       {DOKUMENTACJA[r.nazwa] && <p className="text-[12.5px] text-deck-muted">{DOKUMENTACJA[r.nazwa].opis}</p>}
       <p className="mt-1.5 text-[12px] text-deck-muted">{r.glowna}: {wynik(r.testy)} · ostatnia zmiana {temu(r.zmiana, teraz)}</p>

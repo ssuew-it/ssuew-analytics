@@ -80,9 +80,17 @@ export function orbitaZadaniaRef() {
   return bazaAdmin().collection('orbitaZadania')
 }
 
-/** Karty projektów Zespołu IT (opiekun, zastępca, przegląd) - jeden dokument, klucz to nazwa repozytorium. Tylko serwer. */
-export function zespolItRef() {
-  return bazaAdmin().collection('zespolIt').doc('karty')
+/**
+ * Zespół IT, tylko serwer. `karty` - klucz to nazwa repozytorium; `dostepy` - kto ma
+ * dostęp do czego, nigdy hasła; `odprawa` - adresy i dzień ostatniej wysyłki.
+ */
+export function zespolItRef(dokument: 'karty' | 'dostepy' | 'odprawa') {
+  return bazaAdmin().collection('zespolIt').doc(dokument)
+}
+
+/** Zgłoszenia z publicznego formularza `/zglos`. Z kontaktem, więc znikają po zamknięciu i nie wchodzą do kopii. */
+export function zgloszeniaItRef() {
+  return bazaAdmin().collection('zgloszeniaIt')
 }
 
 /** Notatki asystenta - tylko serwer; reguła końcowa zamyka je przed przeglądarką. */

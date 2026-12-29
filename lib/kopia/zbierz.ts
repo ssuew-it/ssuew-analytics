@@ -7,6 +7,7 @@ import { TABELE, type Tabela } from '@/lib/gas/schema'
  * Tylko to, czego nie da się odtworzyć skądinąd. Poza kopią świadomie zostają:
  * token Google, klucze powiadomień i kody dostępu (sekrety w zwykłym pliku),
  * sprawy i kontakty Skrzynki (są w Gmailu, a kopia przetrwałaby ich retencję),
+ * zgłoszenia problemów (`zgloszeniaIt`, mają kontakt i znikają po zamknięciu),
  * rozmowy z asystentem, obecność i liczniki.
  */
 const KOLEKCJE = [

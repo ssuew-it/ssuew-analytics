@@ -8,7 +8,7 @@ import { PanelIt } from './PanelIt'
 
 const TERAZ = Date.parse('2026-12-28T12:00:00Z')
 const DZIEN = 86_400_000
-const repo = (n: Partial<RepoIt>): RepoIt => ({ nazwa: 'admin-os', url: 'https://github.com/ssuew-it/admin-os', strona: null, glowna: 'master', zmiana: TERAZ, testy: 'ok', pr: [], galezie: [], uciete: false, naStart: [], zmiany: [], ...n })
+const repo = (n: Partial<RepoIt>): RepoIt => ({ nazwa: 'admin-os', url: 'https://github.com/ssuew-it/admin-os', strona: null, glowna: 'master', zmiana: TERAZ, testy: 'ok', pr: [], galezie: [], uciete: false, naStart: [], zmiany: [], vercel: null, awarie: [], ...n })
 
 beforeEach(() => {
   m.zapisz.mockReset().mockResolvedValue({ ok: true })
@@ -32,7 +32,7 @@ describe('PanelIt', () => {
     await klik('Zapisz')
     expect(screen.getByRole('alert')).toHaveTextContent('Brak sieci')
     await klik('Zapisz')
-    expect(m.zapisz).toHaveBeenLastCalledWith('admin-os', { opiekun: 'Ola', zastepca: '', przeglad: '2026-12-28' })
+    expect(m.zapisz).toHaveBeenLastCalledWith('admin-os', { opiekun: 'Ola', zastepca: '', przeglad: '2026-12-28', linki: [] })
     expect(m.refresh).toHaveBeenCalled()
     expect(screen.queryByLabelText('Opiekun')).toBeNull()
   })

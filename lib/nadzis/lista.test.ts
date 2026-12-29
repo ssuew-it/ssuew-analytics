@@ -44,7 +44,7 @@ describe('zbierzNaDzis', () => {
   })
 
   it('IT: sprawy z GitHuba, brak odczytu zgłoszony, niepodłączone milczy', () => {
-    const repo = { nazwa: 'crmp', url: 'u', strona: null, glowna: 'main', zmiana: TERAZ, testy: 'blad' as const, pr: [], galezie: [], uciete: false, naStart: [], zmiany: [] }
+    const repo = { nazwa: 'crmp', url: 'u', strona: null, glowna: 'main', zmiana: TERAZ, testy: 'blad' as const, pr: [], galezie: [], uciete: false, naStart: [], zmiany: [], vercel: null, awarie: [] }
     expect(zbierzNaDzis(spokoj({ it: [repo] }))).toMatchObject([{ id: `it:testy:crmp:${TERAZ}`, obszar: 'it', pilnosc: 'pilne', link: '/it' }])
     expect(zbierzNaDzis(spokoj({ it: null }))[0].tytul).toContain('IT')
     expect(zbierzNaDzis(spokoj({ it: undefined }))).toEqual([])

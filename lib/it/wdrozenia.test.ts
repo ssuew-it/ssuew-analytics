@@ -4,7 +4,7 @@ import { dziennikWdrozen, opisZmiany } from './wdrozenia'
 
 const TERAZ = Date.parse('2026-12-29T12:00:00Z')
 const repo = (nazwa: string, zmiany: [string, string][]): RepoIt => ({
-  nazwa, url: `https://github.com/o/${nazwa}`, strona: null, glowna: 'main', zmiana: 0, testy: null, pr: [], galezie: [], uciete: false, naStart: [],
+  nazwa, url: `https://github.com/o/${nazwa}`, strona: null, glowna: 'main', zmiana: 0, testy: null, pr: [], galezie: [], uciete: false, naStart: [], vercel: null, awarie: [],
   zmiany: zmiany.map(([opis, kiedy], i) => ({ id: `${nazwa}${i}`, opis, kiedy: Date.parse(kiedy), autor: 'ola' })),
 })
 

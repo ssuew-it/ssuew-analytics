@@ -22,6 +22,8 @@ vi.mock('@/lib/auth/guard', () => ({ ktoPyta: (...a: unknown[]) => ktoPyta(...a)
 vi.mock('@/lib/skrzynka/synchronizacja', () => s)
 const poranne = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/nadzis/poranne', () => ({ porannePowiadomienia: (...a: unknown[]) => poranne(...a) }))
+const odprawaIt = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/it/odprawaWysylka', () => ({ poniedzialkowaOdprawa: odprawaIt }))
 vi.mock('@/lib/skrzynka/push', () => ({ zweryfikujPush: (...a: unknown[]) => zweryfikujPush(...a) }))
 vi.mock('@/lib/skrzynka/stanOauth', () => ({
   podpiszStan: async (uid: string, cel = 'skrzynka') => `stan-${uid}-${cel}`,
@@ -39,6 +41,7 @@ beforeEach(() => {
   s.dogonEtykiety.mockResolvedValue(0)
   zweryfikujPush.mockReset()
   poranne.mockReset().mockResolvedValue({ stan: 'cisza' })
+  odprawaIt.mockReset().mockResolvedValue('nie-dzis')
   celStanu.mockReset().mockResolvedValue('skrzynka')
   polaczKalendarz.mockReset()
   vi.stubEnv('SKRZYNKA_CLIENT_ID', 'klient')
@@ -195,9 +198,10 @@ describe('push i cron', () => {
     expect(await zla.json()).toMatchObject({ error: expect.any(String), poranne: { stan: 'wyslane' } })
     s.synchronizuj.mockResolvedValueOnce({ stan: 'zrobione', watki: 2 })
     poranne.mockRejectedValueOnce(new Error('Firestore'))
+    odprawaIt.mockRejectedValueOnce(new Error('GitHub'))
     const dobra = await uruchom()
     expect(dobra.status).toBe(200)
-    expect(await dobra.json()).toEqual({ stan: 'zrobione', watki: 2, poranne: { stan: 'blad' } })
+    expect(await dobra.json()).toEqual({ stan: 'zrobione', watki: 2, poranne: { stan: 'blad' }, odprawaIt: 'blad' })
     log.mockRestore()
   })
 
