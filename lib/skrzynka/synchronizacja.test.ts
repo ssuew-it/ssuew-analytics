@@ -34,7 +34,7 @@ vi.mock('@/lib/skrzynka/google', async (oryginal) => ({
 }))
 
 import {
-  czytajWatekDlaModelu, dogonEtykiety, importujStrone, pokazWGmailu, polaczZmiany, raportUzgodnienia, uzgodnij, watkiDoUzgodnienia, klientGmaila, odnowObserwacje, polaczSkrzynke, przeliczZgloszenia, przetworzWatki, rozlaczSkrzynke, synchronizuj, wyslijMailSystemowy, wyslijOdpowiedz,
+  czytajWatekDlaModelu, dogonEtykiety, dopilnujSkrzynki, importujStrone, pokazWGmailu, polaczZmiany, raportUzgodnienia, uzgodnij, watkiDoUzgodnienia, klientGmaila, odnowObserwacje, polaczSkrzynke, przeliczZgloszenia, przetworzWatki, rozlaczSkrzynke, synchronizuj, wyslijMailSystemowy, wyslijOdpowiedz,
 } from '@/lib/skrzynka/synchronizacja'
 import { BladSkrzynki } from '@/lib/skrzynka/google'
 
@@ -746,6 +746,14 @@ describe('etykiety w Gmailu (E3)', () => {
     expect(g.zmienEtykiety).not.toHaveBeenCalledWith('uczelnia', expect.anything(), expect.arrayContaining(['INBOX']))
   })
 
+  it('przy wyłączonych etykietach newsletter też nie wchodzi do kolejki, a Gmail zostaje bez zmian', async () => {
+    wlacz({ trybProbny: true, etykiety: false })
+    g.watek.mockResolvedValue(watekZ('news', [{ od: 'a@firma.pl', kiedy: 100, naglowki: WYPIS }]))
+    await przetworzWatki(g as never, ['news'], { teraz: TERAZ, import: false })
+    expect(zapisane().sprawy[0].status).toBe('pominieta')
+    expect(g.zmienEtykiety).not.toHaveBeenCalled()
+  })
+
   it('ZROBIONE nadane w Gmailu zamyka sprawę, a własna zmiana nie wraca echem', async () => {
     wlacz()
     const pop = zapisanaZ('t1', { kategoria: 'studenci', gmail: { status: 'do-odpowiedzi', stany: ['do-odpowiedzi'], kategorie: ['studenci'] } })
@@ -898,5 +906,30 @@ describe('czytajWatekDlaModelu', () => {
     expect((await czytajWatekDlaModelu('t1')).id).toBe('t1')
     g.etykiety.mockRejectedValue(new Error('labels'))
     await expect(czytajWatekDlaModelu('t1')).rejects.toBeInstanceOf(BladSkrzynki)
+  })
+})
+
+describe('dopilnujSkrzynki', () => {
+  beforeEach(() => {
+    g.historia.mockResolvedValue({ history: [], historyId: '101' })
+    dane.wszystkieSprawy.mockResolvedValue([])
+  })
+  it('dociąga maile, gdy powiadomienia z Gmaila zamilkły, a świeżej synchronizacji nie powtarza', async () => {
+    dane.czytajStan.mockResolvedValue(stan({ wersjaDanych: 5, ostatniaSynchronizacja: TERAZ - 60_000 }))
+    await dopilnujSkrzynki(TERAZ)
+    expect(g.historia).not.toHaveBeenCalled()
+    dane.czytajStan.mockResolvedValue(stan({ wersjaDanych: 5, ostatniaSynchronizacja: TERAZ - 20 * 60_000 }))
+    await dopilnujSkrzynki(TERAZ)
+    expect(g.historia).toHaveBeenCalledTimes(1)
+  })
+  it('kończy przeliczenie bez wchodzenia do panelu', async () => {
+    dane.czytajStan.mockResolvedValue(stan({ wersjaDanych: 4, ostatniaSynchronizacja: TERAZ }))
+    await dopilnujSkrzynki(TERAZ)
+    expect(dane.zapiszStan).toHaveBeenCalledWith({ wersjaDanych: 5, przeliczenieOd: null })
+  })
+  it('rozłączona skrzynka zostaje w spokoju', async () => {
+    dane.czytajStan.mockResolvedValue(stan({ polaczona: false }))
+    await dopilnujSkrzynki(TERAZ)
+    expect(dane.wezDzierzawe).not.toHaveBeenCalled()
   })
 })

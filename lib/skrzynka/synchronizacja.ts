@@ -208,9 +208,9 @@ async function przetworz(
         recznie = true
       }
     }
-    // Automaty i newslettery znikają z kolejki dopiero razem z zapisem etykiet (projekt §9, E3); decyzji z panelu nie poprawiamy.
+    // Automaty i newslettery nie wchodzą do kolejki, także gdy etykiety w Gmailu są wyłączone; decyzji z panelu nie poprawiamy.
     const doOceny = !pop || (pop.status === 'do-przejrzenia' && !pop.gmail)
-    if (zapis && doOceny && !reka?.status && (stan.status === 'do-przejrzenia' || stan.status === 'do-odpowiedzi') && doPominieciaZReguly(kategoria, druga?.email ?? null)) {
+    if (doOceny && !reka?.status && (stan.status === 'do-przejrzenia' || stan.status === 'do-odpowiedzi') && doPominieciaZReguly(kategoria, druga?.email ?? null)) {
       stan = { status: 'pominieta', oczekujeOd: null, nowa: false }
     }
     return {
@@ -259,15 +259,11 @@ async function przetworz(
     if (!przed) nowe.push({ sprawa: s, watek: w })
     if (etykiety && zEtykietami) {
       const odczyt = odczytajEtykiety(w, etykiety, listy.etykiety)
-      // Próbnie status zostaje, ale dziennik ma pokazać to, co naprawdę by się stało - razem ze schowaniem newslettera.
-      const cel = !zapis && !przed && (s.status === 'do-przejrzenia' || s.status === 'do-odpowiedzi') && doPominieciaZReguly(s.kategoria, s.kontakt)
-        ? { ...s, status: 'pominieta' as const }
-        : s
-      const plan = planEtykiet(cel, odczyt, listy.etykiety, { nowaWiadomosc: !przed || ostatniaKiedy > przed.ostatnia.kiedy })
+      const plan = planEtykiet(s, odczyt, listy.etykiety, { nowaWiadomosc: !przed || ostatniaKiedy > przed.ostatnia.kiedy })
       // Próbnie zapisujemy tylko to, co wynika z tej zmiany - inaczej każda wiadomość powtarzałaby ten sam wpis.
       const zmiana = !przed || !takSamoWGmailu(przed.status, s.status) || przed.kategoria !== s.kategoria
       if (zapis && czyPusty(plan)) s.gmail = stanPoPlanie(s, odczyt, plan, listy.etykiety)
-      else if (zapis || zmiana) doEtykiet.push({ sprawa: s, odczyt, plan, powod: s.regula ? `${cel.status}, reguła ${s.regula}` : cel.status })
+      else if (zapis || zmiana) doEtykiet.push({ sprawa: s, odczyt, plan, powod: s.regula ? `${s.status}, reguła ${s.regula}` : s.status })
     }
     const druga = drugaStrona(w, my, prefiksy)
     if (druga) kontakty.push(kontaktZAdresu(druga))
@@ -454,6 +450,22 @@ export async function przeliczZgloszenia(
 /** Partia przeliczenia i budżet czasu jednego wywołania - z zapasem do limitu 60 s funkcji Vercela. */
 const PARTIA_PRZELICZENIA = 40
 const BUDZET_PRZELICZENIA_MS = 35_000
+
+const DOCIAGNIJ_PO_MS = 10 * 60_000
+/** Dwie, trzy partie: więcej na minutę Gmail nie przyjmuje. */
+const BUDZET_W_TLE_MS = 8_000
+
+/**
+ * Wołane co kwadrans przez strażnika. Powiadomienia z Gmaila potrafią
+ * zamilknąć bez śladu, a wtedy nowe maile czekałyby do porannego crona.
+ * Przy okazji kończy przeliczenie, które inaczej rusza tylko po wejściu do panelu.
+ */
+export async function dopilnujSkrzynki(teraz = Date.now()): Promise<void> {
+  const stan = await czytajStan()
+  if (!stan?.polaczona || stan.import.trwa) return
+  if ((stan.ostatniaSynchronizacja ?? 0) < teraz - DOCIAGNIJ_PO_MS) await synchronizuj(teraz)
+  if (stan.wersjaDanych < WERSJA_DANYCH) await przeliczZgloszenia(teraz, { partia: PARTIA_PRZELICZENIA, budzetMs: BUDZET_W_TLE_MS })
+}
 
 /** Obserwacja Gmaila wygasa po 7 dniach - cron odnawia ją codziennie. */
 export async function odnowObserwacje(): Promise<void> {

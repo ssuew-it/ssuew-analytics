@@ -1,4 +1,4 @@
-import { czystyHtml } from './html'
+import { czystyHtml, stopkaZKodu } from './html'
 import { organizacjaZEmaila } from './kontakty'
 import { czyGotowa } from './zwrotka'
 import {
@@ -250,7 +250,7 @@ export function sprawdzUstawienia(
     if (typeof x.stopkaHtml !== 'string' || x.stopkaHtml.length > MAKS_STOPKI_HTML) {
       return { blad: `Stopka HTML może mieć najwyżej ${MAKS_STOPKI_HTML} znaków.` }
     }
-    z.stopkaHtml = czystyHtml(x.stopkaHtml).trim()
+    z.stopkaHtml = stopkaZKodu(czystyHtml(x.stopkaHtml).trim())
   }
   if (x.pomijaneAdresy !== undefined) {
     const l = lista(x.pomijaneAdresy)

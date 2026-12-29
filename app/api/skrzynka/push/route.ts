@@ -12,7 +12,12 @@ export const maxDuration = 60
  * punkt historii.
  */
 export async function POST(req: NextRequest) {
-  if (!(await zweryfikujPush(req.headers.get('authorization')))) return new NextResponse(null, { status: 401 })
+  if (!(await zweryfikujPush(req.headers.get('authorization')))) {
+    console.warn('[skrzynka] push odrzucony - zły podpis albo konto subskrypcji')
+    return new NextResponse(null, { status: 401 })
+  }
+  // Bez wpisu nie da się odróżnić ciszy w skrzynce od powiadomień, które nie docierają.
+  console.log('[skrzynka] push przyjęty')
   after(() => synchronizuj().catch((e) => console.error('[skrzynka] push:', e)))
   return new NextResponse(null, { status: 204 })
 }

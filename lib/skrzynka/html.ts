@@ -52,6 +52,18 @@ export function htmlNaTekst(html: string): string {
     .trim()
 }
 
+/**
+ * Stopka skopiowana z edytora kodu przychodzi jako pokolorowany tekst, a nie
+ * jako HTML - adresat zobaczyłby znaczniki. Gdy po zdjęciu kolorów zostaje kod
+ * strony, bierzemy ten kod, bez oprawy dokumentu.
+ */
+export function stopkaZKodu(html: string): string {
+  if (!html.includes('&lt;')) return html
+  const kod = htmlNaTekst(html)
+  if (!/^<(!doctype|html|body|table|div|p)\b/i.test(kod)) return html
+  return czystyHtml(kod.replace(/<title\b[^>]*>[\s\S]*?<\/title\s*>/gi, '').replace(/<!doctype[^>]*>|<\/?(html|head|body)\b[^>]*>/gi, '')).trim()
+}
+
 /** Tekst odpowiedzi do części HTML maila: znaki specjalne zabezpieczone, nowe linie jako `<br>`. */
 export function tekstNaHtml(tekst: string): string {
   return tekst

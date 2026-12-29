@@ -3,6 +3,7 @@ import { dzialaniaRef, kontaktyRef, organizacjeRef, skrzynkaLicznikRef, skrzynka
 import { naSklad } from '@/lib/planer/stan'
 import { dzisWarszawa, polnocWarszawa } from '@/lib/czas'
 import { przesunDate } from '@/lib/planer/trwanie'
+import { stopkaZKodu } from './html'
 import { progAlarmu } from './statusy'
 import { DNI_MIEDZY_ZWROTKAMI } from './zwrotka'
 import type { SprawaDoLiczb } from './statystyki'
@@ -479,7 +480,7 @@ export async function czytajUstawienia(): Promise<UstawieniaSkrzynki> {
   const d = (await skrzynkaUstawieniaRef().get()).data()
   return {
     stopka: typeof d?.stopka === 'string' ? d.stopka : DOMYSLNA_STOPKA,
-    stopkaHtml: typeof d?.stopkaHtml === 'string' ? d.stopkaHtml : '',
+    stopkaHtml: typeof d?.stopkaHtml === 'string' ? stopkaZKodu(d.stopkaHtml) : '',
     pomijaneAdresy: listaTekstow(d?.pomijaneAdresy),
     pomijaneDomeny: listaTekstow(d?.pomijaneDomeny),
     przelaczniki: naPrzelaczniki(d?.przelaczniki),
