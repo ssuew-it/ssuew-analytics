@@ -114,6 +114,8 @@ describe('połączenie', () => {
     s.polaczZmiany.mockResolvedValueOnce('ok').mockResolvedValueOnce('brak-zmian')
     expect(await gdzie()).toBe(`${BAZA}/skrzynka?zmiany=ok&ustawienia=1`)
     expect(await gdzie()).toBe(`${BAZA}/skrzynka?blad=brak-zmian`)
+    s.polaczZmiany.mockRejectedValueOnce(new BladSkrzynki('limit', 'Gmail 403'))
+    expect(await gdzie()).toBe(`${BAZA}/skrzynka?blad=limit`)
     ktoPyta.mockResolvedValue({ uid: 'kod:1', email: 'Jula', rola: 'board' })
     expect((await zgodaZmian(zadanie('/api/skrzynka/zmiany'))).status).toBe(403)
   })

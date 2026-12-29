@@ -1,5 +1,5 @@
 import { czyFormularz } from './formularz'
-import { htmlNaTekst, tekstNaHtml } from './html'
+import { tekstNaHtml } from './html'
 import { bezOgonkow, czyProsba } from './klasyfikacja'
 import { domena } from './kontakty'
 import { AUTOMATY, kierunki } from './statusy'
@@ -81,13 +81,25 @@ const akapity = (tresc: string) =>
     .join('')
 
 /**
+ * Automat podpisuje się Samorządem, nie osobą: stopka z Ustawień może mieć
+ * czyjeś nazwisko i telefon, więc zwrotka jej nie używa.
+ */
+export const STOPKA_SAMORZADU = 'Samorząd Studentów Uniwersytetu Ekonomicznego we Wrocławiu\nkontakt@samorzad.ue.wroc.pl\nhttps://samorzad.ue.wroc.pl'
+const LINK_STOPKI = 'color:#1a4f9c;text-decoration:none'
+const STOPKA_SAMORZADU_HTML =
+  '<img src="https://samorzad.ue.wroc.pl/sig/logo-h.png" width="216" height="68" alt="Samorząd Studentów Uniwersytetu Ekonomicznego we Wrocławiu" style="display:block;border:0;margin:0 0 10px">' +
+  '<div style="font-size:13px;line-height:1.5;color:#4a5662">' +
+  `<a href="mailto:kontakt@samorzad.ue.wroc.pl" style="${LINK_STOPKI}">kontakt@samorzad.ue.wroc.pl</a> &nbsp;·&nbsp; ` +
+  `<a href="https://samorzad.ue.wroc.pl" style="${LINK_STOPKI}">samorzad.ue.wroc.pl</a></div>`
+
+/**
  * Mail z lekkim układem: akapity, pogrubienia i cienka linia nad stopką. Bez
- * kolorowego tła i obrazków - ma wyglądać jak list, nie jak newsletter. Pod
+ * kolorowego tła, z samym logo w stopce - ma wyglądać jak list, nie jak newsletter. Pod
  * stopką drobno link do informacji o danych i numer sprawy.
  */
 export function trescZwrotki(
   u: UstawieniaZwrotki,
-  o: { wariant: TrescZwrotki; jezyk: JezykZwrotki; numer: string | null; stopka: string; stopkaHtml: string },
+  o: { wariant: TrescZwrotki; jezyk: JezykZwrotki; numer: string | null },
 ): { tekst: string; html: string } {
   const t = u.tresci[o.wariant]
   const tresc = (o.jezyk === 'oba' ? [t.pl, t.en] : [t[o.jezyk]]).map((x) => x.trim())
@@ -97,9 +109,8 @@ export function trescZwrotki(
     oba: 'Jak przetwarzamy dane osobowe / How we process personal data',
   }[o.jezyk]
   const ref = dopisekNumeru(o.numer)
-  const stopkaTekst = o.stopka || (o.stopkaHtml ? htmlNaTekst(o.stopkaHtml) : '')
   const drobneTekst = [u.linkRodo ? `${opisLinku}: ${u.linkRodo}` : '', ref].filter(Boolean).join('\n')
-  const tekst = [tresc.join('\n\n* * *\n\n').replace(POGRUBIENIE, '$1'), stopkaTekst, drobneTekst].filter(Boolean).join('\n\n')
+  const tekst = [tresc.join('\n\n* * *\n\n').replace(POGRUBIENIE, '$1'), STOPKA_SAMORZADU, drobneTekst].filter(Boolean).join('\n\n')
 
   const drobneHtml = [
     u.linkRodo ? `<a href="${tekstNaHtml(u.linkRodo)}" style="color:#8a949e;text-decoration:underline">${opisLinku}</a>` : '',
@@ -111,7 +122,7 @@ export function trescZwrotki(
     '<div style="max-width:600px;padding:8px 4px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1f2a35">' +
     tresc.map(akapity).join(linia) +
     linia +
-    (o.stopkaHtml || (stopkaTekst ? `<div style="font-size:13px;line-height:1.5;color:#4a5662">${tekstNaHtml(stopkaTekst)}</div>` : '')) +
+    STOPKA_SAMORZADU_HTML +
     (drobneHtml ? `<div style="margin-top:14px;font-size:11px;line-height:1.5;color:#8a949e">${drobneHtml}</div>` : '') +
     '</div></body></html>'
   return { tekst, html }

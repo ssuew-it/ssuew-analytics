@@ -3,6 +3,7 @@ import { tylkoWlasciciel } from '@/lib/asystent/tylkoWlasciciel'
 import { polaczKalendarz } from '@/lib/kalendarz/polaczenie'
 import { polaczDysk } from '@/lib/dysk/polaczenie'
 import { celStanu } from '@/lib/skrzynka/stanOauth'
+import { BladSkrzynki } from '@/lib/skrzynka/google'
 import { polaczSkrzynke, polaczZmiany } from '@/lib/skrzynka/synchronizacja'
 import { TYLKO_WLASCICIEL } from '@/lib/skrzynka/typy'
 
@@ -40,6 +41,6 @@ export async function GET(req: NextRequest) {
     return wroc(wynik === 'ok' ? undefined : wynik)
   } catch (e) {
     console.error(`[${cel}] połączenie:`, e)
-    return wroc('polaczenie')
+    return wroc(e instanceof BladSkrzynki && e.rodzaj === 'limit' ? 'limit' : 'polaczenie')
   }
 }

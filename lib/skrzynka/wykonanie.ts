@@ -137,7 +137,7 @@ export async function wyslijZwrotki(
       }
       const odp = przygotujOdpowiedz(await g.watekDoOdpowiedzi(sprawa.id), k.nasz)
       if (!odp) continue
-      const { tekst, html } = trescZwrotki(u.zwrotka, { ...o, numer: sprawa.numer ?? null, stopka: u.stopka, stopkaHtml: u.stopkaHtml })
+      const { tekst, html } = trescZwrotki(u.zwrotka, { ...o, numer: sprawa.numer ?? null })
       await g.wyslij(
         zbudujMail({ od: k.nasz, nazwaOd: NADAWCA, ...odp, do: o.do, tekst, html, stopka: '', automat: true, pliki: [] }),
         sprawa.id,
