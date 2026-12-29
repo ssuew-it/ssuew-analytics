@@ -133,6 +133,9 @@ export function sprawyIt(repozytoria: RepoIt[], teraz: number): SprawaIt[] {
     .sort((a, b) => KOLEJNOSC[a.pilnosc] - KOLEJNOSC[b.pilnosc])
 }
 
+/** Strażnik tytułuje zgłoszenia „Nie działa: nazwa-projektu”. */
+export const projektZTytulu = (tytul: string) => tytul.replace(/^Nie działa:\s*/, '')
+
 type AutorCommita = { name: string | null; user: { login: string } | null } | null
 const autor = (a: AutorCommita) => a?.user?.login ?? a?.name ?? 'nieznany'
 
@@ -205,7 +208,7 @@ export function naRepozytoria(surowe: SuroweRepo[]): RepoIt[] {
       })),
       uciete: (r.refs?.totalCount ?? 0) > refs.length,
       naStart: (r.issues?.nodes ?? []).map((i) => ({ nr: i.number, tytul: i.title, url: i.url })),
-      awarie: (r.awarie?.nodes ?? []).map((a) => ({ projekt: a.title.replace(/^Nie działa:\s*/, ''), nr: a.number, url: a.url, od: Date.parse(a.createdAt), do: a.closedAt ? Date.parse(a.closedAt) : null })),
+      awarie: (r.awarie?.nodes ?? []).map((a) => ({ projekt: projektZTytulu(a.title), nr: a.number, url: a.url, od: Date.parse(a.createdAt), do: a.closedAt ? Date.parse(a.closedAt) : null })),
       zmiany: (r.defaultBranchRef?.target?.history?.nodes ?? []).map((c) => ({ id: c.oid, opis: c.message.split('\n', 1)[0], kiedy: Date.parse(c.committedDate), autor: autor(c.author) })),
     }
   })
