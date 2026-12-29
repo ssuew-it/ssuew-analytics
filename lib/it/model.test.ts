@@ -6,7 +6,7 @@ const DZIEN = 86_400_000
 const przed = (dni: number) => TERAZ - dni * DZIEN
 
 const repo = (n: Partial<RepoIt> = {}): RepoIt => ({
-  nazwa: 'crmp', url: 'https://github.com/o/crmp', strona: null, glowna: 'main', zmiana: TERAZ, testy: 'ok', pr: [], galezie: [], uciete: false, ...n,
+  nazwa: 'crmp', url: 'https://github.com/o/crmp', strona: null, glowna: 'main', zmiana: TERAZ, testy: 'ok', pr: [], galezie: [], uciete: false, naStart: [], zmiany: [], ...n,
 })
 const pr = (n: object = {}) => ({ nr: 2, tytul: 'Zmiana', url: 'https://github.com/o/crmp/pull/2', autor: 'ola', od: przed(3), stan: 'czeka' as const, testy: 'ok' as const, ...n })
 const galaz = (n: object = {}) => ({ nazwa: 'nowe', url: 'u', autor: 'ola', ostatni: przed(8), wlasne: 3, maPr: false, ...n })
@@ -32,6 +32,13 @@ describe('sprawyIt', () => {
     expect(l[0].szczegol).toBe('#2 · ola · czeka 3 dni')
   })
 
+  it('przegląd projektu przypomina po pół roku; bez daty nie nęka', () => {
+    const k = (przeglad: string | null) => sprawyIt([repo({ karta: { opiekun: 'Ola', zastepca: '', przeglad } })], TERAZ)
+    expect(k(null)).toEqual([])
+    expect(k('2026-09-01')).toEqual([])
+    expect(k('2026-06-01')).toMatchObject([{ id: 'przeglad:crmp:2026-06-01', pilnosc: 'wkrotce', tytul: 'Przejrzyj projekt crmp', szczegol: 'opiekun: Ola · ostatnio 210 dni temu' }])
+  })
+
   it('gałąź z pracą bez PR po tygodniu; scalona, z PR i nieporównana nie', () => {
     const l = sprawyIt([repo({ galezie: [galaz(), galaz({ nazwa: 'a', wlasne: 0 }), galaz({ nazwa: 'b', maPr: true }), galaz({ nazwa: 'c', wlasne: null })] })], TERAZ)
     expect(l.map((x) => x.tytul)).toEqual(['Gałąź bez PR w crmp: nowe'])
@@ -43,7 +50,8 @@ describe('sprawyIt', () => {
 describe('naRepozytoria', () => {
   const surowe = {
     name: 'admin-os', url: 'https://github.com/o/admin-os', homepageUrl: '', isArchived: false, pushedAt: '2026-12-28T12:00:00Z',
-    defaultBranchRef: { name: 'master', target: { committedDate: '2026-12-26T12:00:00Z', statusCheckRollup: { state: 'PENDING' } } },
+    defaultBranchRef: { name: 'master', target: { committedDate: '2026-12-26T12:00:00Z', statusCheckRollup: { state: 'PENDING' }, history: { nodes: [{ oid: 'abc', message: 'feat: x\n\nDlaczego: y', committedDate: '2026-12-26T12:00:00Z', author: { name: 'Ola', user: null } }] } } },
+    issues: { nodes: [{ number: 7, title: 'Popraw stopkę', url: 'i' }] },
     pullRequests: { nodes: [{ number: 1, title: 'T', url: 'p', createdAt: '2026-12-27T12:00:00Z', isDraft: false, reviewDecision: 'APPROVED', author: null, commits: { nodes: [{ commit: { statusCheckRollup: { state: 'ERROR' } } }] } }] },
     refs: { totalCount: 61, nodes: [
       { name: 'master', target: { committedDate: '2026-12-28T12:00:00Z', author: null }, associatedPullRequests: { totalCount: 0 }, compare: { behindBy: 0 } },
@@ -56,6 +64,8 @@ describe('naRepozytoria', () => {
     const [r, ...reszta] = naRepozytoria([surowe, { ...surowe, isArchived: true }])
     expect(reszta).toEqual([])
     expect(r).toMatchObject({ nazwa: 'admin-os', strona: null, glowna: 'master', testy: 'trwa', uciete: true, zmiana: przed(2) })
+    expect(r.naStart).toEqual([{ nr: 7, tytul: 'Popraw stopkę', url: 'i' }])
+    expect(r.zmiany).toEqual([{ id: 'abc', opis: 'feat: x', kiedy: przed(2), autor: 'Ola' }])
     expect(r.pr).toEqual([{ nr: 1, tytul: 'T', url: 'p', autor: 'nieznany', od: przed(1), stan: 'zatwierdzony', testy: 'blad' }])
     expect(r.galezie).toEqual([
       { nazwa: 'feat/x#1', url: 'https://github.com/o/admin-os/tree/feat/x%231', autor: 'Ola', ostatni: przed(8), wlasne: 3, maPr: true },
@@ -64,6 +74,6 @@ describe('naRepozytoria', () => {
   })
 
   it('puste repozytorium nie wywraca listy', () => {
-    expect(naRepozytoria([{ ...surowe, defaultBranchRef: null, pullRequests: { nodes: [] }, refs: null }])).toMatchObject([{ glowna: 'main', testy: null, galezie: [], uciete: false }])
+    expect(naRepozytoria([{ ...surowe, defaultBranchRef: null, pullRequests: { nodes: [] }, refs: null }])).toMatchObject([{ glowna: 'main', testy: null, galezie: [], uciete: false, zmiany: [] }])
   })
 })

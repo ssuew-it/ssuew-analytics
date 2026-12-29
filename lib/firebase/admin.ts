@@ -80,6 +80,11 @@ export function orbitaZadaniaRef() {
   return bazaAdmin().collection('orbitaZadania')
 }
 
+/** Karty projektów Zespołu IT (opiekun, zastępca, przegląd) - jeden dokument, klucz to nazwa repozytorium. Tylko serwer. */
+export function zespolItRef() {
+  return bazaAdmin().collection('zespolIt').doc('karty')
+}
+
 /** Notatki asystenta - tylko serwer; reguła końcowa zamyka je przed przeglądarką. */
 export function notatkiRef() {
   return bazaAdmin().collection('asystentNotatki')

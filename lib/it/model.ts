@@ -22,6 +22,20 @@ export interface GalazIt {
   maPr: boolean
 }
 
+export interface KartaProjektu {
+  opiekun: string
+  zastepca: string
+  /** Dzień ostatniego przeglądu (RRRR-MM-DD): README, zależności, zmienne, dostęp. */
+  przeglad: string | null
+}
+
+export interface ZmianaIt {
+  id: string
+  opis: string
+  kiedy: number
+  autor: string
+}
+
 export interface RepoIt {
   nazwa: string
   url: string
@@ -36,6 +50,11 @@ export interface RepoIt {
   galezie: GalazIt[]
   /** Gałęzi jest więcej, niż pobieramy. */
   uciete: boolean
+  /** Otwarte zgłoszenia z etykietą „na-start”. */
+  naStart: { nr: number; tytul: string; url: string }[]
+  /** Ostatnie commity na gałęzi głównej - z nich powstaje dziennik wdrożeń. */
+  zmiany: ZmianaIt[]
+  karta?: KartaProjektu
 }
 
 export interface SprawaIt {
@@ -50,6 +69,7 @@ const DZIEN_MS = 86_400_000
 /** Zasady zespołu - te same liczby stoją w `lib/it/zasady.ts`. */
 export const DNI_NA_SPRAWDZENIE = 2
 export const DNI_BEZ_RUCHU = 7
+export const DNI_DO_PRZEGLADU = 180
 
 export const ileDni = (od: number, teraz: number) => Math.max(0, Math.floor((teraz - od) / DZIEN_MS))
 const dni = (n: number) => (n === 1 ? '1 dzień' : `${n} dni`)
@@ -80,10 +100,18 @@ export function sprawyIt(repozytoria: RepoIt[], teraz: number): SprawaIt[] {
         if (!bezPr(g) || wiek < DNI_BEZ_RUCHU) continue
         wynik.push({ id: `galaz:${r.nazwa}:${g.nazwa}:${g.ostatni}`, pilnosc: 'wkrotce', tytul: `Gałąź bez PR w ${r.nazwa}: ${g.nazwa}`, szczegol: `${g.autor} · ostatni commit ${dni(wiek)} temu`, url: g.url })
       }
+      const przeglad = r.karta?.przeglad
+      const odPrzegladu = przeglad ? ileDni(Date.parse(`${przeglad}T12:00:00Z`), teraz) : 0
+      if (odPrzegladu >= DNI_DO_PRZEGLADU) {
+        wynik.push({ id: `przeglad:${r.nazwa}:${przeglad}`, pilnosc: 'wkrotce', tytul: `Przejrzyj projekt ${r.nazwa}`, szczegol: `opiekun: ${r.karta?.opiekun || 'brak'} · ostatnio ${dni(odPrzegladu)} temu`, url: r.url })
+      }
       return wynik
     })
     .sort((a, b) => KOLEJNOSC[a.pilnosc] - KOLEJNOSC[b.pilnosc])
 }
+
+type AutorCommita = { name: string | null; user: { login: string } | null } | null
+const autor = (a: AutorCommita) => a?.user?.login ?? a?.name ?? 'nieznany'
 
 type Zbiorczy = { statusCheckRollup: { state: string } | null } | null
 /** Kształt odpowiedzi GraphQL - patrz `ZAPYTANIE` w `lib/it/dane.ts`. */
@@ -93,7 +121,8 @@ export interface SuroweRepo {
   homepageUrl: string | null
   isArchived: boolean
   pushedAt: string
-  defaultBranchRef: { name: string; target: (Zbiorczy & { committedDate?: string }) | null } | null
+  defaultBranchRef: { name: string; target: (Zbiorczy & { committedDate?: string; history?: { nodes: { oid: string; message: string; committedDate: string; author: AutorCommita }[] } }) | null } | null
+  issues?: { nodes: { number: number; title: string; url: string }[] }
   pullRequests: {
     nodes: {
       number: number; title: string; url: string; createdAt: string; isDraft: boolean; reviewDecision: string | null
@@ -105,7 +134,7 @@ export interface SuroweRepo {
     totalCount: number
     nodes: {
       name: string
-      target: { committedDate: string; author: { name: string | null; user: { login: string } | null } | null }
+      target: { committedDate: string; author: AutorCommita }
       associatedPullRequests: { totalCount: number }
       compare: { behindBy: number } | null
     }[]
@@ -141,12 +170,14 @@ export function naRepozytoria(surowe: SuroweRepo[]): RepoIt[] {
       galezie: refs.filter((g) => g.name !== glowna).map((g) => ({
         nazwa: g.name,
         url: adresGalezi(r.url, g.name),
-        autor: g.target.author?.user?.login ?? g.target.author?.name ?? 'nieznany',
+        autor: autor(g.target.author),
         ostatni: Date.parse(g.target.committedDate),
         wlasne: g.compare?.behindBy ?? null,
         maPr: g.associatedPullRequests.totalCount > 0,
       })),
       uciete: (r.refs?.totalCount ?? 0) > refs.length,
+      naStart: (r.issues?.nodes ?? []).map((i) => ({ nr: i.number, tytul: i.title, url: i.url })),
+      zmiany: (r.defaultBranchRef?.target?.history?.nodes ?? []).map((c) => ({ id: c.oid, opis: c.message.split('\n', 1)[0], kiedy: Date.parse(c.committedDate), autor: autor(c.author) })),
     }
   })
 }

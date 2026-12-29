@@ -1,6 +1,9 @@
+import { dzisWarszawa } from '@/lib/czas'
+import { naIso } from '@/lib/planer/trwanie'
 import { odmiana } from '@/lib/asystent/fakty'
 import { DOKUMENTACJA } from '@/lib/it/dokumentacja'
 import { bezPr, ileDni, sprawyIt, type GalazIt, type PrIt, type RepoIt, type SprawaIt, type Testy } from '@/lib/it/model'
+import { KartaProjektu } from './KartaProjektu'
 import { SkrotyDokumentacji } from './SkrotyDokumentacji'
 
 const TESTY: Record<Exclude<Testy, null>, { nazwa: string; styl: string }> = {
@@ -35,6 +38,7 @@ export function SzkieletIt() {
 export function PanelIt({ repozytoria, teraz }: { repozytoria: RepoIt[]; teraz: number }) {
   const sprawy = sprawyIt(repozytoria, teraz)
   const pr = repozytoria.flatMap((r) => r.pr)
+  const naStart = repozytoria.flatMap((r) => r.naStart.map((z) => ({ ...z, repo: r.nazwa })))
   const liczby = [
     { nazwa: 'PR do sprawdzenia', ile: pr.filter((p) => p.stan === 'czeka').length },
     { nazwa: 'gałęzie z pracą bez PR', ile: repozytoria.flatMap((r) => r.galezie).filter(bezPr).length },
@@ -66,6 +70,22 @@ export function PanelIt({ repozytoria, teraz }: { repozytoria: RepoIt[]; teraz: 
         )}
       </section>
 
+      <section className="deck-card rounded-lg p-[18px]" aria-labelledby="it-na-start">
+        <h2 id="it-na-start" className="text-[15px] font-semibold">Zadania na start</h2>
+        {naStart.length === 0 ? (
+          <p className="mt-1.5 text-[13px] text-deck-muted">Nie ma jeszcze żadnych. Na GitHubie wybierz w projekcie „New issue”, a potem „Zadanie na start” - pojawi się tutaj.</p>
+        ) : (
+          <ul className="mt-2 grid gap-2">
+            {naStart.map((z) => (
+              <li key={z.url} className="text-[13.5px]">
+                <a href={z.url} target="_blank" rel="noopener noreferrer" className={`break-words ${LINK}`}>{z.tytul}</a>
+                <span className="text-[12px] text-deck-muted"> · {z.repo}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <ul className="grid gap-3 lg:grid-cols-2">
         {repozytoria.map((r) => <li key={r.nazwa} className="min-w-0"><Repo r={r} teraz={teraz} /></li>)}
       </ul>
@@ -82,6 +102,7 @@ function Repo({ r, teraz }: { r: RepoIt; teraz: number }) {
       </div>
       {DOKUMENTACJA[r.nazwa] && <p className="text-[12.5px] text-deck-muted">{DOKUMENTACJA[r.nazwa].opis}</p>}
       <p className="mt-1.5 text-[12px] text-deck-muted">{r.glowna}: {wynik(r.testy)} · ostatnia zmiana {temu(r.zmiana, teraz)}</p>
+      <KartaProjektu repo={r.nazwa} karta={r.karta} dzis={naIso(dzisWarszawa(new Date(teraz)))} />
 
       {r.pr.length > 0 && (
         <ul aria-label={`Pull requesty ${r.nazwa}`} className="mt-3 grid gap-2">
