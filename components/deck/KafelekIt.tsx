@@ -2,7 +2,7 @@ import { use } from 'react'
 import { Logotyp } from '@/components/ui/Logotyp'
 import { odmiana } from '@/lib/asystent/fakty'
 import { OPISY_PLANET, type Centrum } from '@/lib/centrum/model'
-import { USLUGI } from '@/lib/status/uslugi'
+import { krotkaNazwa, USLUGI } from '@/lib/status/uslugi'
 import { DeckTile } from './DeckTile'
 
 export function KafelekItZDanymi({ systemy }: { systemy: Promise<Centrum | null> }) {
@@ -30,7 +30,7 @@ export function KafelekIt({ dane }: { dane: Centrum | null | undefined }) {
             <li key={u.id} data-stan={stan} className="flex min-w-0 items-center gap-3 xl:flex-col xl:text-center">
               <Logotyp projekt={u.id} className="logotyp-stan h-10 w-10 sm:h-12 sm:w-12 xl:h-14 xl:w-14" />
               <span className="min-w-0 text-[12.5px] font-medium leading-tight">
-                {u.nazwa}
+                {krotkaNazwa(u.id)}
                 <span className="it-stan mt-0.5 block text-[11.5px] font-normal">{stan ? OPISY_PLANET[stan] : dane === null ? 'brak danych' : 'łączę…'}</span>
               </span>
             </li>

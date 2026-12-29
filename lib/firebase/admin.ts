@@ -84,7 +84,7 @@ export function orbitaZadaniaRef() {
  * Zespół IT, tylko serwer. `karty` - klucz to nazwa repozytorium; `dostepy` - kto ma
  * dostęp do czego, nigdy hasła; `odprawa` - adresy i dzień ostatniej wysyłki.
  */
-export function zespolItRef(dokument: 'karty' | 'dostepy' | 'odprawa') {
+export function zespolItRef(dokument: 'karty' | 'dostepy' | 'odprawa' | 'zadania') {
   return bazaAdmin().collection('zespolIt').doc(dokument)
 }
 

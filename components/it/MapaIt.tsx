@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { odmiana } from '@/lib/asystent/fakty'
 import { OPISY_STANU, type Planeta, type StanProjektu } from '@/lib/it/konstelacja'
 import { Logotyp } from '@/components/ui/Logotyp'
+import { krotkaNazwa } from '@/lib/status/uslugi'
 import { Narzedzia } from './Narzedzia'
 
 const WAGA: Record<StanProjektu, number> = { awaria: 0, blad: 1, trwa: 2, ok: 3, brak: 4 }
@@ -38,19 +39,19 @@ export function MapaIt({ planety }: { planety: Planeta[] }) {
               type="button"
               onClick={() => setWybrany(x.nazwa)}
               aria-pressed={x.nazwa === p.nazwa}
-              aria-label={`${x.nazwa}: ${OPISY_STANU[x.stan]}${x.sprawy ? `, ${odmiana(x.sprawy, ['sprawa', 'sprawy', 'spraw'])}` : ''}`}
+              aria-label={`${krotkaNazwa(x.nazwa)}: ${OPISY_STANU[x.stan]}${x.sprawy ? `, ${odmiana(x.sprawy, ['sprawa', 'sprawy', 'spraw'])}` : ''}`}
               className="it-planeta"
               data-stan={x.stan}
               style={{ left: `${m.x}%`, top: `${m.y}%` }}
             >
               <span className="it-tarcza"><Logotyp projekt={x.nazwa} className="logotyp-stan h-full w-full" />{x.sprawy > 0 && <span className="it-licznik">{x.sprawy}</span>}</span>
-              <span className="it-nazwa">{x.nazwa}</span>
+              <span className="it-nazwa">{krotkaNazwa(x.nazwa)}</span>
             </button>
           )
         })}
       </div>
       <div key={p.nazwa} aria-live="polite" className="it-panel border-t border-white/8 p-5 lg:border-l lg:border-t-0">
-        <div className="flex items-center gap-3"><Logotyp projekt={p.nazwa} className="h-11 w-11" /><h2 className="min-w-0 break-words text-[22px] font-semibold leading-tight">{p.nazwa}</h2></div>
+        <div className="flex items-center gap-3"><Logotyp projekt={p.nazwa} className="h-11 w-11" /><h2 className="min-w-0 break-words text-[22px] font-semibold leading-tight">{krotkaNazwa(p.nazwa)}</h2></div>
         {p.opis && <p className="mt-1 text-[13.5px] text-deck-muted">{p.opis}</p>}
         <p className="mb-4 mt-2 text-[12.5px] text-deck-muted">
           <span className="it-stan" data-stan={p.stan}>{OPISY_STANU[p.stan]}</span>

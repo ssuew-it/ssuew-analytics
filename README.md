@@ -167,6 +167,7 @@ Strona `/it` (tylko właściciel) pokazuje stan organizacji `ssuew-it`: PR-y do 
 - `/it/wdrozenia` składa dziennik z opisów commitów na gałęziach głównych z 30 dni (najwyżej 30 na projekt). Pomija `docs`, `ci`, `test`, `chore`, `build`, `refactor` i `style`.
 - Mapa na `/it` pokazuje stan projektów i ich narzędzia. Strona, GitHub i Vercel dopisują się same; linki do Supabase, Dysku i arkuszy wpisuje się na karcie projektu.
 - `/zglos` to publiczny formularz (bez logowania, 8 zgłoszeń na kwadrans z adresu IP). Zgłoszenia czekają w Firestore `zgloszeniaIt`, na GitHuba przenosi je człowiek, a zamknięcie usuwa je razem z kontaktem.
+- Tablica zadań na `/it` (`zespolIt/zadania`, do 200 zadań): trzy kolumny, przypinanie, przycisk „Przypnij” przy PR i sprawach z GitHuba. Terminy do 3 dni naprzód trafiają do „Na dziś” i odprawy. Skończone znikają po 14 dniach.
 - `/it/dostepy` (`zespolIt/dostepy`) mówi, kto ma do czego dostęp. Bez haseł. Przypomina 30 dni przed wygaśnięciem.
 - `/it/odprawa`: w poniedziałek poranny cron wysyła mail na zapisane adresy. Pusta lista go wyłącza.
 - Dziennik awarii to zgłoszenia z etykietą `awaria`, które zakłada i zamyka strażnik w repozytorium `ssuew-it/.github`.
