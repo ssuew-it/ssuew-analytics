@@ -1,8 +1,10 @@
+import { cache } from 'react'
 import { FieldValue } from 'firebase-admin/firestore'
 import { dzisWarszawa } from '@/lib/czas'
 import { bazaAdmin, zespolItRef, zgloszeniaItRef } from '@/lib/firebase/admin'
 import { naDostep, sprawyDostepow, type Dostep } from './dostepy'
 import type { SprawaIt } from './model'
+import { MAKS_ZADAN, naZadanie, przedawnione, sprawyZadan, type ZadanieIt } from './zadania'
 import { naZgloszenie, sprawyZgloszen, type Zgloszenie } from './zgloszenia'
 
 /** Więcej otwartych zgłoszeń naraz to już spam, nie praca. */
@@ -20,6 +22,27 @@ export async function czytajDostepy(): Promise<Dostep[]> {
 
 export const zapiszDostep = ({ id, ...d }: Dostep) => zespolItRef('dostepy').set({ [id]: d }, { merge: true })
 export const usunDostep = (id: string) => zespolItRef('dostepy').set({ [id]: FieldValue.delete() }, { merge: true })
+
+const naZadania = (dane: Record<string, unknown>): ZadanieIt[] =>
+  Object.entries(dane).flatMap(([id, x]) => {
+    const z = naZadanie(x)
+    return z ? [{ id, ...z, zmiana: Number((x as { zmiana?: unknown }).zmiana) || 0 }] : []
+  })
+
+/** Jedno wejście na ekran pyta o tablicę dwa razy (tablica i przyciski „Przypnij”). */
+export const czytajZadania = cache(async (): Promise<ZadanieIt[]> => naZadania((await zespolItRef('zadania').get()).data() ?? {}))
+
+/** `false` - tablica pełna. Przy okazji usuwa dawno skończone. */
+export const zapiszZadanie = ({ id, ...z }: ZadanieIt): Promise<boolean> =>
+  bazaAdmin().runTransaction(async (t) => {
+    const ref = zespolItRef('zadania')
+    const lista = naZadania((await t.get(ref)).data() ?? {})
+    const zbedne = lista.filter((x) => x.id !== id && przedawnione(x, z.zmiana))
+    if (!lista.some((x) => x.id === id) && lista.length - zbedne.length >= MAKS_ZADAN) return false
+    t.set(ref, { ...Object.fromEntries(zbedne.map((x) => [x.id, FieldValue.delete()])), [id]: z }, { merge: true })
+    return true
+  })
+export const usunZadanie = (id: string) => zespolItRef('zadania').set({ [id]: FieldValue.delete() }, { merge: true })
 
 export async function czytajZgloszenia(): Promise<Zgloszenie[]> {
   const q = await zgloszeniaItRef().orderBy('kiedy', 'desc').limit(MAKS_ZGLOSZEN).get()
@@ -41,8 +64,9 @@ export const usunZgloszenie = (id: string) => zgloszeniaItRef().doc(id).delete()
 
 /** Sprawy, które nie pochodzą z GitHuba. */
 export async function sprawyZespolu(teraz: Date): Promise<SprawaIt[]> {
-  const [dostepy, zgloszenia] = await Promise.all([czytajDostepy(), czytajZgloszenia()])
-  return [...sprawyZgloszen(zgloszenia), ...sprawyDostepow(dostepy, dzisWarszawa(teraz))]
+  const [dostepy, zgloszenia, zadania] = await Promise.all([czytajDostepy(), czytajZgloszenia(), czytajZadania()])
+  const dzis = dzisWarszawa(teraz)
+  return [...sprawyZgloszen(zgloszenia), ...sprawyZadan(zadania, dzis), ...sprawyDostepow(dostepy, dzis)]
 }
 
 const ADRES = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/

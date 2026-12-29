@@ -6,6 +6,7 @@ const PLIKI: Record<string, string> = {
   'dni-adaptacyjne2026': 'dni-adaptacyjne2026.webp',
   adapciak: 'adapciak.webp',
   'crmp-system': 'crmp-system.svg',
+  'admin-os': 'admin-os.svg',
   ssuacademy: 'ssuacademy.webp',
   'baza-kz': 'baza-kz.webp',
   'ssuew-analytics': 'ssuew-analytics.webp',

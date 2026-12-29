@@ -1,7 +1,7 @@
 import type { RepoIt } from '@/lib/it/model'
 import { dziennikWdrozen } from '@/lib/it/wdrozenia'
 import type { Status } from '@/lib/status/model'
-import { USLUGI, type GrupaUslug } from '@/lib/status/uslugi'
+import { krotkaNazwa, USLUGI, type GrupaUslug } from '@/lib/status/uslugi'
 
 export type StanPlanety = 'dziala' | 'trwa' | 'blad' | 'awaria' | 'nieznany'
 export const OPISY_PLANET: Record<StanPlanety, string> = { dziala: 'działa', trwa: 'wdraża się', blad: 'błąd w testach', awaria: 'nie działa', nieznany: 'brak danych' }
@@ -39,14 +39,14 @@ const TYDZIEN_MS = 7 * 86_400_000
  * jednym: tylko to, co i tak widać na publicznym GitHubie, nigdy karty projektów.
  */
 export function zlozCentrum(repozytoria: RepoIt[] | null, status: Status | null, teraz: number): Centrum {
-  const nazwy = new Map(USLUGI.map((u) => [u.id, u.nazwa]))
+  const nazwy = new Map(USLUGI.map((u) => [u.id, krotkaNazwa(u.id)]))
   const wszystkie = dziennikWdrozen((repozytoria ?? []).filter((r) => nazwy.has(r.nazwa)), teraz).flatMap((d) => d.wpisy)
   return {
-    planety: USLUGI.map(({ id, nazwa, grupa }): PlanetaCentrum => {
+    planety: USLUGI.map(({ id, grupa }): PlanetaCentrum => {
       const r = repozytoria?.find((x) => x.nazwa === id)
       const pomiar = status?.uslugi.find((u) => u.id === id)?.stan ?? 'nieznany'
       const stan = pomiar === 'awaria' ? 'awaria' : r?.testy === 'blad' ? 'blad' : r?.testy === 'trwa' ? 'trwa' : pomiar === 'dziala' || r?.testy === 'ok' ? 'dziala' : 'nieznany'
-      return { id, nazwa, grupa, stan, pr: r?.pr.length ?? 0 }
+      return { id, nazwa: krotkaNazwa(id), grupa, stan, pr: r?.pr.length ?? 0 }
     }),
     wdrozenia: wszystkie.slice(0, ILE_WDROZEN).map((w) => ({ id: w.id, projekt: w.repo, nazwa: nazwy.get(w.repo)!, tekst: w.tekst, kiedy: w.kiedy })),
     wTygodniu: wszystkie.filter((w) => w.kiedy >= teraz - TYDZIEN_MS).length,

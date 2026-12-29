@@ -30,6 +30,7 @@ const EKRANY: (WpisPalety & { tylkoWlasciciel?: true; slowa?: string })[] = [
   { tytul: 'Jak pracujemy z kontakt@', opis: 'instrukcja', link: '/skrzynka/instrukcja', slowa: 'skrzynka mail pomoc zarzad' },
   { tytul: 'Strony', opis: 'ekran', link: '/strony', slowa: 'search console google', tylkoWlasciciel: true },
   { tytul: 'Zespół IT', opis: 'ekran', link: '/it', slowa: 'github pr pull request galezie repozytoria dokumentacja', tylkoWlasciciel: true },
+  { tytul: 'Tablica zadań IT', opis: 'Zespół IT', link: '/it#it-tablica', slowa: 'taski kanban przypiete zadanie', tylkoWlasciciel: true },
   { tytul: 'Centrum dowodzenia', opis: 'ekran na telewizor', link: '/centrum', slowa: 'mapa na zywo biuro tv pelny ekran', tylkoWlasciciel: true },
   { tytul: 'Status stron', opis: 'strona publiczna', link: '/status', slowa: 'awaria dziala uptime', tylkoWlasciciel: true },
   { tytul: 'Rejestr dostępów', opis: 'Zespół IT', link: '/it/dostepy', slowa: 'konta domeny kto ma dostep wygasa', tylkoWlasciciel: true },

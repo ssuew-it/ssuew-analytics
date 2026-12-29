@@ -9,7 +9,9 @@ import { narzedziaProjektu } from '@/lib/it/uslugi'
 import { Awarie } from './Awarie'
 import { KartaProjektu } from './KartaProjektu'
 import { MapaIt } from './MapaIt'
+import { krotkaNazwa } from '@/lib/status/uslugi'
 import { Narzedzia } from './Narzedzia'
+import { Przypnij } from './Przypnij'
 import { SkrotyDokumentacji } from './SkrotyDokumentacji'
 
 const TESTY: Record<Exclude<Testy, null>, { nazwa: string; styl: string }> = {
@@ -41,7 +43,9 @@ export function SzkieletIt() {
   return <div className="deck-card h-64 animate-pulse rounded-lg" role="status" aria-label="Pytam GitHub" />
 }
 
-export function PanelIt({ repozytoria, teraz }: { repozytoria: RepoIt[]; teraz: number }) {
+/** `naTablicy` - linki zadań, które już są na tablicy. */
+export function PanelIt({ repozytoria, teraz, naTablicy = [] }: { repozytoria: RepoIt[]; teraz: number; naTablicy?: string[] }) {
+  const repoSprawy = (id: string) => repozytoria.find((r) => r.nazwa === id.split(':')[1])?.nazwa ?? null
   const sprawy = sprawyIt(repozytoria, teraz)
   const pr = repozytoria.flatMap((r) => r.pr)
   const naStart = repozytoria.flatMap((r) => r.naStart.map((z) => ({ ...z, repo: r.nazwa })))
@@ -62,15 +66,18 @@ export function PanelIt({ repozytoria, teraz }: { repozytoria: RepoIt[]; teraz: 
             </div>
           ))}
         </dl>
-        <h2 id="it-sprawy" className="mt-4 text-[15px] font-semibold">Do zrobienia</h2>
+        <h2 id="it-sprawy" className="mt-4 text-[15px] font-semibold">Czeka na GitHubie</h2>
         {sprawy.length === 0 ? (
           <p className="mt-1.5 text-[13px] text-deck-muted">Nic nie zalega. PR pojawi się tu po 2 dniach czekania, gałąź bez PR po tygodniu. Kontrole to testy i wdrożenie na Vercelu.</p>
         ) : (
           <ul className="mt-2 divide-y divide-white/8">
             {sprawy.map((s) => (
-              <li key={s.id} className="py-2.5">
+              <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
                 <a href={s.url} target="_blank" rel="noopener noreferrer" className={`break-words text-[13.5px] font-medium ${LINK}`}>{s.tytul}</a>
                 <p className="mt-0.5 text-[12px] text-deck-muted"><span className={PILNOSC[s.pilnosc].styl}>{PILNOSC[s.pilnosc].nazwa}</span> · {s.szczegol}</p>
+                </div>
+                <Przypnij tytul={s.tytul} projekt={repoSprawy(s.id)} link={s.url} jest={naTablicy.includes(s.url)} />
               </li>
             ))}
           </ul>
@@ -86,9 +93,12 @@ export function PanelIt({ repozytoria, teraz }: { repozytoria: RepoIt[]; teraz: 
         ) : (
           <ul className="mt-2 grid gap-2">
             {naStart.map((z) => (
-              <li key={z.url} className="text-[13.5px]">
+              <li key={z.url} className="flex items-center justify-between gap-3 text-[13.5px]">
+                <span className="min-w-0">
                 <a href={z.url} target="_blank" rel="noopener noreferrer" className={`break-words ${LINK}`}>{z.tytul}</a>
-                <span className="text-[12px] text-deck-muted"> · {z.repo}</span>
+                <span className="text-[12px] text-deck-muted"> · {krotkaNazwa(z.repo)}</span>
+                </span>
+                <Przypnij tytul={z.tytul} projekt={z.repo} link={z.url} jest={naTablicy.includes(z.url)} />
               </li>
             ))}
           </ul>
@@ -97,17 +107,17 @@ export function PanelIt({ repozytoria, teraz }: { repozytoria: RepoIt[]; teraz: 
       </div>
 
       <ul className="grid gap-3 lg:grid-cols-2">
-        {repozytoria.map((r) => <li key={r.nazwa} className="min-w-0"><Repo r={r} teraz={teraz} /></li>)}
+        {repozytoria.map((r) => <li key={r.nazwa} className="min-w-0"><Repo r={r} teraz={teraz} naTablicy={naTablicy} /></li>)}
       </ul>
     </div>
   )
 }
 
-function Repo({ r, teraz }: { r: RepoIt; teraz: number }) {
+function Repo({ r, teraz, naTablicy }: { r: RepoIt; teraz: number; naTablicy: string[] }) {
   return (
     <article className="deck-card h-full rounded-lg p-[18px]">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-        <h2 className="flex min-w-0 items-center gap-2.5 text-[15px] font-semibold"><Logotyp projekt={r.nazwa} className="h-8 w-8" /><a href={r.url} target="_blank" rel="noopener noreferrer" className={LINK}>{r.nazwa}</a></h2>
+        <h2 className="flex min-w-0 items-center gap-2.5 text-[15px] font-semibold"><Logotyp projekt={r.nazwa} className="h-8 w-8" /><a href={r.url} target="_blank" rel="noopener noreferrer" className={LINK}>{krotkaNazwa(r.nazwa)}</a></h2>
         <Narzedzia repo={r.nazwa} lista={narzedziaProjektu(r)} male />
       </div>
       {DOKUMENTACJA[r.nazwa] && <p className="text-[12.5px] text-deck-muted">{DOKUMENTACJA[r.nazwa].opis}</p>}
@@ -117,9 +127,12 @@ function Repo({ r, teraz }: { r: RepoIt; teraz: number }) {
       {r.pr.length > 0 && (
         <ul aria-label={`Pull requesty ${r.nazwa}`} className="mt-3 grid gap-2">
           {r.pr.map((p) => (
-            <li key={p.nr}>
+            <li key={p.nr} className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
               <a href={p.url} target="_blank" rel="noopener noreferrer" className={`break-words text-[13px] ${LINK}`}>PR #{p.nr}: {p.tytul}</a>
               <p className="text-[12px] text-deck-muted">{STANY[p.stan]} · {p.autor}, {temu(p.od, teraz)} · {wynik(p.testy)}</p>
+              </div>
+              <Przypnij tytul={p.tytul} projekt={r.nazwa} link={p.url} jest={naTablicy.includes(p.url)} />
             </li>
           ))}
         </ul>
