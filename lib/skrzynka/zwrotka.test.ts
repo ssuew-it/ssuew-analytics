@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { DOMYSLNA_ZWROTKA } from '@/lib/skrzynka/domyslne'
 import { podpowiedzDW } from '@/lib/skrzynka/szkice'
 import type { Kategoria, Status, WiadomoscMeta } from '@/lib/skrzynka/typy'
-import { czyGotowa, jezykWiadomosci, ocenZwrotke, trescZwrotki } from '@/lib/skrzynka/zwrotka'
+import { czyGotowa, jezykWiadomosci, ocenZwrotke, STOPKA_SAMORZADU, trescZwrotki } from '@/lib/skrzynka/zwrotka'
 
 const NASZ = 'kontakt@samorzad.ue.wroc.pl'
 const TERAZ = Date.UTC(2026, 11, 26, 10)
@@ -69,10 +69,10 @@ describe('treść', () => {
 
   it('numer tylko w drobnym dopisku pod stopką, nigdy w treści', () => {
     const u = { ...DOMYSLNA_ZWROTKA, linkRodo: 'https://samorzad.ue.wroc.pl/rodo' }
-    const { tekst, html } = trescZwrotki(u, { wariant: 'student', jezyk: 'oba', numer: 'SSUEW-2026-0142', stopka: '-- \nSSUEW', stopkaHtml: '' })
+    const { tekst, html } = trescZwrotki(u, { wariant: 'student', jezyk: 'oba', numer: 'SSUEW-2026-0142' })
     expect(tekst).toContain('Dzień dobry')
     expect(tekst).toContain('Hello')
-    expect(tekst.indexOf('ref. 2026-0142')).toBeGreaterThan(tekst.indexOf('SSUEW'))
+    expect(tekst.indexOf('ref. 2026-0142')).toBeGreaterThan(tekst.indexOf('kontakt@samorzad.ue.wroc.pl'))
     expect(tekst).not.toContain('SSUEW-2026')
     expect(html).toContain('color:#8a949e')
     expect(html).toContain('https://samorzad.ue.wroc.pl/rodo')
@@ -80,14 +80,22 @@ describe('treść', () => {
 
   it('akapity i pogrubienie w HTML, w wersji tekstowej bez gwiazdek; znaczniki z treści nie działają', () => {
     const u = { ...DOMYSLNA_ZWROTKA, tresci: { ...DOMYSLNA_ZWROTKA.tresci, ogolna: { pl: 'Raz **ważne**\n\nDwa <img src=x>', en: 'x' } } }
-    const { tekst, html } = trescZwrotki({ ...u, linkRodo: '' }, { wariant: 'ogolna', jezyk: 'pl', numer: null, stopka: 'S', stopkaHtml: '' })
+    const { tekst, html } = trescZwrotki({ ...u, linkRodo: '' }, { wariant: 'ogolna', jezyk: 'pl', numer: null })
     expect(html).toContain('Raz <strong>ważne</strong></p><p')
     expect(html).toContain('&lt;img')
-    expect(tekst).toBe('Raz ważne\n\nDwa <img src=x>\n\nS')
+    expect(tekst).toBe(`Raz ważne\n\nDwa <img src=x>\n\n${STOPKA_SAMORZADU}`)
+  })
+
+  it('podpisuje Samorząd, nie osoba: logo, kontakt@ i strona', () => {
+    const { tekst, html } = trescZwrotki(DOMYSLNA_ZWROTKA, { wariant: 'ogolna', jezyk: 'pl', numer: null })
+    expect(tekst).toContain('Samorząd Studentów Uniwersytetu Ekonomicznego we Wrocławiu\nkontakt@samorzad.ue.wroc.pl')
+    expect(html).toContain('src="https://samorzad.ue.wroc.pl/sig/logo-h.png"')
+    expect(html).toContain('mailto:kontakt@samorzad.ue.wroc.pl')
+    expect(tekst + html).not.toMatch(/tel[.:]/i)
   })
 
   it('uczelnia: ton oficjalny w obu językach', () => {
-    const { tekst } = trescZwrotki(DOMYSLNA_ZWROTKA, { wariant: 'uczelnia', jezyk: 'oba', numer: null, stopka: '', stopkaHtml: '' })
+    const { tekst } = trescZwrotki(DOMYSLNA_ZWROTKA, { wariant: 'uczelnia', jezyk: 'oba', numer: null })
     expect(tekst).toContain('Szanowni Państwo')
     expect(tekst).toContain('Z wyrazami szacunku')
     expect(tekst).toContain('Yours faithfully')

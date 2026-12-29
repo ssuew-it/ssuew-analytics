@@ -218,7 +218,7 @@ export function UstawieniaSkrzynki({ kalendarz = false, dysk = false, zmiany = f
 
       <section aria-label="Autozwrotka" className="space-y-2">
         <h3 className={naglowek}>Autozwrotka</h3>
-        <ZwrotkaSkrzynki key={JSON.stringify(u.zwrotka)} z={u.zwrotka} stopka={u.stopka} stopkaHtml={u.stopkaHtml ?? ''} zapisz={(z) => zapisz(z)} trwa={trwa} />
+        <ZwrotkaSkrzynki key={JSON.stringify(u.zwrotka)} z={u.zwrotka} zapisz={(z) => zapisz(z)} trwa={trwa} />
       </section>
 
       <section aria-label="Zespół i obszary" className="space-y-2">

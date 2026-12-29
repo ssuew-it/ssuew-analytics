@@ -50,7 +50,7 @@ describe('PrzelacznikiSkrzynki', () => {
 })
 
 describe('ZwrotkaSkrzynki', () => {
-  const pokaz = (n: object = {}) => render(<ZwrotkaSkrzynki z={{ ...DOMYSLNA_ZWROTKA, ...n }} stopka="SSUEW" stopkaHtml="" zapisz={zapisz} trwa={false} />)
+  const pokaz = (n: object = {}) => render(<ZwrotkaSkrzynki z={{ ...DOMYSLNA_ZWROTKA, ...n }} zapisz={zapisz} trwa={false} />)
 
   it('zatwierdzić można tylko zapisaną treść z linkiem', async () => {
     pokaz({ linkRodo: '' })

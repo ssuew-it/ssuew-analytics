@@ -19,10 +19,8 @@ const JEZYKI: Record<JezykZwrotki, string> = { pl: 'polski', en: 'angielski', ob
  * Treść autozwrotki z podglądem maila. Zatwierdza się to, co jest zapisane:
  * każda późniejsza zmiana treści albo linku cofa zatwierdzenie i wyłącza wysyłkę.
  */
-export function ZwrotkaSkrzynki({ z, stopka, stopkaHtml, zapisz, trwa }: {
+export function ZwrotkaSkrzynki({ z, zapisz, trwa }: {
   z: UstawieniaZwrotki
-  stopka: string
-  stopkaHtml: string
   zapisz: (u: ZmianaUstawien) => Promise<void>
   trwa: boolean
 }) {
@@ -109,7 +107,7 @@ export function ZwrotkaSkrzynki({ z, stopka, stopkaHtml, zapisz, trwa }: {
           title="Podgląd autozwrotki"
           sandbox=""
           srcDoc={bezpiecznyHtml(
-            trescZwrotki({ ...z, tresci, linkRodo: link.trim() }, { ...podglad, numer: `${z.prefiksNumeru}-2026-0142`, stopka, stopkaHtml }).html,
+            trescZwrotki({ ...z, tresci, linkRodo: link.trim() }, { ...podglad, numer: `${z.prefiksNumeru}-2026-0142` }).html,
             { zSieci: true },
           )}
           className="h-[320px] w-full rounded-md border border-white/10 bg-white"

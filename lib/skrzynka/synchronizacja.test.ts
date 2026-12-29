@@ -840,13 +840,34 @@ describe('etykiety w Gmailu (E3)', () => {
     expect(await polaczZmiany('k')).toBe('ok')
     expect(dane.zapiszStan).toHaveBeenCalledWith({ token: 'enc:nowy', zmiany: true, dysk: true, kalendarz: false })
   })
+
+  it('zgoda na zmiany czeka, gdy Gmail ogranicza tempo - kod zgody jest jednorazowy', async () => {
+    vi.useFakeTimers()
+    try {
+      const G = 'https://www.googleapis.com/auth/'
+      wymienKod.mockResolvedValue({ refreshToken: 'nowy', dostep: 'd', zakresy: ['gmail.readonly', 'gmail.send', 'gmail.modify'].map((z) => G + z) })
+      const limit = new BladSkrzynki('limit', 'Gmail 403')
+      g.profil.mockRejectedValueOnce(limit).mockResolvedValue({ emailAddress: NASZ, historyId: '1' })
+      const wynik = polaczZmiany('k')
+      await vi.runAllTimersAsync()
+      expect(await wynik).toBe('ok')
+      expect(wymienKod).toHaveBeenCalledTimes(1)
+      g.profil.mockReset().mockRejectedValue(limit)
+      const koniec = expect(polaczZmiany('k')).rejects.toMatchObject({ rodzaj: 'limit' })
+      await vi.runAllTimersAsync()
+      await koniec
+      expect(g.profil).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('autozwrotka (E4)', () => {
   const nowy = (n: object = {}) => watekZ('t1', [{ od: STUDENT, kiedy: TERAZ - 60_000, ...n }])
 
   it('wysyła w wątku z nagłówkiem automatu i bez numeru w temacie; sprawa dostaje numer', async () => {
-    wlacz({ autozwrotka: true }, { zwrotka: GOTOWA })
+    wlacz({ autozwrotka: true }, { zwrotka: GOTOWA, stopka: 'OSOBISTA', stopkaHtml: '<p>OSOBISTA</p>' })
     g.watek.mockResolvedValue(nowy())
     g.watekDoOdpowiedzi.mockResolvedValue(nowy())
     await przetworzWatki(g as never, ['t1'], { teraz: TERAZ, import: false })
@@ -854,6 +875,10 @@ describe('autozwrotka (E4)', () => {
     expect(dane.zarezerwujZwrotke).toHaveBeenCalledWith(STUDENT, TERAZ, 200)
     const [mime, watekId] = g.wyslij.mock.calls[0] as [string, string]
     expect(watekId).toBe('t1')
+    // Osobista stopka właściciela jest do odpowiedzi pisanych ręcznie, nie do automatu.
+    const czytelne = mime.split(/\r?\n\r?\n/).map((c) => Buffer.from(c, 'base64').toString('utf8')).join('\n')
+    expect(czytelne).toContain('Uniwersytetu Ekonomicznego we Wrocławiu')
+    expect(mime + czytelne).not.toContain('OSOBISTA')
     expect(mime).toContain('Auto-Submitted: auto-replied')
     expect(mime).toContain(`To: ${STUDENT}`)
     expect(mime.match(/^Subject: .*$/m)![0]).not.toMatch(/2026|SSUEW/)

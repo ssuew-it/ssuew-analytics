@@ -557,6 +557,22 @@ export async function uzgodnij(ids: string[], teraz = Date.now()): Promise<numbe
   return zRozlaczeniem(() => przetworzWatki(gmailZeStanu(stan), ids, { teraz, import: false }))
 }
 
+/** Przerwy przy zgodzie: limit Gmaila liczy się na minutę, a powrót z Google ma na wszystko 60 s. */
+const PRZERWY_ZGODY_MS = [12_000, 18_000]
+
+/** Kod zgody jest jednorazowy, więc przy limicie czekamy, zamiast kazać przechodzić ekran Google od nowa. */
+async function profilZCierpliwoscia(g: Gmail) {
+  for (const przerwa of PRZERWY_ZGODY_MS) {
+    try {
+      return await g.profil()
+    } catch (e) {
+      if (!(e instanceof BladSkrzynki && e.rodzaj === 'limit')) throw e
+      await new Promise((r) => setTimeout(r, przerwa))
+    }
+  }
+  return g.profil()
+}
+
 /**
  * Powrót ze zgody na zmiany w Gmailu - lustro `polaczDysk`: nowy token
  * i flagi zakresów, reszta stanu bez zmian.
@@ -567,7 +583,7 @@ export async function polaczZmiany(kod: string): Promise<'ok' | 'niepolaczona' |
   const { refreshToken, dostep, zakresy } = await wymienKod(kod)
   if (!zakresy.includes(ZAKRES_ZMIAN)) return 'brak-zmian'
   if (!ZAKRESY_GMAILA.every((z) => zakresy.includes(z))) return 'niepelna-zgoda'
-  const profil = await utworzGmail(refreshToken, dostep).profil()
+  const profil = await profilZCierpliwoscia(utworzGmail(refreshToken, dostep))
   if (profil.emailAddress.toLowerCase() !== nasz()) return 'inne-konto'
   await zapiszStan({
     token: zaszyfruj(refreshToken), zmiany: true, kalendarz: zakresy.includes(ZAKRES_KALENDARZA), dysk: zakresy.includes(ZAKRES_DYSKU),

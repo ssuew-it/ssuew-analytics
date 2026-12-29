@@ -18,6 +18,7 @@ const BLEDY: Record<string, string> = {
   odmowa: 'Zgoda w Google nie została udzielona.',
   stan: 'Link połączenia wygasł albo jest nieprawidłowy - spróbuj jeszcze raz.',
   polaczenie: 'Nie udało się połączyć ze skrzynką - spróbuj ponownie.',
+  limit: 'Gmail chwilowo ogranicza tempo i nie potwierdził zgody - odczekaj dwie minuty i kliknij jeszcze raz.',
   konfiguracja: 'Skrzynka nie jest skonfigurowana na serwerze (zmienne SKRZYNKA_* na Vercelu).',
   'brak-wysylki': 'Zgoda Google nie obejmuje wysyłki maili - połącz skrzynkę jeszcze raz i zaznacz wszystkie uprawnienia.',
   niepolaczona: 'Najpierw połącz skrzynkę - kalendarz korzysta z tej samej zgody Google.',
