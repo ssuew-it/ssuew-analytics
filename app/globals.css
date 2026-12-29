@@ -1039,6 +1039,7 @@ body:has(.film)::after { display: none; }
 
 /* Centrum dowodzenia na telewizor (/centrum). Rozmiary w vmin, bo ogląda się je z kilku metrów. */
 [data-stan='dziala'] { --stan: var(--color-deck-accent); }
+[data-stan='wolno'] { --stan: var(--color-deck-warn); }
 .ce { position: relative; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(280px, 27vw, 620px); height: 100dvh; overflow: hidden; background: radial-gradient(circle at 36% 54%, rgba(46, 230, 166, 0.1), transparent 44%), var(--color-deck-bg-deep); transition: background 600ms ease; }
 .ce[data-stan='awaria'] { background: radial-gradient(circle at 36% 54%, rgba(255, 70, 70, 0.2), transparent 58%), #0d0709; }
 .ce[data-stan='awaria']::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 14vmin rgba(255, 60, 60, 0.42); animation: deck-pulse 2.4s ease-in-out infinite; }
@@ -1063,6 +1064,8 @@ body:has(.film)::after { display: none; }
 .ce-ksiezyce i { position: absolute; inset: 0; rotate: calc(var(--n) * 360deg / var(--ile)); }
 .ce-ksiezyce i::before { content: ''; position: absolute; left: 50%; top: -0.7vmin; width: 1.4vmin; height: 1.4vmin; margin-left: -0.7vmin; border-radius: 50%; background: var(--color-deck-warn); box-shadow: 0 0 1.4vmin var(--color-deck-warn); }
 @keyframes ce-obrot { to { transform: rotate(360deg); } }
+.ce-puls { position: absolute; left: -4.5vmin; top: -4.5vmin; width: 9vmin; height: 9vmin; border-radius: 24%; background: var(--stan, #94a3b8); animation: ce-puls 2s ease-out infinite; }
+@keyframes ce-puls { 0% { transform: scale(1); opacity: 0.55; } 55%, 100% { transform: scale(1.5); opacity: 0; } }
 .ce-nazwa { position: absolute; top: 7.4vmin; left: -12vmin; width: 24vmin; text-align: center; font-size: clamp(11px, 2.1vmin, 36px); font-weight: 600; line-height: 1.15; text-shadow: 0 0 8px #07090d, 0 0 8px #07090d; }
 .ce-nazwa small { display: block; font-size: 0.78em; font-weight: 400; color: var(--stan, var(--color-deck-muted)); }
 .ce-impuls { position: absolute; width: 2.6vmin; height: 2.6vmin; margin: -1.3vmin 0 0 -1.3vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 2vmin 0.8vmin var(--color-deck-accent), 0 0 7vmin 2vmin rgba(46, 230, 166, 0.55); }
@@ -1102,4 +1105,5 @@ body:has(.film)::after { display: none; }
 @media (max-width: 639px) { .st-dni span:nth-child(-n + 30) { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   .ce-linia, .ce-ksiezyce, .ce-ogloszenie, .ce::after, .ce-planeta::before { animation: none !important; }
+  .ce-puls { display: none; }
 }

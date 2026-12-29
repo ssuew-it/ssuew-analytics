@@ -13,8 +13,10 @@ self.addEventListener('push', (e) => {
   const pokaz = self.registration.showNotification(d.tytul || 'D.E.C.K.', {
     body: d.tresc || 'Otwórz kokpit, żeby zobaczyć listę na dziś.',
     icon: '/ikona-192.png',
-    // Nowa lista zastępuje poprzednią, zamiast układać się w stos.
-    tag: 'na-dzis',
+    // Nowa lista zastępuje poprzednią, zamiast układać się w stos. Alarmy mają własny tag na stronę.
+    tag: d.tag || 'na-dzis',
+    // Zastąpione „nie działa” na „znowu działa” też ma się odezwać.
+    renotify: Boolean(d.tag),
     data: { link: d.link || '/' },
   })
   const licznik = self.navigator.setAppBadge && d.ile ? self.navigator.setAppBadge(d.ile).catch(() => {}) : null

@@ -23,8 +23,12 @@ describe('zlozCentrum', () => {
   it('planeta: PR-y jako księżyce, awaria ważniejsza od testów', () => {
     const c = zlozCentrum([repo({}), repo({ nazwa: '.github' })], zlozStatus([{ projekt: 'adapciak', nr: 1, url: 'u', od: T - 1, do: null }], T, T), T)
     expect(c.planety).toHaveLength(8)
-    expect(c.planety.find((p) => p.id === 'adapciak')).toEqual({ id: 'adapciak', nazwa: 'Adapciak', grupa: 'strony', stan: 'awaria', pr: 2 })
+    expect(c.planety.find((p) => p.id === 'adapciak')).toEqual({ id: 'adapciak', nazwa: 'Adapciak', grupa: 'strony', stan: 'awaria', pr: 2, ms: null })
     expect(c.wdrozenia).toMatchObject([{ id: 'a', projekt: 'adapciak', nazwa: 'Adapciak', tekst: 'Nowa strona' }])
+  })
+  it('strona wolniejsza niż zwykle zwalnia, zanim padnie', () => {
+    const czasy = { doba: { adapciak: Array.from({ length: 12 }, (_, i): [number, number] => [T - (12 - i) * 900_000, i < 9 ? 300 : 4000]) }, dni: {} }
+    expect(zlozCentrum([repo({})], zlozStatus([], T, T, czasy), T).planety.find((p) => p.id === 'adapciak')).toMatchObject({ stan: 'wolno', ms: 4000 })
   })
   it('bez pomiarów stan planety pochodzi z kontroli, nie jest udawany', () => {
     expect(adapciak(zlozCentrum([repo({ testy: null })], null, T))).toBe('nieznany')

@@ -54,12 +54,18 @@ export function UstawieniaPowiadomien({ ustawienia, urzadzenia, klucz }: Props) 
   function zapiszMail(e: FormEvent) {
     e.preventDefault()
     void wykonaj(async () => {
-      const u = await klientNaDzis.ustawienia({ mail, adres })
+      const u = await klientNaDzis.ustawienia({ mail, adres, alarm: zapisane.alarm })
       setZapisane(u)
       setAdres(u.adres)
       return u.mail ? `Zapisane. Mail będzie przychodził na ${u.adres}.` : 'Zapisane. Poranny mail jest wyłączony.'
     })
   }
+
+  // Zapisuje od razu i bierze zapisany mail, a nie to, co ktoś zaczął wpisywać wyżej.
+  const przelaczAlarm = (alarm: boolean) => wykonaj(async () => {
+    setZapisane(await klientNaDzis.ustawienia({ ...zapisane, alarm }))
+    return alarm ? 'Alarm o awariach włączony.' : 'Alarm o awariach wyłączony.'
+  })
 
   const wlacz = () => wykonaj(async () => {
     const s = await wlaczPowiadomienia(klucz!)
@@ -122,8 +128,14 @@ export function UstawieniaPowiadomien({ ustawienia, urzadzenia, klucz }: Props) 
       <section aria-labelledby="telefon-tytul" className="deck-card rounded-lg p-[18px]">
         <h2 id="telefon-tytul" className="text-[15px] font-semibold">Powiadomienia na telefon</h2>
         <p className="mt-1 text-[12.5px] leading-relaxed text-deck-muted">
-          Przychodzą o tej samej porze co mail. Włącza się je osobno na każdym urządzeniu.
+          Lista „Na dziś” przychodzi o tej samej porze co mail. Włącza się ją osobno na każdym urządzeniu.
         </p>
+
+        <label className="mt-3 flex min-h-10 items-center gap-2.5 text-[13px]">
+          <input type="checkbox" checked={zapisane.alarm} disabled={trwa} onChange={(e) => void przelaczAlarm(e.target.checked)} className="h-4 w-4 accent-deck-accent" />
+          Alarm, gdy strona Samorządu przestanie działać i gdy wróci
+        </label>
+        <p className="mt-1 text-[12.5px] leading-relaxed text-deck-muted">Strażnik sprawdza strony co 15 minut, także w nocy. O awarii samego D.E.C.K. alarm da znać dopiero, gdy D.E.C.K. wróci.</p>
 
         {mozna === 'dodaj-do-ekranu' && (
           <div className="mt-4 text-[13px] leading-relaxed">

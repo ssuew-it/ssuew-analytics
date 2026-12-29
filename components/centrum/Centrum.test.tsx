@@ -4,7 +4,7 @@ import type { Centrum as Dane } from '@/lib/centrum/model'
 import { Centrum } from './Centrum'
 
 const w = (id: string, tekst: string) => ({ id, projekt: 'adapciak', nazwa: 'Adapciak', tekst, kiedy: 0 })
-const dane = (n: Partial<Dane> = {}): Dane => ({ planety: [{ id: 'adapciak', nazwa: 'Adapciak', grupa: 'strony', stan: 'dziala', pr: 2 }], wdrozenia: [w('1', 'Stara zmiana')], wTygodniu: 1, github: true, sprawdzono: Date.now(), ogolny: 'dziala', ...n })
+const dane = (n: Partial<Dane> = {}): Dane => ({ planety: [{ id: 'adapciak', nazwa: 'Adapciak', grupa: 'strony', stan: 'dziala', pr: 2, ms: 400 }], wdrozenia: [w('1', 'Stara zmiana')], wTygodniu: 1, github: true, sprawdzono: Date.now(), ogolny: 'dziala', ...n })
 const odpowiedz = vi.fn<() => Promise<Response>>()
 const ok = (d: Dane) => async () => new Response(JSON.stringify(d), { status: 200, headers: { 'Content-Type': 'application/json' } })
 const minela = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
@@ -26,8 +26,17 @@ describe('Centrum', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  it('zwalniająca strona trafia do nagłówka i bije wolniej', async () => {
+    odpowiedz.mockImplementation(ok(dane({ planety: [{ id: 'adapciak', nazwa: 'Adapciak', grupa: 'strony', stan: 'wolno', pr: 0, ms: 3500 }] })))
+    render(<Centrum />)
+    await minela(0)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Zwalnia: Adapciak')
+    expect(screen.getByText('zwalnia · 3,5 s')).toBeInTheDocument()
+    expect(document.querySelector<HTMLElement>('.ce-puls')?.style.animationDuration).toBe('6s')
+  })
+
   it('awaria nazywa zepsutą stronę', async () => {
-    odpowiedz.mockImplementation(ok(dane({ ogolny: 'awaria', planety: [{ id: 'adapciak', nazwa: 'Adapciak', grupa: 'strony', stan: 'awaria', pr: 0 }] })))
+    odpowiedz.mockImplementation(ok(dane({ ogolny: 'awaria', planety: [{ id: 'adapciak', nazwa: 'Adapciak', grupa: 'strony', stan: 'awaria', pr: 0, ms: null }] })))
     render(<Centrum />)
     await minela(0)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Nie działa: Adapciak')

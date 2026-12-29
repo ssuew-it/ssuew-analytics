@@ -2,6 +2,8 @@ export interface UstawieniaNaDzis {
   /** Poranny mail włączony. */
   mail: boolean
   adres: string
+  /** Powiadomienie, gdy strona Samorządu padnie i gdy wróci. */
+  alarm: boolean
 }
 
 /** To, co przeglądarka oddaje po zgodzie na powiadomienia. */
@@ -15,12 +17,12 @@ const BASE64URL = /^[\w-]{10,200}={0,2}$/
 
 export function sprawdzUstawieniaNaDzis(x: unknown): UstawieniaNaDzis | string {
   if (typeof x !== 'object' || x === null) return 'Nieprawidłowe ustawienia'
-  const { mail, adres } = x as Record<string, unknown>
-  if (typeof mail !== 'boolean' || typeof adres !== 'string') return 'Nieprawidłowe ustawienia'
+  const { mail, adres, alarm } = x as Record<string, unknown>
+  if (typeof mail !== 'boolean' || typeof adres !== 'string' || typeof alarm !== 'boolean') return 'Nieprawidłowe ustawienia'
   const a = adres.trim()
   if (a.length > 200 || (a && !EMAIL.test(a))) return 'To nie wygląda na adres e-mail'
   if (mail && !a) return 'Podaj adres, na który ma przychodzić mail'
-  return { mail, adres: a }
+  return { mail, adres: a, alarm }
 }
 
 export function sprawdzSubskrypcje(x: unknown): Subskrypcja | null {

@@ -3,8 +3,8 @@ import { dziennikWdrozen } from '@/lib/it/wdrozenia'
 import type { Status } from '@/lib/status/model'
 import { krotkaNazwa, USLUGI, type GrupaUslug } from '@/lib/status/uslugi'
 
-export type StanPlanety = 'dziala' | 'trwa' | 'blad' | 'awaria' | 'nieznany'
-export const OPISY_PLANET: Record<StanPlanety, string> = { dziala: 'działa', trwa: 'wdraża się', blad: 'błąd w testach', awaria: 'nie działa', nieznany: 'brak danych' }
+export type StanPlanety = 'dziala' | 'wolno' | 'trwa' | 'blad' | 'awaria' | 'nieznany'
+export const OPISY_PLANET: Record<StanPlanety, string> = { dziala: 'działa', wolno: 'zwalnia', trwa: 'wdraża się', blad: 'błąd w testach', awaria: 'nie działa', nieznany: 'brak danych' }
 export interface PlanetaCentrum {
   id: string
   nazwa: string
@@ -12,6 +12,8 @@ export interface PlanetaCentrum {
   stan: StanPlanety
   /** Otwarte PR-y - księżyce. */
   pr: number
+  /** Czas odpowiedzi w ms; `null` - brak świeżych pomiarów. */
+  ms: number | null
 }
 export interface WdrozenieCentrum {
   id: string
@@ -44,9 +46,10 @@ export function zlozCentrum(repozytoria: RepoIt[] | null, status: Status | null,
   return {
     planety: USLUGI.map(({ id, grupa }): PlanetaCentrum => {
       const r = repozytoria?.find((x) => x.nazwa === id)
-      const pomiar = status?.uslugi.find((u) => u.id === id)?.stan ?? 'nieznany'
-      const stan = pomiar === 'awaria' ? 'awaria' : r?.testy === 'blad' ? 'blad' : r?.testy === 'trwa' ? 'trwa' : pomiar === 'dziala' || r?.testy === 'ok' ? 'dziala' : 'nieznany'
-      return { id, nazwa: krotkaNazwa(id), grupa, stan, pr: r?.pr.length ?? 0 }
+      const usluga = status?.uslugi.find((u) => u.id === id)
+      const pomiar = usluga?.stan ?? 'nieznany'
+      const stan = pomiar === 'awaria' ? 'awaria' : r?.testy === 'blad' ? 'blad' : r?.testy === 'trwa' ? 'trwa' : usluga?.puls?.zwalnia ? 'wolno' : pomiar === 'dziala' || r?.testy === 'ok' ? 'dziala' : 'nieznany'
+      return { id, nazwa: krotkaNazwa(id), grupa, stan, pr: r?.pr.length ?? 0, ms: usluga?.puls?.ms ?? null }
     }),
     wdrozenia: wszystkie.slice(0, ILE_WDROZEN).map((w) => ({ id: w.id, projekt: w.repo, nazwa: nazwy.get(w.repo)!, tekst: w.tekst, kiedy: w.kiedy })),
     wTygodniu: wszystkie.filter((w) => w.kiedy >= teraz - TYDZIEN_MS).length,

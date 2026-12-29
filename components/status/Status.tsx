@@ -4,6 +4,7 @@ import { odmiana } from '@/lib/asystent/fakty'
 import { godzinaWarszawa } from '@/lib/czas'
 import { trwanieAwarii } from '@/lib/it/odprawa'
 import { procent, type StanUslugi, type Status as Dane, type UslugaStatusu } from '@/lib/status/model'
+import { czasOdpowiedzi } from '@/lib/status/puls'
 import { NAZWY_GRUP, USLUGI, type GrupaUslug } from '@/lib/status/uslugi'
 
 const NAGLOWKI: Record<StanUslugi, string> = { dziala: 'Wszystkie systemy działają', awaria: 'Część systemów nie działa', nieznany: 'Nie mamy świeżych pomiarów' }
@@ -68,12 +69,13 @@ export function Status({ status }: { status: Dane | null }) {
 }
 
 function Usluga({ u }: { u: UslugaStatusu }) {
+  const wolno = u.stan === 'dziala' && u.puls?.zwalnia
   const zAwaria = u.dni.filter((d) => d.stan === 'awaria').length
   return (
-    <li className="py-4" data-stan={u.stan}>
+    <li className="py-4" data-stan={wolno ? 'wolno' : u.stan}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <a href={u.adres} className={`flex items-center gap-3 text-[15px] font-medium ${LINK}`}><Logotyp projekt={u.id} className="h-9 w-9" />{u.nazwa}</a>
-        <p className="text-[13px] text-deck-muted"><span className="it-stan">{STANY[u.stan]}</span> · dostępność {procent(u.dostepnosc)}</p>
+        <p className="text-[13px] text-deck-muted"><span className="it-stan">{wolno ? 'Działa wolniej niż zwykle' : STANY[u.stan]}</span>{u.puls && ` · odpowiada w ${czasOdpowiedzi(u.puls.ms)}`} · dostępność {procent(u.dostepnosc)}</p>
       </div>
       <div className="st-dni" role="img" aria-label={zAwaria ? `Ostatnie 60 dni: ${odmiana(zAwaria, ['dzień', 'dni', 'dni'])} z awarią` : 'Ostatnie 60 dni bez zapisanej awarii'}>
         {u.dni.map((d) => <span key={d.dzien} data-stan={d.stan} title={`${data(d.dzien)}: ${d.stan === 'brak' ? 'jeszcze bez pomiarów' : d.stan === 'awaria' ? `nie działało ${Math.max(1, d.minuty)} min` : 'bez awarii'}`} />)}

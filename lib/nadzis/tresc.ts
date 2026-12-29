@@ -79,6 +79,8 @@ export interface TrescPowiadomienia {
   link: string
   /** Liczba na ikonie aplikacji. */
   ile: number
+  /** Powiadomienia z tym samym tagiem zastępują się na telefonie; bez niego - lista „Na dziś”. */
+  tag?: string
 }
 
 const WIDOCZNE = 3

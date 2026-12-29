@@ -12,5 +12,5 @@ export async function czytajCentrum(teraz: number): Promise<Centrum> {
       return null
     }),
   ])
-  return zlozCentrum(repozytoria, pomiary && zlozStatus(pomiary.awarie, pomiary.sprawdzono, teraz), teraz)
+  return zlozCentrum(repozytoria, pomiary && zlozStatus(pomiary.awarie, pomiary.sprawdzono, teraz, pomiary.czasy), teraz)
 }

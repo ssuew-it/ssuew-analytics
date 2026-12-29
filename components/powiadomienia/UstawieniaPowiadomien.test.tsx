@@ -8,7 +8,7 @@ import { UstawieniaPowiadomien } from './UstawieniaPowiadomien'
 
 const pobierz = vi.fn()
 const pokaz = (n: Partial<Parameters<typeof UstawieniaPowiadomien>[0]> = {}) =>
-  act(async () => { render(<UstawieniaPowiadomien ustawienia={{ mail: false, adres: '' }} urzadzenia={[]} klucz="K" {...n} />) })
+  act(async () => { render(<UstawieniaPowiadomien ustawienia={{ mail: false, adres: '', alarm: true }} urzadzenia={[]} klucz="K" {...n} />) })
 const klik = (nazwa: string | RegExp) => act(async () => { fireEvent.click(screen.getByRole('button', { name: nazwa })) })
 
 beforeEach(() => {
@@ -27,9 +27,18 @@ describe('UstawieniaPowiadomien', () => {
     fireEvent.change(screen.getByLabelText('Adres'), { target: { value: 'ktos@example.com' } })
     fireEvent.click(screen.getByRole('checkbox', { name: 'Wysyłaj codziennie rano' }))
     await klik('Zapisz')
-    expect(JSON.parse(pobierz.mock.calls[0][1].body)).toEqual({ mail: true, adres: 'ktos@example.com' })
+    expect(JSON.parse(pobierz.mock.calls[0][1].body)).toEqual({ mail: true, adres: 'ktos@example.com', alarm: true })
     expect(screen.getByRole('status')).toHaveTextContent('Mail będzie przychodził na ktos@example.com')
     expect(screen.getByRole('button', { name: 'Wyślij próbę' })).toBeEnabled()
+  })
+
+  it('przełącznik alarmu nie zapisuje adresu, który ktoś dopiero wpisuje', async () => {
+    pobierz.mockResolvedValue(new Response('{"mail":false,"adres":"","alarm":false}'))
+    await pokaz()
+    fireEvent.change(screen.getByLabelText('Adres'), { target: { value: 'w-trakcie' } })
+    await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /Alarm, gdy strona/ })) })
+    expect(JSON.parse(pobierz.mock.calls[0][1].body)).toEqual({ mail: false, adres: '', alarm: false })
+    expect(screen.getByRole('checkbox', { name: /Alarm, gdy strona/ })).not.toBeChecked()
   })
 
   it('włącza powiadomienia na tym urządzeniu i pokazuje je na liście', async () => {

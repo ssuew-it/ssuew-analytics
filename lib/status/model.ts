@@ -1,6 +1,7 @@
 import { dzisWarszawa, polnocWarszawa } from '@/lib/czas'
 import type { AwariaIt } from '@/lib/it/model'
 import { naIso, przesunDate, type Data } from '@/lib/planer/trwanie'
+import { pulsStrony, type CzasyStron, type Puls } from './puls'
 import { USLUGI, type GrupaUslug } from './uslugi'
 
 export type StanUslugi = 'dziala' | 'awaria' | 'nieznany'
@@ -18,6 +19,8 @@ export interface UslugaStatusu {
   stan: StanUslugi
   /** Procent czasu od początku pomiarów. */
   dostepnosc: number
+  /** `null` - brak świeżych pomiarów czasu albo strona leży. */
+  puls: Puls | null
   dni: DzienUslugi[]
 }
 export interface Status {
@@ -37,7 +40,7 @@ const CISZA_MS = 3 * 3_600_000
 
 const wspolne = (od: number, doKiedy: number, a: AwariaIt, teraz: number) => Math.max(0, Math.min(doKiedy, a.do ?? teraz) - Math.max(od, a.od))
 
-export function zlozStatus(awarie: AwariaIt[], sprawdzono: number | null, teraz: number): Status {
+export function zlozStatus(awarie: AwariaIt[], sprawdzono: number | null, teraz: number, czasy: CzasyStron | null = null): Status {
   const swiezy = sprawdzono !== null && teraz - sprawdzono < CISZA_MS
   const dzis = dzisWarszawa(new Date(teraz))
   const start = polnocWarszawa(POCZATEK)
@@ -48,10 +51,12 @@ export function zlozStatus(awarie: AwariaIt[], sprawdzono: number | null, teraz:
   const uslugi = USLUGI.map((u): UslugaStatusu => {
     const moje = awarie.filter((a) => a.projekt === u.id)
     const przestoj = moje.reduce((s, a) => s + wspolne(start, teraz, a, teraz), 0)
+    const lezy = moje.some((a) => a.do === null)
     return {
       ...u,
       // Otwarta awaria jest pewna nawet wtedy, gdy strażnik zamilkł.
-      stan: moje.some((a) => a.do === null) ? 'awaria' : swiezy ? 'dziala' : 'nieznany',
+      stan: lezy ? 'awaria' : swiezy ? 'dziala' : 'nieznany',
+      puls: lezy ? null : pulsStrony(czasy, u.id, teraz),
       dostepnosc: Math.max(0, 100 - (przestoj / Math.max(1, teraz - start)) * 100),
       dni: dni.map((d) => {
         const ms = moje.reduce((s, a) => s + wspolne(d.od, d.doKiedy, a, teraz), 0)
