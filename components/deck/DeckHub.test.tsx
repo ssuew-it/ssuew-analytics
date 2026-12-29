@@ -7,6 +7,7 @@ import type { Fakt } from '@/lib/asystent/fakty'
 import type { PodsumowanieStron } from '@/lib/strony/model'
 import type { LicznikiSkrzynki } from '@/lib/skrzynka/typy'
 import type { ObrazOrbity } from '@/lib/orbita/obraz'
+import type { Centrum } from '@/lib/centrum/model'
 import type { PozycjaNaDzis } from '@/lib/nadzis/lista'
 
 vi.mock('next/link', () => ({
@@ -68,6 +69,7 @@ async function hub(nadpisz: {
   dziennik?: DaneDziennika | null | Promise<DaneDziennika | null>
   orbita?: ObrazOrbity | null | Promise<ObrazOrbity | null>
   naDzis?: PozycjaNaDzis[] | null | Promise<PozycjaNaDzis[] | null>
+  systemy?: Centrum | null
 } = {}) {
   const rola = nadpisz.rola ?? 'owner'
   const analityka = nadpisz.analityka instanceof Promise ? nadpisz.analityka : Promise.resolve({ ...ANALITYKA, ...nadpisz.analityka })
@@ -95,6 +97,7 @@ async function hub(nadpisz: {
         dziennik={dziennik}
         orbita={orbita}
         naDzis={rola === 'owner' ? obietnica(nadpisz.naDzis === undefined ? [] : nadpisz.naDzis) : null}
+        systemy={rola === 'owner' ? obietnica(nadpisz.systemy ?? null) : null}
       />,
     )
   })
@@ -119,6 +122,18 @@ describe('DeckHub', () => {
     cleanup()
     await hub({ rola: 'board' })
     expect(screen.queryByRole('heading', { name: /Na dziś/ })).toBeNull()
+  })
+
+  it('kafelek Zespołu IT: systemy ze stanem i odznaka awarii, tylko dla właściciela', async () => {
+    const systemy: Centrum = { planety: [{ id: 'adapciak', nazwa: 'Adapciak', grupa: 'strony', stan: 'awaria', pr: 1 }], wdrozenia: [], wTygodniu: 0, github: true, sprawdzono: 1, ogolny: 'awaria' }
+    await hub({ systemy })
+    const kafelek = screen.getByRole('link', { name: /Zespół IT/ })
+    expect(kafelek).toHaveAttribute('href', '/it')
+    expect(kafelek).toHaveTextContent('1 awaria')
+    expect(kafelek).toHaveTextContent('Adapciaknie działa')
+    cleanup()
+    await hub({ rola: 'board' })
+    expect(screen.queryByText('Zespół IT')).toBeNull()
   })
 
   it('pokazuje Orbitę właścicielowi', async () => {

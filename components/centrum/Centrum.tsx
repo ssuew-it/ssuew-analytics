@@ -1,9 +1,11 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
 import { Maximize } from 'lucide-react'
 import { wywolaj } from '@/lib/asystent/klient'
+import { Logotyp } from '@/components/ui/Logotyp'
 import { odmiana } from '@/lib/asystent/fakty'
-import { ileTemu, noweWdrozenia, type Centrum as Dane, type StanPlanety, type WdrozenieCentrum } from '@/lib/centrum/model'
+import { ileTemu, noweWdrozenia, OPISY_PLANET, type Centrum as Dane, type WdrozenieCentrum } from '@/lib/centrum/model'
 import { godzinaWarszawa } from '@/lib/czas'
 import { ograniczonyRuch } from '@/lib/deck/rozbicie'
 
@@ -15,8 +17,6 @@ const OBIEG_MS = 9 * 60_000
 const LOT_MS = 1500
 const OGLOSZENIE_MS = 8000
 const SRODEK = { x: 50, y: 48 }
-
-const OPISY: Record<StanPlanety, string> = { dziala: 'działa', trwa: 'wdraża się', blad: 'błąd w testach', awaria: 'nie działa', nieznany: 'brak danych' }
 
 const miejsce = (i: number, ile: number, obrot: number) => {
   const kat = ((i / ile + obrot) * 2 - 0.5) * Math.PI
@@ -114,8 +114,9 @@ export function Centrum() {
             {dane.wdrozenia.map((w) => (
               <li key={w.id}>
                 <button type="button" className="ce-wpis" title="Pokaż na mapie" onClick={() => setKolejka([{ ...w }])}>
+                  <Logotyp projekt={w.projekt} />
                   <b>{w.tekst}</b>
-                  <span>{w.nazwa} · {ileTemu((teraz ?? w.kiedy) - w.kiedy)}</span>
+                  <span className="ce-kiedy">{w.nazwa} · {ileTemu((teraz ?? w.kiedy) - w.kiedy)}</span>
                 </button>
               </li>
             ))}
@@ -173,21 +174,21 @@ function Mapa({ dane, stan, stare, ogloszenie }: { dane: Dane; stan: string; sta
           return <line key={p.id} ref={(el) => { if (el) linie.current.set(p.id, el); else linie.current.delete(p.id) }} x1={`${SRODEK.x}%`} y1={`${SRODEK.y}%`} x2={`${m.x}%`} y2={`${m.y}%`} className="ce-linia" data-stan={p.stan} />
         })}
       </svg>
-      <div className="ce-slonce" data-stan={stan} aria-hidden="true">IT</div>
+      <div className="ce-slonce" data-stan={stan} aria-hidden="true"><Image src="/logotypy/sygnet.svg" alt="" width={106} height={120} unoptimized /></div>
       <ul>
         {dane.planety.map((p, i) => {
           const m = miejsce(i, ile, 0)
           return (
             <li key={p.id} ref={(el) => { if (el) planety.current.set(p.id, el); else planety.current.delete(p.id) }} className="ce-planeta" data-stan={p.stan} data-wdrozenie={ogloszenie?.projekt === p.id || undefined} style={{ left: `${m.x}%`, top: `${m.y}%` }}>
-              <span className="ce-tarcza" />
+              <Logotyp projekt={p.id} className="ce-tarcza" />
               {p.pr > 0 && <span className="ce-ksiezyce" aria-hidden="true">{Array.from({ length: Math.min(p.pr, 6) }, (_, n) => <i key={n} style={{ '--n': n, '--ile': Math.min(p.pr, 6) } as React.CSSProperties} />)}</span>}
-              <span className="ce-nazwa">{p.nazwa} <small>{OPISY[p.stan]}{p.pr > 0 && ` · ${p.pr} PR`}</small></span>
+              <span className="ce-nazwa">{p.nazwa} <small>{OPISY_PLANET[p.stan]}{p.pr > 0 && ` · ${p.pr} PR`}</small></span>
             </li>
           )
         })}
       </ul>
       {ogloszenie && <span ref={impuls} className="ce-impuls" style={{ opacity: 0 }} aria-hidden="true" />}
-      {ogloszenie && <p key={ogloszenie.id} role="status" className="ce-ogloszenie"><strong className="text-deck-accent">{ogloszenie.nazwa}</strong> · {ogloszenie.tekst}</p>}
+      {ogloszenie && <p key={ogloszenie.id} role="status" className="ce-ogloszenie"><Logotyp projekt={ogloszenie.projekt} /><span><strong className="text-deck-accent">{ogloszenie.nazwa}</strong> · {ogloszenie.tekst}</span></p>}
     </section>
   )
 }

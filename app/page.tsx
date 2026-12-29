@@ -26,6 +26,8 @@ import { obrazDziennika } from '@/lib/dziennik/obraz'
 import { czytajZadania } from '@/lib/orbita/dane'
 import { obrazOrbity, type ObrazOrbity } from '@/lib/orbita/obraz'
 import type { PozycjaNaDzis } from '@/lib/nadzis/lista'
+import { czytajCentrum } from '@/lib/centrum/dane'
+import type { Centrum } from '@/lib/centrum/model'
 import { pobierzNaDzis } from '@/lib/nadzis/zrodla'
 
 /** Zapas na odprawę generowaną w tle po wysłaniu strony (Gemini do 25 s). */
@@ -72,7 +74,12 @@ export default async function KokpitPage() {
   let dziennik: Promise<DaneDziennika | null> | null = null
   let orbita: Promise<ObrazOrbity | null> | null = null
   let naDzis: Promise<PozycjaNaDzis[] | null> | null = null
+  let systemy: Promise<Centrum | null> | null = null
   if (kto.rola === 'owner') {
+    systemy = czytajCentrum(teraz.getTime()).catch((e) => {
+      console.error('[centrum] kokpit:', e)
+      return null
+    })
     const zapisana = czytajOdprawe().catch(() => null)
     odprawa = zapisana
     // Jedno pobranie na wejście - kafelek i odprawa biorą z tej samej obietnicy.
@@ -129,6 +136,7 @@ export default async function KokpitPage() {
       dziennik={dziennik}
       orbita={orbita}
       naDzis={naDzis}
+      systemy={systemy}
     />
   )
 }

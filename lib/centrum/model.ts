@@ -4,6 +4,7 @@ import type { Status } from '@/lib/status/model'
 import { USLUGI, type GrupaUslug } from '@/lib/status/uslugi'
 
 export type StanPlanety = 'dziala' | 'trwa' | 'blad' | 'awaria' | 'nieznany'
+export const OPISY_PLANET: Record<StanPlanety, string> = { dziala: 'działa', trwa: 'wdraża się', blad: 'błąd w testach', awaria: 'nie działa', nieznany: 'brak danych' }
 export interface PlanetaCentrum {
   id: string
   nazwa: string

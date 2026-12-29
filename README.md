@@ -171,6 +171,7 @@ Strona `/it` (tylko właściciel) pokazuje stan organizacji `ssuew-it`: PR-y do 
 - `/it/odprawa`: w poniedziałek poranny cron wysyła mail na zapisane adresy. Pusta lista go wyłącza.
 - Dziennik awarii to zgłoszenia z etykietą `awaria`, które zakłada i zamyka strażnik w repozytorium `ssuew-it/.github`.
 - `/centrum` to mapa na telewizor, bez logowania: pokazuje wyłącznie dane z publicznego GitHuba (stany stron, liczbę PR, opisy commitów), nigdy kart projektów. Odświeża się co minutę, wdrożenie wysyła impuls do planety. Samą siebie przeładowuje co 12 godzin.
+- Logotypy leżą w `public/logotypy`, a przypisuje je `components/ui/Logotyp.tsx`. Projekt bez wpisu dostaje ikonę.
 - `/status` to publiczna strona stanu usług z awarii zapisanych przez strażnika. Gdy strażnik milczy ponad 3 godziny, mówi „nie wiemy”, a nie „działa”. Listę usług trzyma `lib/status/uslugi.ts` i musi się zgadzać ze `strony.json` strażnika.
 - Skróty do dokumentacji trzyma `lib/it/dokumentacja.ts`, zasady `lib/it/zasady.ts`. Nowe repozytorium pojawia się samo, skróty trzeba dopisać.
 
