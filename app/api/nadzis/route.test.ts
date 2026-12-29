@@ -47,11 +47,11 @@ describe('/api/nadzis', () => {
   })
 
   it('ustawienia: zły adres 400 z komunikatem', async () => {
-    const r = await ustawienia(z({ mail: true, adres: 'x' }))
+    const r = await ustawienia(z({ mail: true, adres: 'x', alarm: true }))
     expect(r.status).toBe(400)
     expect((await r.json()).error).toBe('To nie wygląda na adres e-mail')
-    expect((await ustawienia(z({ mail: true, adres: 'ktos@example.com' }))).status).toBe(200)
-    expect(m.zapiszUstawieniaNaDzis).toHaveBeenCalledWith({ mail: true, adres: 'ktos@example.com' })
+    expect((await ustawienia(z({ mail: true, adres: 'ktos@example.com', alarm: true }))).status).toBe(200)
+    expect(m.zapiszUstawieniaNaDzis).toHaveBeenCalledWith({ mail: true, adres: 'ktos@example.com', alarm: true })
   })
 
   it('urządzenia: dodanie po zgodzie i usunięcie po id', async () => {

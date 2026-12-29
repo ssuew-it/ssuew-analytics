@@ -3,9 +3,9 @@ import { sprawdzSubskrypcje, sprawdzUstawieniaNaDzis } from './ustawienia'
 
 describe('ustawienia powiadomień', () => {
   it('adres sprawdzony i przycięty; włączony mail wymaga adresu', () => {
-    expect(sprawdzUstawieniaNaDzis({ mail: true, adres: ' ktos@example.com ' })).toEqual({ mail: true, adres: 'ktos@example.com' })
-    expect(sprawdzUstawieniaNaDzis({ mail: false, adres: '' })).toEqual({ mail: false, adres: '' })
-    for (const zle of [null, { mail: 'tak', adres: '' }, { mail: true, adres: '' }, { mail: true, adres: 'bez-malpy' }, { mail: true, adres: 'a@b.pl, c@d.pl' }, { mail: true, adres: 'a@b.pl\nBcc: x@y.pl' }]) {
+    expect(sprawdzUstawieniaNaDzis({ mail: true, adres: ' ktos@example.com ', alarm: true })).toEqual({ mail: true, adres: 'ktos@example.com', alarm: true })
+    expect(sprawdzUstawieniaNaDzis({ mail: false, adres: '', alarm: false })).toEqual({ mail: false, adres: '', alarm: false })
+    for (const zle of [null, { mail: false, adres: '' }, ...[{ mail: 'tak', adres: '' }, { mail: true, adres: '' }, { mail: true, adres: 'bez-malpy' }, { mail: true, adres: 'a@b.pl, c@d.pl' }, { mail: true, adres: 'a@b.pl\nBcc: x@y.pl' }].map((x) => ({ ...x, alarm: true }))]) {
       expect(typeof sprawdzUstawieniaNaDzis(zle)).toBe('string')
     }
   })

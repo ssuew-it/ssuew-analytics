@@ -12,6 +12,7 @@ export function KafelekItZDanymi({ systemy }: { systemy: Promise<Centrum | null>
 /** `undefined` - stany jeszcze płyną; `null` - nie dało się ich odczytać. Logotypy są od razu. */
 export function KafelekIt({ dane }: { dane: Centrum | null | undefined }) {
   const awarie = dane?.planety.filter((p) => p.stan === 'awaria').length ?? 0
+  const wolne = dane?.planety.filter((p) => p.stan === 'wolno').length ?? 0
   const pr = dane?.planety.reduce((s, p) => s + p.pr, 0) ?? 0
   return (
     <DeckTile
@@ -20,8 +21,8 @@ export function KafelekIt({ dane }: { dane: Centrum | null | undefined }) {
       etykieta="moduł 07 · systemy samorządu"
       tytul="Zespół IT"
       span={4}
-      odznaka={awarie > 0 ? odmiana(awarie, ['awaria', 'awarie', 'awarii']) : pr > 0 ? `${pr} PR` : undefined}
-      odznakaTon={awarie > 0 ? 'uwaga' : 'info'}
+      odznaka={awarie > 0 ? odmiana(awarie, ['awaria', 'awarie', 'awarii']) : wolne > 0 ? `${wolne} zwalnia` : pr > 0 ? `${pr} PR` : undefined}
+      odznakaTon={awarie + wolne > 0 ? 'uwaga' : 'info'}
     >
       <ul className="grid grid-cols-2 gap-x-3 gap-y-4 pt-1 sm:grid-cols-4 xl:grid-cols-8">
         {USLUGI.map((u) => {

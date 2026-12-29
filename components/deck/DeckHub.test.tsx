@@ -125,7 +125,7 @@ describe('DeckHub', () => {
   })
 
   it('kafelek Zespołu IT: systemy ze stanem i odznaka awarii, tylko dla właściciela', async () => {
-    const systemy: Centrum = { planety: [{ id: 'adapciak', nazwa: 'Adapciak', grupa: 'strony', stan: 'awaria', pr: 1 }], wdrozenia: [], wTygodniu: 0, github: true, sprawdzono: 1, ogolny: 'awaria' }
+    const systemy: Centrum = { planety: [{ id: 'adapciak', nazwa: 'Adapciak', grupa: 'strony', stan: 'awaria', pr: 1, ms: null }], wdrozenia: [], wTygodniu: 0, github: true, sprawdzono: 1, ogolny: 'awaria' }
     await hub({ systemy })
     const kafelek = screen.getByRole('link', { name: /Zespół IT/ })
     expect(kafelek).toHaveAttribute('href', '/it')

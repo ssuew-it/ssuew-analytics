@@ -7,6 +7,7 @@ import { Logotyp } from '@/components/ui/Logotyp'
 import { odmiana } from '@/lib/asystent/fakty'
 import { ileTemu, noweWdrozenia, OPISY_PLANET, type Centrum as Dane, type WdrozenieCentrum } from '@/lib/centrum/model'
 import { godzinaWarszawa } from '@/lib/czas'
+import { czasOdpowiedzi, okresPulsu } from '@/lib/status/puls'
 import { ograniczonyRuch } from '@/lib/deck/rozbicie'
 
 const CO_ILE_MS = 60_000
@@ -27,6 +28,8 @@ const miejsce = (i: number, ile: number, obrot: number) => {
 function naglowek(d: Dane): string {
   const zepsute = d.planety.filter((p) => p.stan === 'awaria').map((p) => p.nazwa)
   if (zepsute.length) return `Nie działa: ${zepsute.join(', ')}`
+  const wolne = d.planety.filter((p) => p.stan === 'wolno').map((p) => p.nazwa)
+  if (wolne.length) return `Zwalnia: ${wolne.join(', ')}`
   return d.ogolny === 'dziala' ? 'Wszystkie systemy działają' : 'Brak świeżych pomiarów'
 }
 
@@ -95,7 +98,7 @@ export function Centrum() {
     return <main className="grid min-h-dvh place-items-center p-6 text-center text-[18px] text-deck-muted">{blad ? <p role="alert">Nie udało się pobrać danych. Próbuję ponownie co minutę.</p> : <p role="status">Łączę z systemami...</p>}</main>
   }
   const stare = teraz !== null && odczyt !== null && teraz - odczyt > STARE_MS
-  const stan = stare ? 'nieznany' : dane.ogolny
+  const stan = stare ? 'nieznany' : dane.ogolny === 'dziala' && dane.planety.some((p) => p.stan === 'wolno') ? 'wolno' : dane.ogolny
   return (
     <main className="ce" data-stan={stan}>
       <header className="ce-gora">
@@ -180,9 +183,10 @@ function Mapa({ dane, stan, stare, ogloszenie }: { dane: Dane; stan: string; sta
           const m = miejsce(i, ile, 0)
           return (
             <li key={p.id} ref={(el) => { if (el) planety.current.set(p.id, el); else planety.current.delete(p.id) }} className="ce-planeta" data-stan={p.stan} data-wdrozenie={ogloszenie?.projekt === p.id || undefined} style={{ left: `${m.x}%`, top: `${m.y}%` }}>
+              {p.ms !== null && !stare && <span className="ce-puls" style={{ animationDuration: `${okresPulsu(p.ms)}s` }} aria-hidden="true" />}
               <Logotyp projekt={p.id} className="ce-tarcza" />
               {p.pr > 0 && <span className="ce-ksiezyce" aria-hidden="true">{Array.from({ length: Math.min(p.pr, 6) }, (_, n) => <i key={n} style={{ '--n': n, '--ile': Math.min(p.pr, 6) } as React.CSSProperties} />)}</span>}
-              <span className="ce-nazwa">{p.nazwa} <small>{OPISY_PLANET[p.stan]}{p.pr > 0 && ` · ${p.pr} PR`}</small></span>
+              <span className="ce-nazwa">{p.nazwa} <small>{OPISY_PLANET[p.stan]}{p.ms !== null && ` · ${czasOdpowiedzi(p.ms)}`}{p.pr > 0 && ` · ${p.pr} PR`}</small></span>
             </li>
           )
         })}
