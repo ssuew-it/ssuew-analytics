@@ -6,7 +6,7 @@ const DZIEN = 86_400_000
 const przed = (dni: number) => TERAZ - dni * DZIEN
 
 const repo = (n: Partial<RepoIt> = {}): RepoIt => ({
-  nazwa: 'crmp', url: 'https://github.com/o/crmp', strona: null, glowna: 'main', zmiana: TERAZ, testy: 'ok', pr: [], galezie: [], uciete: false, naStart: [], zmiany: [], ...n,
+  nazwa: 'crmp', url: 'https://github.com/o/crmp', strona: null, glowna: 'main', zmiana: TERAZ, testy: 'ok', pr: [], galezie: [], uciete: false, naStart: [], zmiany: [], vercel: null, awarie: [], ...n,
 })
 const pr = (n: object = {}) => ({ nr: 2, tytul: 'Zmiana', url: 'https://github.com/o/crmp/pull/2', autor: 'ola', od: przed(3), stan: 'czeka' as const, testy: 'ok' as const, ...n })
 const galaz = (n: object = {}) => ({ nazwa: 'nowe', url: 'u', autor: 'ola', ostatni: przed(8), wlasne: 3, maPr: false, ...n })
@@ -32,8 +32,14 @@ describe('sprawyIt', () => {
     expect(l[0].szczegol).toBe('#2 · ola · czeka 3 dni')
   })
 
+  it('trwająca awaria jest pilna, zakończona już nie', () => {
+    const a = { projekt: 'crmp', nr: 9, url: 'w', od: TERAZ }
+    expect(sprawyIt([repo({ awarie: [{ ...a, do: null }] })], TERAZ)).toMatchObject([{ pilnosc: 'pilne', tytul: 'Nie działa: crmp' }])
+    expect(sprawyIt([repo({ awarie: [{ ...a, do: TERAZ }] })], TERAZ)).toEqual([])
+  })
+
   it('przegląd projektu przypomina po pół roku; bez daty nie nęka', () => {
-    const k = (przeglad: string | null) => sprawyIt([repo({ karta: { opiekun: 'Ola', zastepca: '', przeglad } })], TERAZ)
+    const k = (przeglad: string | null) => sprawyIt([repo({ karta: { opiekun: 'Ola', zastepca: '', przeglad, linki: [] } })], TERAZ)
     expect(k(null)).toEqual([])
     expect(k('2026-09-01')).toEqual([])
     expect(k('2026-06-01')).toMatchObject([{ id: 'przeglad:crmp:2026-06-01', pilnosc: 'wkrotce', tytul: 'Przejrzyj projekt crmp', szczegol: 'opiekun: Ola · ostatnio 210 dni temu' }])
@@ -50,7 +56,8 @@ describe('sprawyIt', () => {
 describe('naRepozytoria', () => {
   const surowe = {
     name: 'admin-os', url: 'https://github.com/o/admin-os', homepageUrl: '', isArchived: false, pushedAt: '2026-12-28T12:00:00Z',
-    defaultBranchRef: { name: 'master', target: { committedDate: '2026-12-26T12:00:00Z', statusCheckRollup: { state: 'PENDING' }, history: { nodes: [{ oid: 'abc', message: 'feat: x\n\nDlaczego: y', committedDate: '2026-12-26T12:00:00Z', author: { name: 'Ola', user: null } }] } } },
+    defaultBranchRef: { name: 'master', target: { committedDate: '2026-12-26T12:00:00Z', statusCheckRollup: { state: 'PENDING' }, status: { contexts: [{ context: 'Vercel', targetUrl: 'https://vercel.com/o/inna-nazwa/Abc123' }] }, history: { nodes: [{ oid: 'abc', message: 'feat: x\n\nDlaczego: y', committedDate: '2026-12-26T12:00:00Z', author: { name: 'Ola', user: null } }] } } },
+    awarie: { nodes: [{ number: 9, title: 'Nie działa: crmp', url: 'w', createdAt: '2026-12-26T12:00:00Z', closedAt: null }] },
     issues: { nodes: [{ number: 7, title: 'Popraw stopkę', url: 'i' }] },
     pullRequests: { nodes: [{ number: 1, title: 'T', url: 'p', createdAt: '2026-12-27T12:00:00Z', isDraft: false, reviewDecision: 'APPROVED', author: null, commits: { nodes: [{ commit: { statusCheckRollup: { state: 'ERROR' } } }] } }] },
     refs: { totalCount: 61, nodes: [
@@ -64,6 +71,8 @@ describe('naRepozytoria', () => {
     const [r, ...reszta] = naRepozytoria([surowe, { ...surowe, isArchived: true }])
     expect(reszta).toEqual([])
     expect(r).toMatchObject({ nazwa: 'admin-os', strona: null, glowna: 'master', testy: 'trwa', uciete: true, zmiana: przed(2) })
+    expect(r.vercel).toBe('https://vercel.com/o/inna-nazwa')
+    expect(r.awarie).toEqual([{ projekt: 'crmp', nr: 9, url: 'w', od: przed(2), do: null }])
     expect(r.naStart).toEqual([{ nr: 7, tytul: 'Popraw stopkę', url: 'i' }])
     expect(r.zmiany).toEqual([{ id: 'abc', opis: 'feat: x', kiedy: przed(2), autor: 'Ola' }])
     expect(r.pr).toEqual([{ nr: 1, tytul: 'T', url: 'p', autor: 'nieznany', od: przed(1), stan: 'zatwierdzony', testy: 'blad' }])
@@ -74,6 +83,6 @@ describe('naRepozytoria', () => {
   })
 
   it('puste repozytorium nie wywraca listy', () => {
-    expect(naRepozytoria([{ ...surowe, defaultBranchRef: null, pullRequests: { nodes: [] }, refs: null }])).toMatchObject([{ glowna: 'main', testy: null, galezie: [], uciete: false, zmiany: [] }])
+    expect(naRepozytoria([{ ...surowe, defaultBranchRef: null, pullRequests: { nodes: [] }, refs: null }])).toMatchObject([{ glowna: 'main', testy: null, galezie: [], uciete: false, zmiany: [], vercel: null }])
   })
 })

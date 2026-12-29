@@ -32,6 +32,13 @@ describe('limit prób kodu', () => {
     expect(await policzProbe('1.2.3.4', 1000 + OKNO_MS)).toBe(true)
   })
 
+  it('zgłoszenia mają osobny licznik i limit', async () => {
+    const z = { limit: 1, rodzaj: 'zglos' }
+    expect(await policzProbe('1.2.3.4', 1000, z)).toBe(true)
+    expect(await policzProbe('1.2.3.4', 1000, z)).toBe(false)
+    expect(await policzProbe('1.2.3.4', 1000)).toBe(true)
+  })
+
   it('udane wejście oddaje próbę - wspólna sieć zarządu nie blokuje sama siebie', async () => {
     for (let i = 0; i < LIMIT_PROB * 2; i++) {
       expect(await policzProbe('1.2.3.4', 1000)).toBe(true)

@@ -8,7 +8,7 @@ vi.mock('@/lib/firebase/admin', () => ({ zespolItRef: vi.fn() }))
 import { PUT } from './route'
 
 const put = (b: unknown) => PUT(new NextRequest('http://x/api/it', { method: 'PUT', body: JSON.stringify(b) }))
-const KARTA = { opiekun: 'Ola', zastepca: '', przeglad: null }
+const KARTA = { opiekun: 'Ola', zastepca: '', przeglad: null, linki: [] }
 beforeEach(() => {
   m.kto.mockReset().mockResolvedValue({ rola: 'owner' })
   m.zapisz.mockReset()

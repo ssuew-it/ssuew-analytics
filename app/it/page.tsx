@@ -2,12 +2,13 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { PanelIt, SzkieletIt } from '@/components/it/PanelIt'
+import { Zgloszenia } from '@/components/it/Zgloszenia'
 import { PodlaczGithub } from '@/components/it/PodlaczGithub'
 import { NaglowekEkranu } from '@/components/ui/NaglowekEkranu'
 import { ktoNaStronie } from '@/lib/auth/naStronie'
 import { itPodlaczone } from '@/lib/it/dane'
 import { czytajItZKartami } from '@/lib/it/karty'
-import { ORGANIZACJA } from '@/lib/it/dokumentacja'
+import { czytajZgloszenia } from '@/lib/it/zespolDane'
 
 const CHIP = 'inline-flex min-h-9 items-center rounded-md border border-white/10 px-3 text-[12px] text-deck-muted transition hover:border-deck-accent/40 hover:text-deck-text'
 
@@ -17,11 +18,12 @@ export default async function ItPage() {
   if (kto.rola !== 'owner') redirect('/')
   return (
     <main className="mx-auto w-full max-w-[1360px] p-[clamp(16px,2.4vw,34px)]">
-      <NaglowekEkranu tytul="Zespół IT" opis="Co czeka na sprawdzenie, co utknęło na gałęziach i gdzie jest dokumentacja.">
+      <NaglowekEkranu tytul="Zespół IT" opis="Wybierz projekt, żeby otworzyć jego stronę, kod, wdrożenia i pliki.">
         <div className="flex flex-wrap gap-2">
+          <Link href="/it/dostepy" className={CHIP}>Dostępy</Link>
+          <Link href="/it/odprawa" className={CHIP}>Odprawa</Link>
           <Link href="/it/wdrozenia" className={CHIP}>Dziennik wdrożeń</Link>
           <Link href="/it/zasady" className={CHIP}>Jak pracujemy</Link>
-          <a href={`https://github.com/${ORGANIZACJA}`} target="_blank" rel="noopener noreferrer" className={CHIP}>Otwórz GitHub</a>
         </div>
       </NaglowekEkranu>
       {itPodlaczone() ? (
@@ -31,8 +33,21 @@ export default async function ItPage() {
       ) : (
         <PodlaczGithub />
       )}
+      <div className="mt-3">
+        <Suspense fallback={null}>
+          <OdLudzi />
+        </Suspense>
+      </div>
     </main>
   )
+}
+
+async function OdLudzi() {
+  const lista = await czytajZgloszenia().catch((e) => {
+    console.error('[it] zgłoszenia:', e)
+    return null
+  })
+  return lista ? <Zgloszenia lista={lista} /> : <p role="alert" className="text-[12.5px] text-deck-danger">Nie udało się odczytać zgłoszeń - odśwież za chwilę.</p>
 }
 
 async function Dane() {

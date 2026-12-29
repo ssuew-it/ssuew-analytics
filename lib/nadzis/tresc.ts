@@ -6,6 +6,8 @@ import type { Pilnosc, PozycjaNaDzis } from './lista'
 
 /** Stały początek tematu: po nim synchronizacja skrzynki poznaje własne maile i nie robi z nich spraw. */
 export const PREFIKS_TEMATU = 'Na dziś w D.E.C.K.'
+/** Poniedziałkowa odprawa Zespołu IT - z tego samego powodu. */
+export const PREFIKS_TEMATU_IT = 'Zespół IT w D.E.C.K.'
 
 export interface DanePoranne {
   dzis: Data

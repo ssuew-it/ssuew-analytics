@@ -8,7 +8,7 @@ import type { Zadanie } from '@/lib/orbita/typy'
 import { kolizjeWMiesiacu } from '@/lib/planer/kolizje'
 import { adresMiesiaca } from '@/lib/planer/semestry'
 import { dniMiedzy, naIso, porownajDaty, przesunDate, zIso, type Data } from '@/lib/planer/trwanie'
-import { sprawyIt, type RepoIt } from '@/lib/it/model'
+import { sprawyIt, type RepoIt, type SprawaIt } from '@/lib/it/model'
 import type { StanKopii } from '@/lib/kopia/kopia'
 import type { SygnalySkrzynki } from '@/lib/skrzynka/sygnaly'
 import type { LicznikiSkrzynki } from '@/lib/skrzynka/typy'
@@ -57,6 +57,8 @@ export interface ZrodlaNaDzis {
   kopia?: StanKopii | null
   /** `undefined` - GitHub niepodłączony. */
   it?: RepoIt[] | null
+  /** Zgłoszenia z formularza i kończące się dostępy. */
+  zespol?: SprawaIt[] | null
 }
 
 const DZIEN_MS = 86_400_000
@@ -101,6 +103,7 @@ function system(z: ZrodlaNaDzis): PozycjaNaDzis[] {
     ...(z.dziennik ? [] : ['Dziennik']),
     ...(z.orbita ? [] : ['Orbita']),
     ...(z.strony ? [] : ['Strony']),
+    ...(z.zespol === null ? ['Zespół IT (zgłoszenia i dostępy)'] : []),
     ...(z.it === null ? ['Zespół IT (GitHub)'] : []),
   ]
   if (nieodczytane.length) {
@@ -294,7 +297,9 @@ function strony(z: ZrodlaNaDzis): PozycjaNaDzis[] {
 }
 
 const it = (z: ZrodlaNaDzis): PozycjaNaDzis[] =>
-  sprawyIt(z.it ?? [], z.teraz).map(({ id, pilnosc, tytul, szczegol }) => ({ id: `it:${id}`, obszar: 'it', pilnosc, tytul, szczegol, link: '/it' }))
+  [...(z.zespol ?? []), ...sprawyIt(z.it ?? [], z.teraz)].map(({ id, pilnosc, tytul, szczegol, url }) =>
+    // Sprawy z GitHuba otwiera ekran IT - lista „Na dziś” prowadzi tylko wewnątrz D.E.C.K.
+    ({ id: `it:${id}`, obszar: 'it', pilnosc, tytul, szczegol, link: url.startsWith('/') ? url : '/it' }))
 
 const KOLEJNOSC: Record<Pilnosc, number> = { pilne: 0, dzis: 1, wkrotce: 2 }
 

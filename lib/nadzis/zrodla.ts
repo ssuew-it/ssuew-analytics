@@ -4,6 +4,7 @@ import { czytajKsiege } from '@/lib/dziennik/dane'
 import type { Ksiega } from '@/lib/dziennik/typy'
 import { itPodlaczone } from '@/lib/it/dane'
 import { czytajItZKartami } from '@/lib/it/karty'
+import { sprawyZespolu } from '@/lib/it/zespolDane'
 import { czytajStanKopii } from '@/lib/kopia/kopia'
 import { czytajZadania } from '@/lib/orbita/dane'
 import type { Zadanie } from '@/lib/orbita/typy'
@@ -61,7 +62,7 @@ async function skrzynkaNaDzis(teraz: number, l: Promise<LicznikiSkrzynki | null>
 
 /** Lista bez spraw odhaczonych i odłożonych. */
 export async function pobierzNaDzis(teraz: Date, o: ObietniceNaDzis = zapytajModuly(teraz)): Promise<PozycjaNaDzis[]> {
-  const [arkusz, planer, skrzynka, dziennik, orbita, strony, kopia, it, decyzje] = await Promise.all([
+  const [arkusz, planer, skrzynka, dziennik, orbita, strony, kopia, it, zespol, decyzje] = await Promise.all([
     o.arkusz,
     o.planer,
     albo('skrzynka', skrzynkaNaDzis(teraz.getTime(), o.liczniki)),
@@ -70,9 +71,10 @@ export async function pobierzNaDzis(teraz: Date, o: ObietniceNaDzis = zapytajMod
     o.strony,
     albo('kopia', czytajStanKopii()),
     itPodlaczone() ? albo('it', czytajItZKartami()) : undefined,
+    albo('zespół it', sprawyZespolu(teraz)),
     // Nieczytelne decyzje pokażą za dużo, nigdy za mało.
     albo('decyzje', czytajDecyzje()).then((d): Decyzja[] => d ?? []),
   ])
-  const wszystkie = zbierzNaDzis({ dzis: dzisWarszawa(teraz), teraz: teraz.getTime(), arkusz, planer, skrzynka, dziennik, orbita, strony, kopia, it })
+  const wszystkie = zbierzNaDzis({ dzis: dzisWarszawa(teraz), teraz: teraz.getTime(), arkusz, planer, skrzynka, dziennik, orbita, strony, kopia, it, zespol })
   return widoczne(wszystkie, decyzje, teraz.getTime())
 }

@@ -5,8 +5,8 @@ export const LIMIT_PROB = 20
 export const OKNO_MS = 15 * 60 * 1000
 
 /** Adres IP to dana osobowa, a do liczenia wystarcza jego skrót. */
-function ref(ip: string) {
-  const skrot = createHmac('sha256', process.env.DECK_SESSION_SECRET ?? '').update(ip).digest('hex')
+function ref(ip: string, rodzaj = '') {
+  const skrot = createHmac('sha256', process.env.DECK_SESSION_SECRET ?? '').update(rodzaj + ip).digest('hex')
   return probyKoduRef(skrot.slice(0, 32))
 }
 
@@ -14,8 +14,8 @@ function ref(ip: string) {
  * Zmienia licznik prób w bieżącym oknie i zwraca jego stan po zmianie.
  * Transakcja, bo zgadywanie maszyną idzie wieloma żądaniami naraz.
  */
-async function zmienLicznik(ip: string, teraz: number, zmiana: 1 | -1): Promise<number> {
-  const dokument = ref(ip)
+async function zmienLicznik(ip: string, teraz: number, zmiana: 1 | -1, rodzaj?: string): Promise<number> {
+  const dokument = ref(ip, rodzaj)
   return bazaAdmin().runTransaction(async (t) => {
     const d = (await t.get(dokument)).data()
     const trwa = typeof d?.od === 'number' && teraz - d.od < OKNO_MS
@@ -28,11 +28,12 @@ async function zmienLicznik(ip: string, teraz: number, zmiana: 1 | -1): Promise<
 
 /**
  * Liczy próbę przed sprawdzeniem kodu. `false` = za dużo prób z tego adresu.
+ * `rodzaj` rozdziela liczniki: zgłoszenia z formularza nie zużywają prób kodu.
  * Awaria licznika przepuszcza: ma utrudniać zgadywanie, nie zamykać zarządowi drzwi.
  */
-export async function policzProbe(ip: string, teraz = Date.now()): Promise<boolean> {
+export async function policzProbe(ip: string, teraz = Date.now(), { limit = LIMIT_PROB, rodzaj = '' } = {}): Promise<boolean> {
   try {
-    return (await zmienLicznik(ip, teraz, 1)) <= LIMIT_PROB
+    return (await zmienLicznik(ip, teraz, 1, rodzaj)) <= limit
   } catch (e) {
     console.error('[kod] licznik prób:', e)
     return true

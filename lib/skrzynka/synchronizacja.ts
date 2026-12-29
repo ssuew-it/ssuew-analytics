@@ -17,7 +17,7 @@ import { czasySprawy } from './statystyki'
 import { DOMYSLNA_KLASYFIKACJA, DOMYSLNA_ZWROTKA, DOMYSLNE_PRZELACZNIKI } from './domyslne'
 import { czyChroniony, czyPusty, czyZalega, decyzjaCzlowieka, doPominieciaZReguly, odczytajEtykiety, opisPlanu, planEtykiet, stanPoPlanie, takSamoWGmailu } from './etykiety'
 import { NADAWCA, ponumeruj, wykonajPlany, wyslijZwrotki, type DoWykonania } from './wykonanie'
-import { PREFIKS_TEMATU } from '@/lib/nadzis/tresc'
+import { PREFIKS_TEMATU, PREFIKS_TEMATU_IT } from '@/lib/nadzis/tresc'
 import { WERSJA_DANYCH, type PozycjaUzgodnienia, type Przelaczniki, type StanSprawy, type Status, type Kontakt, type Organizacja, type Sprawa, type WatekZGmaila, type WynikSynchronizacji } from './typy'
 
 export const ZAPYTANIE_IMPORTU = 'newer_than:365d'
@@ -46,7 +46,7 @@ export async function przelaczniki(): Promise<Przelaczniki> {
 
 /** Poranny mail „Na dziś” wysyła sam D.E.C.K. - to nie jest sprawa do obsługi. */
 const czyPorannyMail = (w: WatekZGmaila, my: string) =>
-  w.wiadomosci[0].od?.email.toLowerCase() === my && w.wiadomosci[0].temat.startsWith(PREFIKS_TEMATU)
+  w.wiadomosci[0].od?.email.toLowerCase() === my && [PREFIKS_TEMATU, PREFIKS_TEMATU_IT].some((p) => w.wiadomosci[0].temat.startsWith(p))
 
 /** Kilka zapytań do Gmaila naraz, ale nie sto - limit Gmail API liczy się na minutę. */
 async function poKilka<T, W>(lista: T[], f: (x: T) => Promise<W>): Promise<W[]> {

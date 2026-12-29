@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { porannePowiadomienia } from '@/lib/nadzis/poranne'
+import { poniedzialkowaOdprawa } from '@/lib/it/odprawaWysylka'
 import { usunStareDzialania, usunStareSprawy, usunStareZwrotki } from '@/lib/skrzynka/dane'
 import { komunikatBledu } from '@/lib/skrzynka/google'
 import { dogonEtykiety, odnowObserwacje, synchronizuj } from '@/lib/skrzynka/synchronizacja'
@@ -56,5 +57,9 @@ export async function GET(req: NextRequest) {
     console.error('[na dziś] cron:', e)
     return { stan: 'blad' as const }
   })
-  return NextResponse.json({ ...tresc, poranne }, { status })
+  const odprawaIt = await poniedzialkowaOdprawa(new Date()).catch((e) => {
+    console.error('[it] cron - odprawa:', e)
+    return 'blad' as const
+  })
+  return NextResponse.json({ ...tresc, poranne, odprawaIt }, { status })
 }

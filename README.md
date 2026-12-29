@@ -165,6 +165,11 @@ Strona `/it` (tylko właściciel) pokazuje stan organizacji `ssuew-it`: PR-y do 
 - Dane daje jedno zapytanie GraphQL (`lib/it/dane.ts`), pamiętane 5 minut. Wymaga `GITHUB_ODCZYT`: fine-grained token z dostępem **Public repositories** i bez innych uprawnień. D.E.C.K. niczego na GitHubie nie zmienia.
 - Karta projektu (opiekun, zastępca, data przeglądu) jest w Firestore `zespolIt/karty`; po 180 dniach od przeglądu przypomina o sobie w „Na dziś”. Zadania na start to zgłoszenia z etykietą `na-start`.
 - `/it/wdrozenia` składa dziennik z opisów commitów na gałęziach głównych z 30 dni (najwyżej 30 na projekt). Pomija `docs`, `ci`, `test`, `chore`, `build`, `refactor` i `style`.
+- Mapa na `/it` pokazuje stan projektów i ich narzędzia. Strona, GitHub i Vercel dopisują się same; linki do Supabase, Dysku i arkuszy wpisuje się na karcie projektu.
+- `/zglos` to publiczny formularz (bez logowania, 8 zgłoszeń na kwadrans z adresu IP). Zgłoszenia czekają w Firestore `zgloszeniaIt`, na GitHuba przenosi je człowiek, a zamknięcie usuwa je razem z kontaktem.
+- `/it/dostepy` (`zespolIt/dostepy`) mówi, kto ma do czego dostęp. Bez haseł. Przypomina 30 dni przed wygaśnięciem.
+- `/it/odprawa`: w poniedziałek poranny cron wysyła mail na zapisane adresy. Pusta lista go wyłącza.
+- Dziennik awarii to zgłoszenia z etykietą `awaria`, które zakłada i zamyka strażnik w repozytorium `ssuew-it/.github`.
 - Skróty do dokumentacji trzyma `lib/it/dokumentacja.ts`, zasady `lib/it/zasady.ts`. Nowe repozytorium pojawia się samo, skróty trzeba dopisać.
 
 ## Dziennik Stratega

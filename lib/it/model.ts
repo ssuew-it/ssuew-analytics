@@ -27,6 +27,23 @@ export interface KartaProjektu {
   zastepca: string
   /** Dzień ostatniego przeglądu (RRRR-MM-DD): README, zależności, zmienne, dostęp. */
   przeglad: string | null
+  /** Panele i pliki projektu: Supabase, Dysk, arkusze. */
+  linki: LinkIt[]
+}
+
+export interface LinkIt {
+  nazwa: string
+  url: string
+}
+
+/** Zgłoszenie z etykietą „awaria” - zakłada je i zamyka strażnik w `ssuew-it/.github`. */
+export interface AwariaIt {
+  projekt: string
+  nr: number
+  url: string
+  od: number
+  /** `null` - trwa. */
+  do: number | null
 }
 
 export interface ZmianaIt {
@@ -40,6 +57,8 @@ export interface RepoIt {
   nazwa: string
   url: string
   strona: string | null
+  /** Projekt na Vercelu, z adresu ostatniego wdrożenia - nazwa bywa inna niż repozytorium. */
+  vercel: string | null
   /** `main` albo `master`. */
   glowna: string
   /** Ostatni commit na gałęzi głównej. */
@@ -54,6 +73,7 @@ export interface RepoIt {
   naStart: { nr: number; tytul: string; url: string }[]
   /** Ostatnie commity na gałęzi głównej - z nich powstaje dziennik wdrożeń. */
   zmiany: ZmianaIt[]
+  awarie: AwariaIt[]
   karta?: KartaProjektu
 }
 
@@ -84,6 +104,9 @@ export function sprawyIt(repozytoria: RepoIt[], teraz: number): SprawaIt[] {
   return repozytoria
     .flatMap((r) => {
       const wynik: SprawaIt[] = []
+      for (const a of r.awarie) {
+        if (a.do === null) wynik.push({ id: `awaria:${r.nazwa}:${a.nr}`, pilnosc: 'pilne', tytul: `Nie działa: ${a.projekt}`, szczegol: 'strażnik sprawdza dalej i sam odwoła alarm', url: a.url })
+      }
       if (r.testy === 'blad') {
         wynik.push({ id: `testy:${r.nazwa}:${r.zmiana}`, pilnosc: 'pilne', tytul: `${r.nazwa}: kontrole nie przechodzą na ${r.glowna}`, szczegol: 'napraw albo cofnij ostatnią zmianę', url: `${r.url}/commits/${r.glowna}` })
       }
@@ -121,8 +144,9 @@ export interface SuroweRepo {
   homepageUrl: string | null
   isArchived: boolean
   pushedAt: string
-  defaultBranchRef: { name: string; target: (Zbiorczy & { committedDate?: string; history?: { nodes: { oid: string; message: string; committedDate: string; author: AutorCommita }[] } }) | null } | null
+  defaultBranchRef: { name: string; target: (Zbiorczy & { status?: { contexts: { context: string; targetUrl: string | null }[] } | null; committedDate?: string; history?: { nodes: { oid: string; message: string; committedDate: string; author: AutorCommita }[] } }) | null } | null
   issues?: { nodes: { number: number; title: string; url: string }[] }
+  awarie?: { nodes: { number: number; title: string; url: string; createdAt: string; closedAt: string | null }[] }
   pullRequests: {
     nodes: {
       number: number; title: string; url: string; createdAt: string; isDraft: boolean; reviewDecision: string | null
@@ -150,6 +174,9 @@ function testy(c: Zbiorczy | undefined): Testy {
 const stanPr = (szkic: boolean, decyzja: string | null): StanPr =>
   szkic ? 'szkic' : decyzja === 'APPROVED' ? 'zatwierdzony' : decyzja === 'CHANGES_REQUESTED' ? 'poprawki' : 'czeka'
 
+/** Adres wdrożenia bez jego numeru to strona projektu. */
+const projektVercela = (adres?: string | null) => /^https:\/\/vercel\.com\/[\w-]+\/[\w.-]+(?=\/)/.exec(adres ?? '')?.[0] ?? null
+
 const adresGalezi = (repo: string, nazwa: string) => `${repo}/tree/${nazwa.split('/').map(encodeURIComponent).join('/')}`
 
 export function naRepozytoria(surowe: SuroweRepo[]): RepoIt[] {
@@ -160,6 +187,7 @@ export function naRepozytoria(surowe: SuroweRepo[]): RepoIt[] {
       nazwa: r.name,
       url: r.url,
       strona: r.homepageUrl || null,
+      vercel: projektVercela(r.defaultBranchRef?.target?.status?.contexts.find((c) => c.context === 'Vercel')?.targetUrl),
       glowna,
       zmiana: Date.parse(r.defaultBranchRef?.target?.committedDate ?? r.pushedAt),
       testy: testy(r.defaultBranchRef?.target),
@@ -177,6 +205,7 @@ export function naRepozytoria(surowe: SuroweRepo[]): RepoIt[] {
       })),
       uciete: (r.refs?.totalCount ?? 0) > refs.length,
       naStart: (r.issues?.nodes ?? []).map((i) => ({ nr: i.number, tytul: i.title, url: i.url })),
+      awarie: (r.awarie?.nodes ?? []).map((a) => ({ projekt: a.title.replace(/^Nie działa:\s*/, ''), nr: a.number, url: a.url, od: Date.parse(a.createdAt), do: a.closedAt ? Date.parse(a.closedAt) : null })),
       zmiany: (r.defaultBranchRef?.target?.history?.nodes ?? []).map((c) => ({ id: c.oid, opis: c.message.split('\n', 1)[0], kiedy: Date.parse(c.committedDate), autor: autor(c.author) })),
     }
   })

@@ -14,7 +14,7 @@ export async function PUT(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { repo?: unknown; karta?: unknown } | null
   const karta = naKarte(body?.karta)
   if (typeof body?.repo !== 'string' || !NAZWA.test(body.repo) || !karta) {
-    return NextResponse.json({ error: 'Sprawdź datę przeglądu i spróbuj ponownie' }, { status: 400 })
+    return NextResponse.json({ error: 'Sprawdź datę przeglądu i linki (mają zaczynać się od https://)' }, { status: 400 })
   }
   await zapiszKarte(body.repo, karta)
   return NextResponse.json({ ok: true })
