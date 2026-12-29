@@ -20,6 +20,8 @@ export default async function ItPage() {
     <main className="mx-auto w-full max-w-[1360px] p-[clamp(16px,2.4vw,34px)]">
       <NaglowekEkranu tytul="Zespół IT" opis="Wybierz projekt, żeby otworzyć jego stronę, kod, wdrożenia i pliki.">
         <div className="flex flex-wrap gap-2">
+          <Link href="/centrum" className={CHIP}>Ekran na telewizor</Link>
+          <Link href="/status" className={CHIP}>Status stron</Link>
           <Link href="/it/dostepy" className={CHIP}>Dostępy</Link>
           <Link href="/it/odprawa" className={CHIP}>Odprawa</Link>
           <Link href="/it/wdrozenia" className={CHIP}>Dziennik wdrożeń</Link>
