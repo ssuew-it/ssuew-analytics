@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { naRepozytoria, sprawyIt, type RepoIt } from './model'
+
+const TERAZ = Date.parse('2026-12-28T12:00:00Z')
+const DZIEN = 86_400_000
+const przed = (dni: number) => TERAZ - dni * DZIEN
+
+const repo = (n: Partial<RepoIt> = {}): RepoIt => ({
+  nazwa: 'crmp', url: 'https://github.com/o/crmp', strona: null, glowna: 'main', zmiana: TERAZ, testy: 'ok', pr: [], galezie: [], uciete: false, ...n,
+})
+const pr = (n: object = {}) => ({ nr: 2, tytul: 'Zmiana', url: 'https://github.com/o/crmp/pull/2', autor: 'ola', od: przed(3), stan: 'czeka' as const, testy: 'ok' as const, ...n })
+const galaz = (n: object = {}) => ({ nazwa: 'nowe', url: 'u', autor: 'ola', ostatni: przed(8), wlasne: 3, maPr: false, ...n })
+
+describe('sprawyIt', () => {
+  it('spokojne repozytorium nic nie zgłasza', () => {
+    expect(sprawyIt([repo({ pr: [pr({ od: przed(1) })], galezie: [galaz({ ostatni: przed(2) })] })], TERAZ)).toEqual([])
+  })
+
+  it('czerwone testy na gałęzi głównej są pilne', () => {
+    expect(sprawyIt([repo({ testy: 'blad' })], TERAZ)).toMatchObject([{ pilnosc: 'pilne', tytul: 'crmp: kontrole nie przechodzą na main' }])
+  })
+
+  it('PR: czeka od 2 dni, zatwierdzony od razu, do poprawy po tygodniu, szkic nigdy', () => {
+    const l = sprawyIt([repo({ pr: [
+      pr(), pr({ nr: 3, stan: 'zatwierdzony', od: TERAZ }), pr({ nr: 4, stan: 'poprawki', od: przed(3) }), pr({ nr: 5, stan: 'poprawki', od: przed(8) }), pr({ nr: 6, stan: 'szkic', od: przed(30) }),
+    ] })], TERAZ)
+    expect(l.map((x) => [x.pilnosc, x.tytul])).toEqual([
+      ['dzis', 'Sprawdź PR w crmp: Zmiana'],
+      ['dzis', 'Scal PR w crmp: Zmiana'],
+      ['wkrotce', 'PR w crmp czeka na poprawki: Zmiana'],
+    ])
+    expect(l[0].szczegol).toBe('#2 · ola · czeka 3 dni')
+  })
+
+  it('gałąź z pracą bez PR po tygodniu; scalona, z PR i nieporównana nie', () => {
+    const l = sprawyIt([repo({ galezie: [galaz(), galaz({ nazwa: 'a', wlasne: 0 }), galaz({ nazwa: 'b', maPr: true }), galaz({ nazwa: 'c', wlasne: null })] })], TERAZ)
+    expect(l.map((x) => x.tytul)).toEqual(['Gałąź bez PR w crmp: nowe'])
+    // Nowy commit zmienia id, więc odhaczona gałąź wraca, gdy ktoś znów na niej utknie.
+    expect(l[0].id).toBe(`galaz:crmp:nowe:${przed(8)}`)
+  })
+})
+
+describe('naRepozytoria', () => {
+  const surowe = {
+    name: 'admin-os', url: 'https://github.com/o/admin-os', homepageUrl: '', isArchived: false, pushedAt: '2026-12-28T12:00:00Z',
+    defaultBranchRef: { name: 'master', target: { committedDate: '2026-12-26T12:00:00Z', statusCheckRollup: { state: 'PENDING' } } },
+    pullRequests: { nodes: [{ number: 1, title: 'T', url: 'p', createdAt: '2026-12-27T12:00:00Z', isDraft: false, reviewDecision: 'APPROVED', author: null, commits: { nodes: [{ commit: { statusCheckRollup: { state: 'ERROR' } } }] } }] },
+    refs: { totalCount: 61, nodes: [
+      { name: 'master', target: { committedDate: '2026-12-28T12:00:00Z', author: null }, associatedPullRequests: { totalCount: 0 }, compare: { behindBy: 0 } },
+      { name: 'feat/x#1', target: { committedDate: '2026-12-20T12:00:00Z', author: { name: 'Ola', user: null } }, associatedPullRequests: { totalCount: 1 }, compare: { behindBy: 3 } },
+      { name: 'obca', target: { committedDate: '2026-04-08T12:00:00Z', author: { name: 'X', user: { login: 'x' } } }, associatedPullRequests: { totalCount: 0 }, compare: null },
+    ] },
+  }
+
+  it('pomija archiwalne i gałąź główną, czyta stany', () => {
+    const [r, ...reszta] = naRepozytoria([surowe, { ...surowe, isArchived: true }])
+    expect(reszta).toEqual([])
+    expect(r).toMatchObject({ nazwa: 'admin-os', strona: null, glowna: 'master', testy: 'trwa', uciete: true, zmiana: przed(2) })
+    expect(r.pr).toEqual([{ nr: 1, tytul: 'T', url: 'p', autor: 'nieznany', od: przed(1), stan: 'zatwierdzony', testy: 'blad' }])
+    expect(r.galezie).toEqual([
+      { nazwa: 'feat/x#1', url: 'https://github.com/o/admin-os/tree/feat/x%231', autor: 'Ola', ostatni: przed(8), wlasne: 3, maPr: true },
+      { nazwa: 'obca', url: 'https://github.com/o/admin-os/tree/obca', autor: 'x', ostatni: Date.parse('2026-04-08T12:00:00Z'), wlasne: null, maPr: false },
+    ])
+  })
+
+  it('puste repozytorium nie wywraca listy', () => {
+    expect(naRepozytoria([{ ...surowe, defaultBranchRef: null, pullRequests: { nodes: [] }, refs: null }])).toMatchObject([{ glowna: 'main', testy: null, galezie: [], uciete: false }])
+  })
+})

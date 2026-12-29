@@ -238,7 +238,7 @@ describe('klient Gmaila', () => {
   })
 
   it('komunikaty błędów dla tras', () => {
-    expect(komunikatBledu(new BladSkrzynki('limit', 'x'))).toEqual({ status: 429, error: 'Gmail chwilowo ogranicza tempo - spróbuję ponownie za minutę.' })
+    expect(komunikatBledu(new BladSkrzynki('limit', 'x'))).toEqual({ status: 429, error: 'Gmail chwilowo ogranicza tempo - spróbuj ponownie za minutę.' })
     expect(komunikatBledu(new BladSkrzynki('rozlaczona', 'x'))).toEqual({ status: 409, error: 'Skrzynka jest rozłączona - połącz ją ponownie.' })
     expect(komunikatBledu(new BladSkrzynki('konfiguracja', 'x')).status).toBe(500)
     expect(komunikatBledu(new BladSkrzynki('brak-zgody', 'x')).status).toBe(403)

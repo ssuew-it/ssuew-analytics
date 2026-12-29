@@ -45,6 +45,11 @@ export function KopiaCalosci({ przycisk }: { przycisk: string }) {
           {stan.kiedy === null ? 'Kopii jeszcze nie było.' : <>Ostatnia kopia: {pelnaData(stan.kiedy)}{stan.link && <> - <a href={stan.link} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">otwórz na Dysku</a></>}</>}
         </p>
       )}
+      {stan?.folder && (
+        <p className="text-deck-muted">
+          Kopie są w folderze <a href={stan.folder} target="_blank" rel="noopener noreferrer" className="text-deck-text underline underline-offset-2">DECK - kopie</a>. Możesz go przeciągnąć na Dysku, gdzie chcesz, na przykład obok arkusza projektu - następne kopie trafią tam same.
+        </p>
+      )}
       {problem && <p role="alert" className="text-deck-danger">{problem}</p>}
       <div className="flex flex-wrap gap-3">
         <button type="button" onClick={zrob} disabled={trwa} className={przycisk}>{trwa ? 'Zapisuję…' : 'Zrób kopię teraz'}</button>

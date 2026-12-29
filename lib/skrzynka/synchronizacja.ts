@@ -513,11 +513,8 @@ export async function dogonEtykiety(teraz = Date.now(), ile = 100): Promise<numb
 /** Wątki w Odebranych i otwarte sprawy - to z nimi panel i Gmail muszą się zgadzać. */
 const MAKS_UZGODNIENIA = 300
 
-/**
- * Raport przed włączeniem etykiet (projekt §9, E3): co D.E.C.K. zmieniłby
- * w Gmailu, wątek po wątku. Tylko odczyt.
- */
-export async function raportUzgodnienia(teraz = Date.now()): Promise<{ pozycje: PozycjaUzgodnienia[]; sprawdzone: number }> {
+/** Same identyfikatory - czytanie wątków idzie partiami, bo 300 naraz przekracza minutowy limit Gmaila. */
+export async function watkiDoUzgodnienia(): Promise<string[]> {
   const g = await klientGmaila()
   return zRozlaczeniem(async () => {
     const ids = (await wszystkieSprawy()).filter((s) => s.status !== 'zalatwiona' && s.status !== 'pominieta').map((s) => s.id)
@@ -527,9 +524,17 @@ export async function raportUzgodnienia(teraz = Date.now()): Promise<{ pozycje: 
       ids.push(...(l.threads ?? []).map((t) => t.id))
       strona = l.nextPageToken ?? null
     } while (strona && ids.length < MAKS_UZGODNIENIA)
-    const lista = [...new Set(ids)].slice(0, MAKS_UZGODNIENIA)
-    return { pozycje: (await przetworz(g, lista, { teraz, import: false, raport: true })).raport, sprawdzone: lista.length }
+    return [...new Set(ids)].slice(0, MAKS_UZGODNIENIA)
   })
+}
+
+/**
+ * Raport przed włączeniem etykiet (projekt §9, E3): co D.E.C.K. zmieniłby
+ * w Gmailu, wątek po wątku. Tylko odczyt.
+ */
+export async function raportUzgodnienia(ids: string[], teraz = Date.now()): Promise<PozycjaUzgodnienia[]> {
+  const g = await klientGmaila()
+  return zRozlaczeniem(async () => (await przetworz(g, ids, { teraz, import: false, raport: true })).raport)
 }
 
 /** Zastosowanie zaakceptowanych pozycji raportu. Bez włączonego zapisu etykiet nic nie robi. */

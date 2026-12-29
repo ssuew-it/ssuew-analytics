@@ -1,20 +1,22 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMYSLNA_KLASYFIKACJA, DOMYSLNA_ZWROTKA, DOMYSLNE_PRZELACZNIKI } from '@/lib/skrzynka/domyslne'
 import { PrzelacznikiSkrzynki } from '@/components/skrzynka/PrzelacznikiSkrzynki'
 import { ZespolSkrzynki } from '@/components/skrzynka/ZespolSkrzynki'
 import { KlasyfikacjaSkrzynki } from '@/components/skrzynka/KlasyfikacjaSkrzynki'
 import { DziennikDzialan } from '@/components/skrzynka/DziennikDzialan'
-import { UzgodnienieEtykiet } from '@/components/skrzynka/UzgodnienieEtykiet'
+import { ODSTEP_PARTII_MS, UzgodnienieEtykiet } from '@/components/skrzynka/UzgodnienieEtykiet'
+import { PRZERWA_LIMITU_MS } from '@/components/skrzynka/ImportSkrzynki'
 import { ZwrotkaSkrzynki } from '@/components/skrzynka/ZwrotkaSkrzynki'
 import { ZgodnoscEtykiet } from '@/components/skrzynka/ZgodnoscEtykiet'
 
-const klient = { dzialania: vi.fn(), zgodnosc: vi.fn(), raportUzgodnienia: vi.fn(), uzgodnij: vi.fn() }
+const klient = { dzialania: vi.fn(), zgodnosc: vi.fn(), doUzgodnienia: vi.fn(), raportUzgodnienia: vi.fn(), uzgodnij: vi.fn() }
 vi.mock('@/lib/skrzynka/klient', () => ({
   klientSkrzynki: {
     dzialania: (...a: unknown[]) => klient.dzialania(...a),
     zgodnosc: (...a: unknown[]) => klient.zgodnosc(...a),
-    raportUzgodnienia: () => klient.raportUzgodnienia(),
+    doUzgodnienia: () => klient.doUzgodnienia(),
+    raportUzgodnienia: (...a: unknown[]) => klient.raportUzgodnienia(...a),
     uzgodnij: (...a: unknown[]) => klient.uzgodnij(...a),
   },
 }))
@@ -72,16 +74,18 @@ describe('UzgodnienieEtykiet', () => {
   const P = [1, 2].map((n) => ({ id: `t${n}`, temat: `Sprawa ${n}`, status: 'do-odpowiedzi' as const, zmiany: 'dodaj „DO ODPOWIEDZI”' }))
 
   it('raport bez włączonych etykiet - zastosować się nie da', async () => {
-    klient.raportUzgodnienia.mockResolvedValue({ pozycje: P, sprawdzone: 71 })
+    klient.doUzgodnienia.mockResolvedValue({ ids: ['t1', 't2', 't3'] })
+    klient.raportUzgodnienia.mockResolvedValue({ pozycje: P })
     render(<UzgodnienieEtykiet email="k@x" wlaczone={false} />)
     await klik(screen.getByRole('button', { name: 'Pokaż raport' }))
-    expect(screen.getByText('Do zmiany: 2 z 71 wątków')).toBeInTheDocument()
+    expect(screen.getByText('Do zmiany: 2 z 3 wątków')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Zastosuj w Gmailu (2)' })).toBeDisabled()
   })
 
   it('stosuje tylko zaznaczone, po potwierdzeniu, i sprawdza jeszcze raz', async () => {
     const pytanie = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
-    klient.raportUzgodnienia.mockResolvedValueOnce({ pozycje: P, sprawdzone: 2 }).mockResolvedValue({ pozycje: [], sprawdzone: 2 })
+    klient.doUzgodnienia.mockResolvedValue({ ids: ['t1', 't2'] })
+    klient.raportUzgodnienia.mockResolvedValueOnce({ pozycje: P }).mockResolvedValue({ pozycje: [] })
     klient.uzgodnij.mockResolvedValue({ sprawdzone: 1 })
     render(<UzgodnienieEtykiet email="k@x" wlaczone />)
     await klik(screen.getByRole('button', { name: 'Pokaż raport' }))
@@ -92,6 +96,40 @@ describe('UzgodnienieEtykiet', () => {
     expect(klient.uzgodnij.mock.calls).toEqual([[['t1']]])
     expect(screen.getByText('Wszystko się zgadza (2 wątków).')).toBeInTheDocument()
     pytanie.mockRestore()
+  })
+
+  describe('tempo Gmaila', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+    const minelo = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    const limit = () => Object.assign(new Error('Gmail chwilowo ogranicza tempo.'), { status: 429 })
+    const ids = Array.from({ length: 45 }, (_, i) => `t${i}`)
+
+    it('duża skrzynka idzie partiami z przerwą, a po limicie wznawia tę samą partię', async () => {
+      klient.doUzgodnienia.mockResolvedValue({ ids })
+      klient.raportUzgodnienia.mockResolvedValueOnce({ pozycje: [P[0]] }).mockRejectedValueOnce(limit()).mockResolvedValue({ pozycje: [] })
+      render(<UzgodnienieEtykiet email="k@x" wlaczone={false} />)
+      await klik(screen.getByRole('button', { name: 'Pokaż raport' }))
+      expect(klient.raportUzgodnienia).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('status')).toHaveTextContent('Sprawdzone wątki: 20 z 45')
+      await minelo(ODSTEP_PARTII_MS)
+      expect(screen.getByRole('status')).toHaveTextContent('wznowię za minutę')
+      expect(screen.queryByRole('alert')).toBeNull()
+      await minelo(PRZERWA_LIMITU_MS)
+      await minelo(ODSTEP_PARTII_MS)
+      expect(klient.raportUzgodnienia.mock.calls.map(([x]) => [x[0], x.length])).toEqual([['t0', 20], ['t20', 20], ['t20', 20], ['t40', 5]])
+      expect(screen.getByText('Do zmiany: 1 z 45 wątków')).toBeInTheDocument()
+    })
+
+    it('gdy limit nie puszcza, poddaje się i mówi o tym', async () => {
+      klient.doUzgodnienia.mockResolvedValue({ ids })
+      klient.raportUzgodnienia.mockRejectedValue(limit())
+      render(<UzgodnienieEtykiet email="k@x" wlaczone={false} />)
+      await klik(screen.getByRole('button', { name: 'Pokaż raport' }))
+      await minelo(5 * PRZERWA_LIMITU_MS)
+      expect(screen.getByRole('alert')).toHaveTextContent('ogranicza tempo')
+      expect(klient.raportUzgodnienia).toHaveBeenCalledTimes(4)
+    })
   })
 })
 
