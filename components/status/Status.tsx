@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Logotyp } from '@/components/ui/Logotyp'
 import { odmiana } from '@/lib/asystent/fakty'
 import { godzinaWarszawa } from '@/lib/czas'
 import { trwanieAwarii } from '@/lib/it/odprawa'
@@ -38,7 +39,7 @@ export function Status({ status }: { status: Dane | null }) {
           <ul className="mt-1 divide-y divide-white/8">
             {status
               ? status.uslugi.filter((u) => u.grupa === g).map((u) => <Usluga key={u.id} u={u} />)
-              : USLUGI.filter((u) => u.grupa === g).map((u) => <li key={u.id} className="py-3"><a href={u.adres} className={`text-[15px] font-medium ${LINK}`}>{u.nazwa}</a></li>)}
+              : USLUGI.filter((u) => u.grupa === g).map((u) => <li key={u.id} className="py-3"><a href={u.adres} className={`flex items-center gap-3 text-[15px] font-medium ${LINK}`}><Logotyp projekt={u.id} className="h-9 w-9" />{u.nazwa}</a></li>)}
           </ul>
         </section>
       ))}
@@ -70,8 +71,8 @@ function Usluga({ u }: { u: UslugaStatusu }) {
   const zAwaria = u.dni.filter((d) => d.stan === 'awaria').length
   return (
     <li className="py-4" data-stan={u.stan}>
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4">
-        <a href={u.adres} className={`text-[15px] font-medium ${LINK}`}>{u.nazwa}</a>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <a href={u.adres} className={`flex items-center gap-3 text-[15px] font-medium ${LINK}`}><Logotyp projekt={u.id} className="h-9 w-9" />{u.nazwa}</a>
         <p className="text-[13px] text-deck-muted"><span className="it-stan">{STANY[u.stan]}</span> · dostępność {procent(u.dostepnosc)}</p>
       </div>
       <div className="st-dni" role="img" aria-label={zAwaria ? `Ostatnie 60 dni: ${odmiana(zAwaria, ['dzień', 'dni', 'dni'])} z awarią` : 'Ostatnie 60 dni bez zapisanej awarii'}>

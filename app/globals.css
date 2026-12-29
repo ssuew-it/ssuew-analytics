@@ -1000,7 +1000,7 @@ body:has(.film)::after { display: none; }
 [data-stan='blad'], [data-stan='awaria'] { --stan: var(--color-deck-danger); }
 .it-stan { color: var(--stan, var(--color-deck-text)); }
 .it-planeta { position: absolute; width: 92px; height: 48px; margin: -24px 0 0 -46px; cursor: pointer; }
-.it-tarcza { position: relative; display: block; width: 40px; height: 40px; margin: 4px auto 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--stan, #94a3b8) 60%, transparent); background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--stan, #94a3b8) 55%, #1b2432), #141b26 74%); transition: transform 200ms ease, box-shadow 200ms ease; }
+.it-tarcza { position: relative; display: block; width: 44px; height: 44px; margin: 2px auto 0; border-radius: 26%; transition: transform 200ms ease, box-shadow 200ms ease; }
 .it-planeta:hover .it-tarcza { transform: scale(1.1); }
 .it-planeta[aria-pressed='true'] .it-tarcza { transform: scale(1.22); box-shadow: 0 0 30px color-mix(in srgb, var(--stan, #94a3b8) 55%, transparent); }
 .it-planeta[data-stan='awaria'] .it-tarcza { animation: deck-pulse 1.6s ease-in-out infinite; }
@@ -1020,6 +1020,12 @@ body:has(.film)::after { display: none; }
   .it-linia, .it-panel > *, .it-planeta[data-stan='awaria'] .it-tarcza { animation: none !important; }
 }
 
+/* Logotypy projektów: kafelek jak ikona aplikacji, obwódka w kolorze stanu. */
+.logotyp { display: grid; flex: none; place-items: center; overflow: hidden; border-radius: 24%; background: linear-gradient(145deg, #2b3a4e, #141b26); color: #c7d2de; }
+.logotyp img { width: 100%; height: 100%; object-fit: cover; }
+.logotyp svg { width: 56%; height: 56%; }
+.logotyp-stan { box-shadow: 0 0 0 2px #10151e, 0 0 0 3.5px var(--stan, rgba(148, 163, 184, 0.45)), 0 0 18px color-mix(in srgb, var(--stan, transparent) 34%, transparent); }
+
 /* Centrum dowodzenia na telewizor (/centrum). Rozmiary w vmin, bo ogląda się je z kilku metrów. */
 [data-stan='dziala'] { --stan: var(--color-deck-accent); }
 .ce { position: relative; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(280px, 27vw, 620px); height: 100dvh; overflow: hidden; background: radial-gradient(circle at 36% 54%, rgba(46, 230, 166, 0.1), transparent 44%), var(--color-deck-bg-deep); transition: background 600ms ease; }
@@ -1036,28 +1042,31 @@ body:has(.film)::after { display: none; }
 .ce-linia[data-stan='awaria'] { stroke-opacity: 0.95; stroke-width: 2.5; }
 .ce-slonce { position: absolute; left: 50%; top: 48%; translate: -50% -50%; display: grid; place-items: center; width: 17vmin; height: 17vmin; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--stan, #94a3b8) 60%, transparent); background: radial-gradient(circle, color-mix(in srgb, var(--stan, #94a3b8) 38%, transparent), color-mix(in srgb, var(--stan, #94a3b8) 5%, transparent)); box-shadow: 0 0 12vmin color-mix(in srgb, var(--stan, #94a3b8) 34%, transparent); font-size: 3vmin; font-weight: 700; }
 .ce-planeta { position: absolute; width: 0; height: 0; }
-.ce-tarcza { position: absolute; left: -4.5vmin; top: -4.5vmin; width: 9vmin; height: 9vmin; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--stan, #94a3b8) 65%, transparent); background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--stan, #94a3b8) 62%, #1b2432), #121923 74%); box-shadow: 0 0 4vmin color-mix(in srgb, var(--stan, #94a3b8) 22%, transparent); }
-.ce-planeta[data-stan='awaria'] .ce-tarcza { box-shadow: 0 0 8vmin rgba(255, 70, 70, 0.8); }
-.ce-planeta[data-stan='awaria']::before, .ce-planeta[data-wdrozenie]::before { content: ''; position: absolute; left: -4.5vmin; top: -4.5vmin; width: 9vmin; height: 9vmin; border-radius: 50%; border: 3px solid var(--stan); animation: ce-fala 2s ease-out infinite; }
+.ce-tarcza { position: absolute; left: -4.5vmin; top: -4.5vmin; width: 9vmin; height: 9vmin; box-shadow: 0 0 0 0.35vmin var(--color-deck-bg-deep), 0 0 0 0.65vmin var(--stan, #94a3b8), 0 0 5vmin color-mix(in srgb, var(--stan, #94a3b8) 45%, transparent); }
+.ce-planeta[data-stan='awaria'] .ce-tarcza { box-shadow: 0 0 0 0.35vmin #0d0709, 0 0 0 0.8vmin var(--stan), 0 0 9vmin rgba(255, 70, 70, 0.9); }
+.ce-planeta[data-stan='awaria']::before, .ce-planeta[data-wdrozenie]::before { content: ''; position: absolute; left: -4.5vmin; top: -4.5vmin; width: 9vmin; height: 9vmin; border-radius: 24%; border: 3px solid var(--stan); animation: ce-fala 2s ease-out infinite; }
 /* Fala rusza, gdy impuls doleci. */
 .ce-planeta[data-wdrozenie]:not([data-stan='awaria'])::before { animation: ce-fala 1.4s ease-out 1.5s 3 both; }
 @keyframes ce-fala { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(2.7); } }
-.ce-ksiezyce { position: absolute; left: -6.8vmin; top: -6.8vmin; width: 13.6vmin; height: 13.6vmin; animation: ce-obrot 26s linear infinite; }
+.ce-ksiezyce { position: absolute; left: -7.4vmin; top: -7.4vmin; width: 14.8vmin; height: 14.8vmin; animation: ce-obrot 26s linear infinite; }
 .ce-ksiezyce i { position: absolute; inset: 0; rotate: calc(var(--n) * 360deg / var(--ile)); }
 .ce-ksiezyce i::before { content: ''; position: absolute; left: 50%; top: -0.7vmin; width: 1.4vmin; height: 1.4vmin; margin-left: -0.7vmin; border-radius: 50%; background: var(--color-deck-warn); box-shadow: 0 0 1.4vmin var(--color-deck-warn); }
 @keyframes ce-obrot { to { transform: rotate(360deg); } }
 .ce-nazwa { position: absolute; top: 7.4vmin; left: -12vmin; width: 24vmin; text-align: center; font-size: clamp(11px, 2.1vmin, 36px); font-weight: 600; line-height: 1.15; text-shadow: 0 0 8px #07090d, 0 0 8px #07090d; }
 .ce-nazwa small { display: block; font-size: 0.78em; font-weight: 400; color: var(--stan, var(--color-deck-muted)); }
 .ce-impuls { position: absolute; width: 2.6vmin; height: 2.6vmin; margin: -1.3vmin 0 0 -1.3vmin; border-radius: 50%; background: #fff; box-shadow: 0 0 2vmin 0.8vmin var(--color-deck-accent), 0 0 7vmin 2vmin rgba(46, 230, 166, 0.55); }
-.ce-ogloszenie { position: absolute; left: 50%; top: calc(48% + 10vmin); z-index: 2; width: max-content; max-width: 52%; translate: -50% 0; text-align: center; padding: 1.6vmin 2.8vmin; border-radius: 1.4vmin; border: 1px solid rgba(46, 230, 166, 0.5); background: rgba(9, 20, 18, 0.95); font-size: clamp(14px, 2.5vmin, 44px); line-height: 1.3; animation: ce-wjazd 420ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.ce-ogloszenie { display: flex; align-items: center; gap: 2vmin; position: absolute; left: 50%; top: calc(48% + 10vmin); z-index: 2; width: max-content; max-width: 52%; translate: -50% 0; padding: 1.6vmin 2.8vmin; border-radius: 1.4vmin; border: 1px solid rgba(46, 230, 166, 0.5); background: rgba(9, 20, 18, 0.95); font-size: clamp(14px, 2.5vmin, 44px); line-height: 1.3; animation: ce-wjazd 420ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 @keyframes ce-wjazd { from { opacity: 0; transform: translateY(3vmin); } }
 .ce-bok { display: flex; flex-direction: column; min-height: 0; padding: 3vmin 3.2vmin 3vmin 0; }
 .ce-bok h2 { font-size: clamp(15px, 2.3vmin, 40px); font-weight: 600; }
 /* Lista znika na dole zamiast ucinać wpis w połowie. */
 .ce-lista { flex: 1; min-height: 0; margin-top: 1.4vmin; overflow: hidden; mask-image: linear-gradient(to bottom, #000 82%, transparent); }
-.ce-wpis { display: block; width: 100%; padding: 1.3vmin 0; border-top: 1px solid rgba(148, 163, 184, 0.14); text-align: left; cursor: pointer; }
+.ce-wpis { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.4vmin; width: 100%; padding: 1.3vmin 0; border-top: 1px solid rgba(148, 163, 184, 0.14); text-align: left; cursor: pointer; }
 .ce-wpis b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: clamp(14px, 1.95vmin, 34px); font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
-.ce-wpis span { display: block; margin-top: 0.4vmin; font-size: clamp(12px, 1.55vmin, 27px); color: var(--color-deck-muted); }
+.ce-wpis .logotyp { grid-row: span 2; width: clamp(30px, 4.2vmin, 74px); height: clamp(30px, 4.2vmin, 74px); }
+.ce-ogloszenie .logotyp { width: 7vmin; height: 7vmin; }
+.ce-slonce img { width: 42%; height: auto; }
+.ce-wpis .ce-kiedy { display: block; margin-top: 0.4vmin; font-size: clamp(12px, 1.55vmin, 27px); color: var(--color-deck-muted); }
 .ce-wpis:hover b { color: var(--color-deck-accent); }
 @media (display-mode: fullscreen) {
   .ce { cursor: none; }

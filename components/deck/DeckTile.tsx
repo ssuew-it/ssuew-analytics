@@ -13,14 +13,14 @@ type Props = {
   /** „uwaga” dla alertów i zaległości - zielona plakietka czytała się jak „wszystko dobrze”. */
   odznakaTon?: 'info' | 'uwaga'
   wkrotce?: string
-  span?: 1 | 2
+  span?: 1 | 2 | 4
   rows?: 1 | 2
   children: ReactNode
 }
 
 // Od `sm` w górę: na telefonie siatka ma jedną kolumnę, a `col-span-2`
 // dorabiało drugą, niewidzialną, i ściskało sąsiedni kafelek do paska.
-const spanClass = { 1: '', 2: 'sm:col-span-2' } as const
+const spanClass = { 1: '', 2: 'sm:col-span-2', 4: 'sm:col-span-2 xl:col-span-4' } as const
 const rowsClass = { 1: '', 2: 'sm:row-span-2' } as const
 
 /**

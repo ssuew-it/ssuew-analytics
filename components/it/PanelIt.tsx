@@ -1,3 +1,4 @@
+import { Logotyp } from '@/components/ui/Logotyp'
 import { dzisWarszawa } from '@/lib/czas'
 import { naIso } from '@/lib/planer/trwanie'
 import { odmiana } from '@/lib/asystent/fakty'
@@ -106,7 +107,7 @@ function Repo({ r, teraz }: { r: RepoIt; teraz: number }) {
   return (
     <article className="deck-card h-full rounded-lg p-[18px]">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-        <h2 className="text-[15px] font-semibold"><a href={r.url} target="_blank" rel="noopener noreferrer" className={LINK}>{r.nazwa}</a></h2>
+        <h2 className="flex min-w-0 items-center gap-2.5 text-[15px] font-semibold"><Logotyp projekt={r.nazwa} className="h-8 w-8" /><a href={r.url} target="_blank" rel="noopener noreferrer" className={LINK}>{r.nazwa}</a></h2>
         <Narzedzia repo={r.nazwa} lista={narzedziaProjektu(r)} male />
       </div>
       {DOKUMENTACJA[r.nazwa] && <p className="text-[12.5px] text-deck-muted">{DOKUMENTACJA[r.nazwa].opis}</p>}

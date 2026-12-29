@@ -3,7 +3,7 @@ import type { DaneAnalityki } from '@/lib/kokpit/analityka'
 import { Suspense, use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChartColumn, Clapperboard, FileText, GitPullRequest, LogOut, Mail, Orbit, Presentation, Radio, ScrollText, Search } from 'lucide-react'
+import { ChartColumn, Clapperboard, FileText, LogOut, Mail, MonitorPlay, Orbit, Presentation, Radio, ScrollText, Search } from 'lucide-react'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { LogoMark } from '@/components/ui/LogoMark'
 import { useAuth } from '@/lib/auth/useAuth'
@@ -14,6 +14,7 @@ import { odmiana, type Fakt, type NajblizszeWydarzenie } from '@/lib/asystent/fa
 import type { ZapisanaOdprawa } from '@/lib/asystent/odprawa'
 import type { Rola } from '@/lib/auth/role'
 import { DNI_OKRESU, opisZmiany } from '@/lib/strony/okresy'
+import type { Centrum } from '@/lib/centrum/model'
 import type { PodsumowanieStron } from '@/lib/strony/model'
 import type { LicznikiSkrzynki } from '@/lib/skrzynka/typy'
 import type { PozycjaDziennikaAsystenta } from '@/lib/dziennik/obraz'
@@ -22,6 +23,7 @@ import type { PozycjaNaDzis } from '@/lib/nadzis/lista'
 import { opisZapasu } from '@/lib/orbita/format'
 import { CzatDeck } from './CzatDeck'
 import { DeckTile } from './DeckTile'
+import { KafelekIt, KafelekItZDanymi } from './KafelekIt'
 import { MatrixRain } from './MatrixRain'
 import { PanelFaktow } from './PanelFaktow'
 import { PanelNaDzis, SzkieletNaDzis } from './PanelNaDzis'
@@ -76,11 +78,13 @@ type Props = {
   orbita: Promise<ObrazOrbity | null> | null
   /** Lista „Na dziś”. Zarząd dostaje `null`; wewnętrzne `null` - nie dało się jej zebrać. */
   naDzis: Promise<PozycjaNaDzis[] | null> | null
+  /** Stany systemów Samorządu. Zarząd dostaje `null`; wewnętrzne `null` - odczyt zawiódł. */
+  systemy: Promise<Centrum | null> | null
 }
 
 const NARZEDZIE = 'deck-chip inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-[12.5px] text-deck-text transition hover:border-deck-accent/40 hover:text-deck-accent'
 
-export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty, odprawa, strony, skrzynka, dziennik, orbita, naDzis }: Props) {
+export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty, odprawa, strony, skrzynka, dziennik, orbita, naDzis, systemy }: Props) {
   const router = useRouter()
   const { wyloguj } = useAuth()
 
@@ -146,7 +150,7 @@ export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty,
               <Link href="/raport" className={NARZEDZIE}><FileText size={14} aria-hidden="true" /> Raport tygodnia</Link>
               <Link href="/sprawozdanie" className={NARZEDZIE}><ScrollText size={14} aria-hidden="true" /> Sprawozdanie</Link>
               <Link href="/film" className={NARZEDZIE}><Clapperboard size={14} aria-hidden="true" /> Film z kadencji</Link>
-              <Link href="/it" className={NARZEDZIE}><GitPullRequest size={14} aria-hidden="true" /> Zespół IT</Link>
+              <Link href="/centrum" className={NARZEDZIE}><MonitorPlay size={14} aria-hidden="true" /> Ekran na telewizor</Link>
             </>
           )}
           {rola !== 'owner' && (
@@ -188,8 +192,8 @@ export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty,
             <KafelekAnalyticsZDanymi analityka={analityka} />
           </Suspense>
 
-          {/* Siatka ma 4 kolumny, a każdy kafelek zajmuje pół rzędu: u właściciela
-              to 3 pełne rzędy (Analityka, Sesja / Orbita, Dziennik / Strony, Skrzynka),
+          {/* Siatka ma 4 kolumny, a kafelek zajmuje pół rzędu, a Zespół IT cały: u właściciela
+              to 4 pełne rzędy (Analityka, Sesja / Orbita, Dziennik / Strony, Skrzynka / IT),
               u zarządu jeden (Analityka, Sesja). */}
           <Suspense fallback={<KafelekSesji propozycje={null} najblizsze={null} span={2} />}>
             <KafelekSesjiZDanymi planer={planer} span={2} />
@@ -216,6 +220,12 @@ export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty,
           {rola === 'owner' && skrzynka && (
             <Suspense fallback={<KafelekSkrzynki dane={undefined} />}>
               <KafelekSkrzynkiZDanymi skrzynka={skrzynka} />
+            </Suspense>
+          )}
+
+          {rola === 'owner' && systemy && (
+            <Suspense fallback={<KafelekIt dane={undefined} />}>
+              <KafelekItZDanymi systemy={systemy} />
             </Suspense>
           )}
         </main>

@@ -1,7 +1,9 @@
 'use client'
 import { useState } from 'react'
+import Image from 'next/image'
 import { odmiana } from '@/lib/asystent/fakty'
 import { OPISY_STANU, type Planeta, type StanProjektu } from '@/lib/it/konstelacja'
+import { Logotyp } from '@/components/ui/Logotyp'
 import { Narzedzia } from './Narzedzia'
 
 const WAGA: Record<StanProjektu, number> = { awaria: 0, blad: 1, trwa: 2, ok: 3, brak: 4 }
@@ -27,7 +29,7 @@ export function MapaIt({ planety }: { planety: Planeta[] }) {
             return <line key={x.nazwa} x1="50%" y1="46%" x2={`${m.x}%`} y2={`${m.y}%`} className="it-linia" data-stan={x.stan} data-wybrany={x.nazwa === p.nazwa || undefined} />
           })}
         </svg>
-        <div className="it-slonce" aria-hidden="true">IT</div>
+        <div className="it-slonce" aria-hidden="true"><Image src="/logotypy/sygnet.svg" alt="" width={30} height={34} unoptimized /></div>
         {planety.map((x, i) => {
           const m = miejsce(i, planety.length)
           return (
@@ -41,14 +43,14 @@ export function MapaIt({ planety }: { planety: Planeta[] }) {
               data-stan={x.stan}
               style={{ left: `${m.x}%`, top: `${m.y}%` }}
             >
-              <span className="it-tarcza">{x.sprawy > 0 && <span className="it-licznik">{x.sprawy}</span>}</span>
+              <span className="it-tarcza"><Logotyp projekt={x.nazwa} className="logotyp-stan h-full w-full" />{x.sprawy > 0 && <span className="it-licznik">{x.sprawy}</span>}</span>
               <span className="it-nazwa">{x.nazwa}</span>
             </button>
           )
         })}
       </div>
       <div key={p.nazwa} aria-live="polite" className="it-panel border-t border-white/8 p-5 lg:border-l lg:border-t-0">
-        <h2 className="break-words text-[22px] font-semibold leading-tight">{p.nazwa}</h2>
+        <div className="flex items-center gap-3"><Logotyp projekt={p.nazwa} className="h-11 w-11" /><h2 className="min-w-0 break-words text-[22px] font-semibold leading-tight">{p.nazwa}</h2></div>
         {p.opis && <p className="mt-1 text-[13.5px] text-deck-muted">{p.opis}</p>}
         <p className="mb-4 mt-2 text-[12.5px] text-deck-muted">
           <span className="it-stan" data-stan={p.stan}>{OPISY_STANU[p.stan]}</span>
