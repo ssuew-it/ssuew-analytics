@@ -62,6 +62,21 @@ describe('zapytajModel', () => {
     expect(f).toHaveBeenCalledTimes(1)
   })
 
+  it('wyłącza myślenie modelu - inaczej nie zdąży odpowiedzieć w limicie czasu', async () => {
+    const f = kolejno([200, cf('ok')])
+    await zapytajModel(PYTANIE)
+    expect(JSON.parse(f.mock.calls[0][1].body as string).chat_template_kwargs).toEqual({ enable_thinking: false })
+  })
+
+  it('model, który nie zdążył, oddaje pytanie następnemu, a ten ma własny czas', async () => {
+    const f = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
+      .mockResolvedValueOnce(new Response(JSON.stringify(cf('ok')), { status: 200 }))
+    vi.stubGlobal('fetch', f)
+    expect((await zapytajModel(PYTANIE)).model).toBe(MODELE_CLOUDFLARE[1])
+    expect(f.mock.calls[1][1].signal).not.toBe(f.mock.calls[0][1].signal)
+  })
+
   it('zły token to brak dostępu, nie „przeciążony”', async () => {
     const f = kolejno([401, { errors: [{ code: 10000, message: 'Authentication error' }] }])
     await expect(zapytajModel(PYTANIE)).rejects.toMatchObject({ kod: 'brak-klucza' })
