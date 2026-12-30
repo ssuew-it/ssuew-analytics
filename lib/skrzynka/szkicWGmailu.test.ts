@@ -16,7 +16,7 @@ vi.mock('@/lib/skrzynka/synchronizacja', () => ({
   nasz: () => 'kontakt@samorzad.ue.wroc.pl',
   zRozlaczeniem: <T,>(f: () => Promise<T>) => f(),
 }))
-vi.mock('@/lib/asystent/gemini', () => ({ zapytajGemini: (...a: unknown[]) => zapytajGemini(...a) }))
+vi.mock('@/lib/asystent/model', () => ({ zapytajModel: (...a: unknown[]) => zapytajGemini(...a) }))
 vi.mock('@/lib/asystent/pamiecDane', () => ({ tresciNotatek: async () => [] }))
 import { utworzSzkicWGmailu } from '@/lib/skrzynka/szkicWGmailu'
 

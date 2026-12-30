@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { biezacySemestr } from '@/lib/planer/semestry'
 import { dzisWarszawa } from '@/lib/czas'
-import { BladAsystenta, komunikatBledu, zapytajGemini } from '@/lib/asystent/gemini'
+import { BladAsystenta, komunikatBledu } from '@/lib/asystent/gemini'
+import { zapytajModel } from '@/lib/asystent/model'
 import { INSTRUKCJA_CZATU, rozmowaDlaGemini, sprawdzZapytanie } from '@/lib/asystent/czat'
 import { czytajOdprawe, daneProjektu, pobierzArkusz, pobierzObrazDziennika, pobierzObrazOrbity, pobierzObrazSkrzynki, pobierzPlaner, zbudujKontekst } from '@/lib/asystent/dane'
 import { czytajRozmowe, tresciNotatek, zapiszRozmowe } from '@/lib/asystent/pamiecDane'
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
       daneProjektu(a, p, { id: semestr.id, nazwa: semestr.nazwa }, notatki, strony, skrzynka, dziennik, orbita),
       dzisWarszawa(new Date(teraz)),
     )
-    const { tekst } = await zapytajGemini({
+    const { tekst } = await zapytajModel({
       instrukcja: INSTRUKCJA_CZATU,
       wiadomosci: rozmowaDlaGemini(k, wiadomosci, zapisana?.odprawa ?? null),
       schemat: SCHEMAT_CZATU,

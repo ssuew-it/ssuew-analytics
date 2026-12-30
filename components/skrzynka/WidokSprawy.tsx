@@ -64,7 +64,7 @@ export function WidokSprawy({ id, sklad, email, onZmiana, onZamknij }: {
     void zmien({ pomin: rodzaj })
   }
 
-  /** Treść wątku idzie do Gemini dopiero po tym kliknięciu (spec §9). */
+  /** Treść wątku idzie do modelu dopiero po tym kliknięciu (spec §9). */
   async function strescz() {
     setMysli(true)
     setBlad(null)

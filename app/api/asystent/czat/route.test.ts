@@ -111,7 +111,7 @@ describe('POST /api/asystent/czat', () => {
     zapytajGemini.mockRejectedValue(new BladAsystenta('limit', 'x'))
     const res = await POST(zadanie({ pytanie: 'Co z KPI?' }))
     expect(res.status).toBe(429)
-    expect(await res.json()).toMatchObject({ rozmowaId: 'nowa-1', error: expect.stringMatching(/limit Gemini/) })
+    expect(await res.json()).toMatchObject({ rozmowaId: 'nowa-1', error: expect.stringMatching(/limit asystenta/) })
     expect(zapiszRozmowe).toHaveBeenCalledTimes(1)
   })
 
