@@ -5,6 +5,7 @@ import { naAnalityke } from '@/lib/kokpit/analityka'
 import { buildAlerts } from '@/lib/stats'
 import { serieZWierszy } from '@/lib/kpi/serie'
 import { DeckHub, type DaneDziennika, type DanePlanera } from '@/components/deck/DeckHub'
+import { pulsSemestru } from '@/lib/planer/puls'
 import { biezacySemestr } from '@/lib/planer/semestry'
 import { dzisWarszawa, godzinaWarszawa } from '@/lib/czas'
 import { faktyKokpitu, najblizszeWydarzenia } from '@/lib/asystent/fakty'
@@ -55,6 +56,7 @@ export default async function KokpitPage() {
     sesja: p.sesja,
     ok: p.ok,
     najblizsze: najblizszeWydarzenia(p.wydarzenia, dzis, 2),
+    puls: pulsSemestru(p.wydarzenia, dzis),
   }))
   const fakty = Promise.all([arkusz, planer]).then(([a, p]) =>
     faktyKokpitu({

@@ -929,7 +929,7 @@ body:has([data-bez-crt])::after {
 .mapa-nazwa { position: absolute; top: calc(50% + 70px); white-space: nowrap; font-size: 13px; font-weight: 600; text-shadow: 0 0 8px #07090d, 0 0 4px #07090d; }
 .mapa-linie-telefon { display: none; }
 @media (max-width: 639px) {
-  .mapa { height: 760px; }
+  .mapa { height: 900px; }
   .mapa-miejsce { left: var(--tx); top: var(--ty); }
   .mapa-linie-szerokie { display: none; }
   .mapa-linie-telefon { display: block; }
@@ -1018,6 +1018,15 @@ body:has(.film)::after { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .it-linia, .it-planeta[data-stan='awaria'] .it-tarcza { animation: none !important; }
 }
+
+/* Puls semestru na kafelku Sesji Operacyjnej: słupek to tydzień. */
+.puls { display: flex; align-items: flex-end; gap: 4px; height: 52px; padding-top: 9px; }
+.puls-tydzien { position: relative; display: flex; flex: 1; align-items: flex-end; height: 100%; }
+.puls-slupek { width: 100%; border-radius: 3px 3px 1px 1px; background: rgba(148, 163, 184, 0.32); transform-origin: bottom; animation: scena-slupek 600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.puls-slupek[data-szczyt] { background: var(--color-deck-warn); }
+.puls-tydzien[data-teraz] .puls-slupek { background: var(--color-deck-accent); box-shadow: 0 0 14px rgba(46, 230, 166, 0.45); }
+.puls-kolizja { position: absolute; top: -9px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--color-deck-danger); box-shadow: 0 0 8px var(--color-deck-danger); }
+@media (prefers-reduced-motion: reduce) { .puls-slupek { animation: none; } }
 
 /* Kolejka Zespołu IT: logotyp i nazwa systemu przy każdej sprawie. */
 .kol:hover { transform: none; }

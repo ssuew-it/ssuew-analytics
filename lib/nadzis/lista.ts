@@ -11,7 +11,7 @@ import { dniMiedzy, naIso, porownajDaty, przesunDate, zIso, type Data } from '@/
 import { sprawyIt, type RepoIt, type SprawaIt } from '@/lib/it/model'
 import type { StanKopii } from '@/lib/kopia/kopia'
 import type { SygnalySkrzynki } from '@/lib/skrzynka/sygnaly'
-import type { LicznikiSkrzynki } from '@/lib/skrzynka/typy'
+import { adresSprawy, type LicznikiSkrzynki } from '@/lib/skrzynka/typy'
 import { buildAlerts } from '@/lib/stats'
 import type { WynikStrony } from '@/lib/strony/model'
 
@@ -122,15 +122,15 @@ function skrzynka(z: ZrodlaNaDzis): PozycjaNaDzis[] {
     pilnosc: 'pilne',
     tytul: `Odpisz: ${x.temat}`,
     szczegol: [`czeka ${dni(Math.max(1, Math.floor((z.teraz - x.oczekujeOd) / DZIEN_MS)))}`, x.organizacja].filter(Boolean).join(' · '),
-    link: '/skrzynka',
+    link: adresSprawy(x.id),
   }))
   const g = s.sygnaly
   if (g) {
     const wspolne = { obszar: 'skrzynka', link: '/skrzynka' } as const
     wynik.push(
-      ...g.zwroty.map((x): PozycjaNaDzis => ({ ...wspolne, id: `skrzynka:zwrot:${x.id}:${x.od}`, pilnosc: 'pilne', tytul: `Mail nie doszedł: ${x.temat}`, szczegol: 'sprawdź adres i wyślij jeszcze raz' })),
-      ...g.uczelnia.map((x): PozycjaNaDzis => ({ ...wspolne, id: `skrzynka:uczelnia:${x.id}:${x.od}`, pilnosc: 'dzis', tytul: `Odpisz uczelni: ${x.temat}`, szczegol: 'czeka od poprzedniego dnia roboczego' })),
-      ...g.przekazane.map((x): PozycjaNaDzis => ({ ...wspolne, id: `skrzynka:cisza:${x.id}:${x.od}`, pilnosc: 'dzis', tytul: `Zapytaj: ${x.osoba} - ${x.temat}`, szczegol: `w wątku cisza od ${x.dni} dni roboczych` })),
+      ...g.zwroty.map((x): PozycjaNaDzis => ({ ...wspolne, id: `skrzynka:zwrot:${x.id}:${x.od}`, pilnosc: 'pilne', tytul: `Mail nie doszedł: ${x.temat}`, szczegol: 'sprawdź adres i wyślij jeszcze raz', link: adresSprawy(x.id) })),
+      ...g.uczelnia.map((x): PozycjaNaDzis => ({ ...wspolne, id: `skrzynka:uczelnia:${x.id}:${x.od}`, pilnosc: 'dzis', tytul: `Odpisz uczelni: ${x.temat}`, szczegol: 'czeka od poprzedniego dnia roboczego', link: adresSprawy(x.id) })),
+      ...g.przekazane.map((x): PozycjaNaDzis => ({ ...wspolne, id: `skrzynka:cisza:${x.id}:${x.od}`, pilnosc: 'dzis', tytul: `Zapytaj: ${x.osoba} - ${x.temat}`, szczegol: `w wątku cisza od ${x.dni} dni roboczych`, link: adresSprawy(x.id) })),
     )
     if (g.dopytac > 0) {
       wynik.push({

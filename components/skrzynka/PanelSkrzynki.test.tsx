@@ -54,6 +54,11 @@ describe('PanelSkrzynki', () => {
     expect(screen.getByRole('link', { name: 'Połącz skrzynkę' })).toHaveAttribute('href', '/api/skrzynka/polacz')
   })
 
+  it('link z „Na dziś” otwiera od razu tę sprawę', () => {
+    panel({ otworzSprawe: 's1' })
+    expect(screen.getByText(/widok s1/)).toBeInTheDocument()
+  })
+
   it('rozłączona - ostrzeżenie i ponowne połączenie', () => {
     panel({ liczniki: { ...L, stan: 'rozlaczona' } })
     expect(screen.getByRole('alert')).toHaveTextContent(/rozłączona/)

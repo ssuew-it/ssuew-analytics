@@ -334,3 +334,6 @@ export interface ObrazSkrzynki {
   poTerminie: { temat: string; organizacja: string | null; dniCzekania: number }[]
   aktywneOrganizacje: { nazwa: string; domena: string; sprawy: number }[]
 }
+
+/** Adres jednej sprawy - z listy „Na dziś”, porannego maila i wyszukiwarki. */
+export const adresSprawy = (id: string) => `/skrzynka?sprawa=${encodeURIComponent(id)}`

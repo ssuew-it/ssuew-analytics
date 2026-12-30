@@ -26,7 +26,7 @@ vi.mock('@/lib/auth/useAuth', () => ({ useAuth: () => ({ wyloguj }) }))
 const ANALITYKA: DaneAnalityki = {
   konwersja: 24.04, edycja: "J'26", retencja: 3.81, kpiWzrosty: 13, kpiPorownywalne: 20, kpiRazem: 28, alerty: 2, czasArkuszaMs: 420, zawiodly: [],
 }
-const PLANER: DanePlanera = { propozycje: 0, sesja: { wlaczony: false, od: null, przez: null }, najblizsze: [], ok: true }
+const PLANER: DanePlanera = { propozycje: 0, sesja: { wlaczony: false, od: null, przez: null }, najblizsze: [], puls: [], ok: true }
 const STRONY: PodsumowanieStron = {
   stron: 2, klikniecia: 125, wyswietlenia: 4000, poprzednieKlikniecia: 100, poprzednieWyswietlenia: 3000, alerty: 1, bledy: 0, sezonowe: 0,
 }
