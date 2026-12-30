@@ -17,7 +17,8 @@ import { obrazOrbity, type ObrazOrbity } from '@/lib/orbita/obraz'
 import type { Data } from '@/lib/planer/trwanie'
 import { zbudujKontekst, type DaneProjektu, type KontekstProjektu } from './kontekst'
 import { INSTRUKCJA_ODPRAWY, SCHEMAT_ODPRAWY, sprawdzOdprawe, wiadomoscOdprawy, type ZapisanaOdprawa } from './odprawa'
-import { BladAsystenta, zapytajGemini } from './gemini'
+import { BladAsystenta } from './gemini'
+import { modelPodlaczony, zapytajModel } from './model'
 import { GODZINA_MS, czyOdswiezyc, sladKontekstu } from './odswiezanie'
 
 export interface DaneArkusza {
@@ -159,9 +160,9 @@ export async function czytajOdprawe(): Promise<ZapisanaOdprawa | null> {
   return { slad: d.slad, dzien: String(d.dzien ?? ''), utworzono: d.utworzono, model: String(d.model ?? ''), odprawa }
 }
 
-/** Pyta Gemini, sprawdza odpowiedź i zapisuje. Rzuca `BladAsystenta`. */
+/** Pyta model, sprawdza odpowiedź i zapisuje. Rzuca `BladAsystenta`. */
 export async function generujOdprawe(k: KontekstProjektu, teraz = Date.now()): Promise<ZapisanaOdprawa> {
-  const { tekst, model } = await zapytajGemini({
+  const { tekst, model } = await zapytajModel({
     instrukcja: INSTRUKCJA_ODPRAWY,
     wiadomosci: [{ rola: 'user', tekst: wiadomoscOdprawy(k) }],
     schemat: SCHEMAT_ODPRAWY,
@@ -203,7 +204,7 @@ export async function odswiezOdpraweWTle(w: {
   semestr: { id: string; nazwa: string }
   teraz: Date
 }): Promise<void> {
-  if (!process.env.GEMINI_API_KEY) return
+  if (!modelPodlaczony()) return
   try {
     const zapisana = await w.zapisana
     // Pierwsza reguła `czyOdswiezyc` (`lib/asystent/odswiezanie.ts`): odprawa młodsza niż godzina zostaje.

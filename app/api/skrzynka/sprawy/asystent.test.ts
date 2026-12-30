@@ -89,7 +89,7 @@ describe('asystent sprawy', () => {
     zapytajGemini.mockRejectedValueOnce(new BladAsystenta('limit', 'x'))
     const r = await asystent(zadanie({ tryb: 'strescz' }), p)
     expect(r.status).toBe(429)
-    expect((await r.json()).error).toMatch(/limit Gemini/)
+    expect((await r.json()).error).toMatch(/limit asystenta/)
     zapytajGemini.mockRejectedValueOnce(new BladAsystenta('brak-klucza', 'x'))
     expect((await asystent(zadanie({ tryb: 'strescz' }), p)).status).toBe(503)
     watekPelny.mockRejectedValueOnce(new BladSkrzynki('rozlaczona', '401'))

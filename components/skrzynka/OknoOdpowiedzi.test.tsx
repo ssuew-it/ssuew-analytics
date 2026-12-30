@@ -121,11 +121,11 @@ describe('OknoOdpowiedzi', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Szkic odpowiedzi' }))
     })
     expect(klient.asystent).not.toHaveBeenCalled()
-    klient.asystent.mockRejectedValueOnce(new Error('Darmowy limit Gemini na tę chwilę wyczerpany - spróbuj za minutę.'))
+    klient.asystent.mockRejectedValueOnce(new Error('Darmowy limit asystenta jest wyczerpany.'))
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Szkic odpowiedzi' }))
     })
-    expect(screen.getByRole('alert')).toHaveTextContent('limit Gemini')
+    expect(screen.getByRole('alert')).toHaveTextContent('limit asystenta')
     expect(screen.getByLabelText('Treść odpowiedzi')).toHaveValue('Mój tekst')
   })
 

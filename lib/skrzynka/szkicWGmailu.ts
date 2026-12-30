@@ -1,4 +1,4 @@
-import { zapytajGemini } from '@/lib/asystent/gemini'
+import { zapytajModel } from '@/lib/asystent/model'
 import { tresciNotatek } from '@/lib/asystent/pamiecDane'
 import { INSTRUKCJE, maLuki, tekstWatku, wiadomoscAsystenta } from './asystent'
 import { czytajSprawe, czytajStan, czytajUstawienia, zapiszDzialania } from './dane'
@@ -31,7 +31,7 @@ export async function utworzSzkicWGmailu(id: string, teraz = Date.now()): Promis
   const watek = await czytajWatekDlaModelu(id)
   if ((watek.messages ?? []).some((m) => m.labelIds?.includes('DRAFT'))) return { wynik: 'jest-szkic' }
   const notatki = await tresciNotatek().catch(() => [] as string[])
-  const { tekst } = await zapytajGemini({
+  const { tekst } = await zapytajModel({
     instrukcja: INSTRUKCJE.szkic,
     wiadomosci: [{ rola: 'user', tekst: wiadomoscAsystenta(s.temat, tekstWatku(odczytajWatekPelny(watek), nasz()), notatki) }],
   })

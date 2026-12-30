@@ -1,0 +1,92 @@
+import { BladAsystenta, bezDlugichMyslnikow, type OdpowiedzGemini, type PytanieDoModelu } from './gemini'
+
+/**
+ * Cloudflare Workers AI: darmowe 10 000 neuronów dziennie (odnawia się o 00:00 UTC).
+ * Regulamin zakazuje uczenia modeli na naszych danych i zawiera umowę powierzenia,
+ * dlatego idą tędy także wątki ze Skrzynki.
+ */
+export const MODELE_CLOUDFLARE = ['@cf/google/gemma-4-26b-a4b-it', '@cf/zai-org/glm-4.7-flash']
+
+/** Razem z zapasowym Gemini (do 25 s) musi się zmieścić w 60 s trasy. */
+const LIMIT_CZASU_MS = 25_000
+const MAKS_ODPOWIEDZI = 3000
+/** Kod Cloudflare: skończył się dzienny przydział konta, więc inny model nie pomoże. */
+const DZIENNY_LIMIT = 3036
+
+function dostep(): { konto: string; token: string } | null {
+  const konto = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? ''
+  const token = process.env.CLOUDFLARE_AI_TOKEN?.trim() ?? ''
+  return /^[0-9a-f]{32}$/i.test(konto) && token ? { konto, token } : null
+}
+export const cloudflarePodlaczony = () => dostep() !== null
+
+function modele(): string[] {
+  const z = (process.env.CLOUDFLARE_MODEL ?? '').split(',').map((m) => m.trim()).filter(Boolean)
+  return z.length ? z : MODELE_CLOUDFLARE
+}
+
+/** Schematy w kodzie mają zapis Gemini („OBJECT”, `nullable`) - tu potrzebny zwykły JSON Schema. */
+function naJsonSchema(x: unknown): unknown {
+  if (Array.isArray(x)) return x.map(naJsonSchema)
+  if (!x || typeof x !== 'object') return x
+  const { type, nullable, format, ...reszta } = x as Record<string, unknown>
+  const wynik = Object.fromEntries(Object.entries(reszta).map(([k, v]) => [k, naJsonSchema(v)]))
+  if (typeof type === 'string') wynik.type = nullable ? [type.toLowerCase(), 'null'] : type.toLowerCase()
+  if (format && format !== 'enum') wynik.format = format
+  return wynik
+}
+
+/** Tryb JSON nie obejmuje tych modeli, więc o kształt prosi instrukcja, a wynik sprawdzamy sami. */
+const zeSchematem = (instrukcja: string, schemat?: object) =>
+  schemat ? `${instrukcja}\n\nOdpowiedz wyłącznie jednym obiektem JSON zgodnym z tym schematem, bez żadnego tekstu przed nim ani po nim:\n${JSON.stringify(naJsonSchema(schemat))}` : instrukcja
+
+function samJson(tekst: string): string | null {
+  const json = tekst.slice(tekst.indexOf('{'), tekst.lastIndexOf('}') + 1)
+  try {
+    JSON.parse(json)
+    return json
+  } catch {
+    return null
+  }
+}
+
+type Odpowiedz = { choices?: { message?: { content?: string | null } }[]; errors?: { code?: number; message?: string }[] } | null
+
+export async function zapytajCloudflare(o: PytanieDoModelu): Promise<OdpowiedzGemini> {
+  const d = dostep()
+  if (!d) throw new BladAsystenta('brak-klucza', 'Brak dostępu do Cloudflare')
+  const messages = [
+    { role: 'system', content: zeSchematem(o.instrukcja, o.schemat) },
+    ...o.wiadomosci.map((w) => ({ role: w.rola === 'model' ? 'assistant' : 'user', content: w.tekst })),
+  ]
+  const przerwij = AbortSignal.timeout(LIMIT_CZASU_MS)
+  let ostatni: BladAsystenta | null = null
+  for (const model of modele()) {
+    let res: Response
+    let dane: Odpowiedz
+    try {
+      res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${d.konto}/ai/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${d.token}` },
+        body: JSON.stringify({ model, messages, max_completion_tokens: MAKS_ODPOWIEDZI }),
+        signal: przerwij,
+      })
+      dane = (await res.json().catch(() => null)) as Odpowiedz
+    } catch {
+      throw ostatni ?? new BladAsystenta('siec', przerwij.aborted ? 'Cloudflare nie odpowiedział w 25 s' : 'Nie udało się połączyć z Cloudflare')
+    }
+    if (res.ok) {
+      const surowy = dane?.choices?.[0]?.message?.content?.trim() ?? ''
+      const tekst = o.schemat ? samJson(surowy) : surowy
+      if (tekst) return { tekst: bezDlugichMyslnikow(tekst), model }
+      ostatni = new BladAsystenta('format', `${model}: odpowiedź pusta albo nie w JSON`)
+      continue
+    }
+    const blad = dane?.errors?.[0]
+    const opis = `Cloudflare (${model}) ${res.status}: ${blad?.message ?? 'bez opisu'}`
+    if (res.status === 401) throw new BladAsystenta('brak-klucza', opis)
+    if (blad?.code === DZIENNY_LIMIT) throw new BladAsystenta('limit', opis)
+    ostatni = new BladAsystenta(res.status === 429 || res.status >= 500 ? 'przeciazenie' : 'siec', opis)
+  }
+  throw ostatni ?? new BladAsystenta('siec', 'Brak modelu Cloudflare do zapytania')
+}

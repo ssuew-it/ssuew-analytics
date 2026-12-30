@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { tylkoWlasciciel } from '@/lib/asystent/tylkoWlasciciel'
-import { BladAsystenta, komunikatBledu as komunikatAsystenta, zapytajGemini } from '@/lib/asystent/gemini'
+import { BladAsystenta, komunikatBledu as komunikatAsystenta } from '@/lib/asystent/gemini'
+import { zapytajModel } from '@/lib/asystent/model'
 import { tresciNotatek } from '@/lib/asystent/pamiecDane'
 import { INSTRUKCJE, sprawdzTryb, tekstWatku, wiadomoscAsystenta } from '@/lib/skrzynka/asystent'
 import { czytajSprawe, czytajUstawienia } from '@/lib/skrzynka/dane'
@@ -16,7 +17,7 @@ type Kontekst = { params: Promise<{ id: string }> }
 
 /**
  * „Streść” albo „Szkic odpowiedzi”: temat, notatki i treść jednego wątku idą
- * do Gemini tylko po kliknięciu (spec §2, wiersz „Asystent”). Streszczenie
+ * do modelu tylko po kliknięciu (spec §2, wiersz „Asystent”). Streszczenie
  * wraca do widoku sprawy, szkic do okna odpowiedzi - nic się samo nie wysyła.
  * Treść nie trafia do bazy; w logach ląduje tylko obiekt błędu.
  */
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest, { params }: Kontekst) {
       czytajWatekDlaModelu(id),
       tresciNotatek().catch(() => [] as string[]),
     ])
-    const { tekst } = await zapytajGemini({
+    const { tekst } = await zapytajModel({
       instrukcja: INSTRUKCJE[tryb],
       wiadomosci: [{ rola: 'user', tekst: wiadomoscAsystenta(s.temat, tekstWatku(odczytajWatekPelny(watek), nasz()), notatki) }],
     })

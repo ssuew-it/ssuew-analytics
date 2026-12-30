@@ -41,20 +41,27 @@ Vercel to Waszyngton (`iad1`): każde kliknięcie leciało wtedy przez Atlantyk 
 a Planer pytał Firestore (`eur3`, Europa) z USA - zmierzone ~230 ms na samo zapytanie
 i ~1 s na obraz Planera. Użytkownicy, Firestore i arkusz są w Europie; serwer też ma być.
 
-## Asystent D.E.C.K. (Gemini)
+## Asystent D.E.C.K. (Cloudflare, w zapasie Gemini)
 
-Odprawa w kokpicie i czat „Zapytaj D.E.C.K.” korzystają z Gemini API na darmowym poziomie.
+Odprawa w kokpicie i czat „Zapytaj D.E.C.K.” oraz „Streść” i „Szkic odpowiedzi” w Skrzynce korzystają z Cloudflare Workers AI
+na darmowym poziomie (10 000 neuronów dziennie, odnawia się o 00:00 UTC). Gdy Cloudflare zawiedzie, a jest klucz Gemini, odpowiada Gemini.
+Wejście jest jedno: `lib/asystent/model.ts`.
 Widzi je wyłącznie właściciel; zarząd ma w tym miejscu panel faktów bez AI.
 
 | Zmienna | Gdzie | Co |
 |---|---|---|
-| `GEMINI_API_KEY` | `.env.local` i zmienne Vercela (Production) | klucz z Google AI Studio |
+| `CLOUDFLARE_ACCOUNT_ID` | `.env.local` i zmienne Vercela (Production) | 32 znaki z panelu Cloudflare: Workers AI, „Use REST API” |
+| `CLOUDFLARE_AI_TOKEN` | `.env.local` i zmienne Vercela (Production) | token z tej samej strony, z uprawnieniem tylko do Workers AI |
+| `CLOUDFLARE_MODEL` | opcjonalnie | model albo lista po przecinku; domyślnie `@cf/google/gemma-4-26b-a4b-it,@cf/zai-org/glm-4.7-flash` |
+| `GEMINI_API_KEY` | `.env.local` i zmienne Vercela (Production) | opcjonalny zapas: klucz z Google AI Studio |
 | `GEMINI_MODEL` | opcjonalnie | model albo lista po przecinku, próbowane po kolei; domyślnie `gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash,gemini-flash-lite-latest,gemini-3.8-flash` |
 
 - `npm run gemini -- modele` - modele dostępne na kluczu; `npm run gemini -- proba` - jedno zapytanie ze schematem i czas odpowiedzi.
 - Odprawa jest w Firestore `asystent/odprawa` (czyta i pisze tylko serwer; reguły klienta jej nie wpuszczają).
   Kokpit pokazuje zapisaną od razu, a nową liczy w tle (`after()`), najwyżej raz na godzinę i tylko po zmianie danych albo dnia.
-- Do Google trafia obraz projektu z imionami i nazwiskami osób z Planera - świadoma decyzja z projektu
+- Cloudflare nie uczy modeli na naszych danych, a umowa powierzenia (DPA) jest częścią regulaminu. Dane mogą być przetwarzane poza EOG,
+  a przez asystenta Skrzynki przechodzi treść maili, więc Cloudflare powinien być wymieniony w klauzuli RODO Samorządu.
+- Do dostawcy AI trafia obraz projektu z imionami i nazwiskami osób z Planera - świadoma decyzja z projektu
   `docs/superpowers/specs/2026-10-02-deck-asystent-kokpit-design.md`. W EOG darmowy poziom podlega warunkom przetwarzania jak płatny.
 
 ## Strony (Google Search Console)
@@ -86,7 +93,7 @@ Panel `/skrzynka`: zakładki statusów z liczbami, wyszukiwarka (składnia Gmail
 
 Odpowiedź z widoku sprawy idzie z kontakt@ jako „Samorząd Studentów UEW” w tym samym wątku - do Reply-To albo nadawcy ostatniej ich wiadomości (okno pokazuje adresata) - ze stopką z Ustawień; załączniki łącznie do 4 MB (limit żądania funkcji Vercela to 4,5 MB). Zgoda Google bez uprawnienia do wysyłki jest odrzucana przy połączeniu. Zakładki Kontakty i Organizacje: karta osoby albo organizacji z jej sprawami; nazwę i typ organizacji zmienia się na karcie, synchronizacja tego nie nadpisuje. Ustawienia: stopka, listy „zawsze pomijaj” (domeny skrzynek prywatnych i studentów odrzucane) i „Rozłącz” - odwołuje dostęp w Google, opcjonalnie usuwa sprawy, kontakty i organizacje (koniec kadencji). Po „Rozłącz” bez usuwania ponowne połączenie robi import od nowa.
 
-Asystent: odprawa i czat widzą skrzynkę - liczby spraw, sprawy po terminie (temat, organizacja, dni czekania) i organizacje z ruchem w 7 dni. Bez treści maili i pól z adresami; tematy idą tak, jak są w Gmailu. Bez połączenia albo przy błędzie odczytu sekcji skrzynki nie ma. Odprawa ma obszar „Skrzynka” z odnośnikiem do `/skrzynka`. W widoku sprawy „Streść” i „Szkic odpowiedzi” wysyłają do Gemini temat, notatki i treść jednego wątku (bez cytowanych linii „>” z wersji tekstowej, do 20 000 znaków od końca) - dopiero po kliknięciu, bez zapisu. Szkic tylko wpisuje się do okna odpowiedzi; miejsca „[do uzupełnienia]” (także pisane wielkimi literami, bez ogonków albo z podpowiedzią po dwukropku) blokują wysyłkę.
+Asystent: odprawa i czat widzą skrzynkę - liczby spraw, sprawy po terminie (temat, organizacja, dni czekania) i organizacje z ruchem w 7 dni. Bez treści maili i pól z adresami; tematy idą tak, jak są w Gmailu. Bez połączenia albo przy błędzie odczytu sekcji skrzynki nie ma. Odprawa ma obszar „Skrzynka” z odnośnikiem do `/skrzynka`. W widoku sprawy „Streść” i „Szkic odpowiedzi” wysyłają do modelu temat, notatki i treść jednego wątku (bez cytowanych linii „>” z wersji tekstowej, do 20 000 znaków od końca) - dopiero po kliknięciu, bez zapisu. Szkic tylko wpisuje się do okna odpowiedzi; miejsca „[do uzupełnienia]” (także pisane wielkimi literami, bez ogonków albo z podpowiedzią po dwukropku) blokują wysyłkę.
 
 Skrzynka 4, etapy E1 i E2 (projekt `docs/superpowers/specs/2026-11-23-deck-skrzynka-4-zgloszenia-design.md`). Zarząd pracuje w Gmailu kontakt@: odpisujemy nadawcy i dodajemy do DW osobę z danego obszaru, a ona odpowiada w tym samym wątku („Odpowiedz wszystkim”). Ustawienia → **Zespół i obszary**: imię ze Składu zarządu i adresy (własny i aliasy). Nasza wiadomość z taką osobą w DW przekazuje jej sprawę: sprawa przechodzi w „W toku” i dostaje przypisanie, a odpowiedź tej osoby w wątku kończy przekazanie. Ręczne przypisanie z panelu ma pierwszeństwo przed automatem. **Przełączniki**: synchronizacja, tryb próbny (domyślnie włączony), asystent; etykiety, autozwrotka i szkice w Gmailu (niżej: E3, E4 i E7). **Reguły kategorii**: klasyfikator nadaje każdej sprawie kategorię (uczelnia, promocja, oferta, studenci, systemy, newslettery, wewnętrzne, zwroty, bez kategorii). Logika jest w `lib/skrzynka/klasyfikacja.ts`, a listy słów, nadawców i nazwy etykiet edytuje się w panelu. W E2 kategoria nie zmienia statusu i niczego nie zmienia w Gmailu: etykietę, którą system by nadał, zapisuje **Dziennik działań** (Firestore `skrzynkaDzialania`, 90 dni, sprząta cron). **Zgodność z etykietami** porównuje kategorie systemu z Twoimi ręcznymi etykietami `CRM/1-4` i `Systemy/...`. Zgłoszenia z formularza (`[Formularz kontaktowy]`, `[Kaizen]`) liczą się jako wiadomość od nadawcy z Reply-To. Po wdrożeniu pierwsze wejście do `/skrzynka` samo przelicza istniejące sprawy do wersji danych 4: dokłada kategorie i przekazania, a statusów nie liczy od zera.
 

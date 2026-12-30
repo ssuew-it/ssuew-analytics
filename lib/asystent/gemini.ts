@@ -62,12 +62,14 @@ export function bezDlugichMyslnikow(tekst: string): string {
 
 const ZABLOKOWANE = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION'])
 
-export async function zapytajGemini(o: {
+export interface PytanieDoModelu {
   instrukcja: string
   wiadomosci: WiadomoscGemini[]
   /** Schemat odpowiedzi (format Gemini `Schema`). Bez niego - zwykły tekst. */
   schemat?: object
-}): Promise<OdpowiedzGemini> {
+}
+
+export async function zapytajGemini(o: PytanieDoModelu): Promise<OdpowiedzGemini> {
   const klucz = process.env.GEMINI_API_KEY
   if (!klucz) throw new BladAsystenta('brak-klucza', 'Brak GEMINI_API_KEY')
 
@@ -143,12 +145,12 @@ function odczytaj(dane: {
 
 const STATUS: Record<KodBledu, number> = { 'brak-klucza': 503, limit: 429, przeciazenie: 503, odmowa: 422, siec: 502, format: 502 }
 const KOMUNIKAT: Record<KodBledu, string> = {
-  'brak-klucza': 'Brak klucza Gemini - dodaj GEMINI_API_KEY w zmiennych Vercela.',
-  limit: 'Darmowy limit Gemini na tę chwilę wyczerpany - spróbuj za minutę.',
-  odmowa: 'Gemini odmówił odpowiedzi na te dane.',
-  przeciazenie: 'Gemini jest teraz przeciążony - spróbuj za kilka minut.',
-  siec: 'Gemini nie odpowiedział - spróbuj ponownie.',
-  format: 'Gemini odpowiedział w nieoczekiwanym formacie - spróbuj ponownie.',
+  'brak-klucza': 'Asystent nie ma działającego klucza - sprawdź CLOUDFLARE_AI_TOKEN albo GEMINI_API_KEY w zmiennych Vercela.',
+  limit: 'Darmowy limit asystenta jest wyczerpany. Odnawia się w nocy, a czasem już po minucie.',
+  odmowa: 'Asystent odmówił odpowiedzi na te dane.',
+  przeciazenie: 'Asystent jest teraz przeciążony - spróbuj za kilka minut.',
+  siec: 'Asystent nie odpowiedział - spróbuj ponownie.',
+  format: 'Asystent odpowiedział w nieoczekiwanym formacie - spróbuj ponownie.',
 }
 
 /** Błąd na odpowiedź HTTP z ludzkim komunikatem. */

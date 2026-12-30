@@ -185,11 +185,11 @@ describe('WidokSprawy', () => {
     })
     expect(klient.asystent).toHaveBeenCalledWith('t1', 'strescz')
     expect(screen.getByRole('region', { name: 'Streszczenie D.E.C.K.' })).toHaveTextContent('Czekają na odpowiedź do piątku.')
-    klient.asystent.mockRejectedValueOnce(new Error('Gemini nie odpowiedział - spróbuj ponownie.'))
+    klient.asystent.mockRejectedValueOnce(new Error('Asystent nie odpowiedział - spróbuj ponownie.'))
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Streść' }))
     })
-    expect(screen.getByRole('alert')).toHaveTextContent('Gemini nie odpowiedział')
+    expect(screen.getByRole('alert')).toHaveTextContent('Asystent nie odpowiedział')
   })
 
   it('przypisana osoba spoza Składu dalej widoczna w wyborze', async () => {
