@@ -8,13 +8,16 @@
  * na pojedynczym modelu - wtedy pytamy następny, zamiast gasić odprawę.
  */
 export const MODELE_DOMYSLNE = [
-  'gemini-3.8-flash',
+  // Najpierw Flash-Lite: na płatnym poziomie kosztują ułamek 3.8 Flash, który
+  // od 1.01.2027 drożeje dwukrotnie - dlatego on dopiero na końcu.
   // 17.11.2026 trzy dawne modele (3.8-flash, 3-flash-preview, flash-lite-latest)
-  // dawały naraz 503 „high demand” i odprawa stała 9 dni; te odpowiadały.
+  // dawały naraz 503 „high demand” i odprawa stała 9 dni; 3.5-flash-lite
+  // i 2.5-flash odpowiadały, więc oba muszą zostać na liście.
   'gemini-3.5-flash-lite',
-  'gemini-2.5-flash',
   'gemini-3.1-flash-lite',
+  'gemini-2.5-flash',
   'gemini-flash-lite-latest',
+  'gemini-3.8-flash',
 ]
 const ADRES = 'https://generativelanguage.googleapis.com/v1beta/models'
 /** Na wszystkie próby razem - trasy mają 60 s, a strona nie może czekać w nieskończoność. */
