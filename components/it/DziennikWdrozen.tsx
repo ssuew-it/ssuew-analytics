@@ -1,3 +1,4 @@
+import { krotkaNazwa } from '@/lib/status/uslugi'
 import type { RodzajZmiany, WpisWdrozenia } from '@/lib/it/wdrozenia'
 
 const RODZAJE: Record<RodzajZmiany, { nazwa: string; styl: string }> = {
@@ -18,7 +19,7 @@ export function DziennikWdrozen({ dni }: { dni: { dzien: string; wpisy: WpisWdro
             {d.wpisy.map((w) => (
               <li key={w.id}>
                 <a href={w.url} target="_blank" rel="noopener noreferrer" className="break-words text-[13.5px] underline-offset-2 hover:text-deck-accent hover:underline">{w.tekst}</a>
-                <p className="text-[12px] text-deck-muted"><span className={RODZAJE[w.rodzaj].styl}>{RODZAJE[w.rodzaj].nazwa}</span> · {w.repo}{w.obszar && `, ${w.obszar}`} · {w.autor}</p>
+                <p className="text-[12px] text-deck-muted"><span className={RODZAJE[w.rodzaj].styl}>{RODZAJE[w.rodzaj].nazwa}</span> · {krotkaNazwa(w.repo)}{w.obszar && `, ${w.obszar}`} · {w.autor}</p>
               </li>
             ))}
           </ul>
