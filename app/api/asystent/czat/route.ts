@@ -56,6 +56,7 @@ export async function POST(req: NextRequest) {
       instrukcja: INSTRUKCJA_CZATU,
       wiadomosci: rozmowaDlaGemini(k, wiadomosci, zapisana?.odprawa ?? null),
       schemat: SCHEMAT_CZATU,
+      sprawdz: (x) => odczytajOdpowiedzCzatu(JSON.stringify(x)) !== null,
     })
     const wynik = odczytajOdpowiedzCzatu(tekst)
     if (!wynik) throw new BladAsystenta('format', 'Odpowiedź czatu niezgodna ze schematem')

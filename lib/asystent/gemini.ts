@@ -67,6 +67,8 @@ export interface PytanieDoModelu {
   wiadomosci: WiadomoscGemini[]
   /** Schemat odpowiedzi (format Gemini `Schema`). Bez niego - zwykły tekst. */
   schemat?: object
+  /** Czy odczytany JSON ma pola, o które prosimy. Gdy nie - pytanie dostaje następny model. */
+  sprawdz?: (odpowiedz: unknown) => boolean
 }
 
 export async function zapytajGemini(o: PytanieDoModelu): Promise<OdpowiedzGemini> {

@@ -41,6 +41,7 @@ export async function opiszPr(repo: string, nr: number): Promise<OpisPr & { sha:
     instrukcja: INSTRUKCJA_OPISU,
     wiadomosci: [{ rola: 'user', tekst: pytanieOPr({ tytul: pr.title, opis: pr.body ?? '', pliki }) }],
     schemat: SCHEMAT_OPISU,
+    sprawdz: (x) => naOpis(x) !== null,
   })
   let opis: OpisPr | null = null
   try {

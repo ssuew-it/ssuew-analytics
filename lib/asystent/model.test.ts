@@ -96,6 +96,38 @@ describe('zapytajModel', () => {
     expect(wpis).not.toContain('Kowalski')
   })
 
+  const cialo = (f: ReturnType<typeof kolejno>, nr = 0) => JSON.parse(f.mock.calls[nr][1].body as string)
+
+  it('kształt odpowiedzi wymusza serwer, a zwykły tekst idzie bez tego', async () => {
+    const f = kolejno([200, cf('{"odpowiedz":"ok"}')], [200, cf('ok')])
+    await zapytajModel({ ...PYTANIE, schemat: SCHEMAT })
+    expect(cialo(f).response_format).toEqual({
+      type: 'json_schema',
+      json_schema: { name: 'odpowiedz', schema: { type: 'object', properties: { odpowiedz: { type: 'string' }, notatka: { type: ['string', 'null'] } }, required: ['odpowiedz'] } },
+    })
+    await zapytajModel(PYTANIE)
+    expect(cialo(f, 1)).not.toHaveProperty('response_format')
+  })
+
+  it('serwer odrzuca wymuszony kształt - ten sam model dostaje pytanie bez niego', async () => {
+    const f = kolejno([400, { errors: [{ code: 5025, message: "JSON Mode couldn't be met" }] }], [200, cf('{"odpowiedz":"ok"}')])
+    expect((await zapytajModel({ ...PYTANIE, schemat: SCHEMAT })).model).toBe(MODELE_CLOUDFLARE[0])
+    expect(cialo(f, 1)).not.toHaveProperty('response_format')
+  })
+
+  it('naprawia drobne błędy składni: polski cudzysłów, nowy wiersz, przecinek na końcu', async () => {
+    kolejno([200, cf('{"odpowiedz":"Sprawa „Wigilia", pilna\ndziś","notatka":null,}')])
+    const { tekst, model } = await zapytajModel({ ...PYTANIE, schemat: SCHEMAT })
+    expect(model).toBe(MODELE_CLOUDFLARE[0])
+    expect(JSON.parse(tekst)).toEqual({ odpowiedz: 'Sprawa „Wigilia", pilna\ndziś', notatka: null })
+  })
+
+  it('poprawny JSON z innymi polami, niż prosiliśmy, oddaje pytanie następnemu modelowi', async () => {
+    kolejno([200, cf('{"answer":"ok"}')], [200, cf('{"odpowiedz":"ok"}')])
+    const sprawdz = (x: unknown) => Boolean((x as { odpowiedz?: string }).odpowiedz)
+    expect((await zapytajModel({ ...PYTANIE, schemat: SCHEMAT, sprawdz })).model).toBe(MODELE_CLOUDFLARE[1])
+  })
+
   it('zły token to brak dostępu, nie „przeciążony”', async () => {
     const f = kolejno([401, { errors: [{ code: 10000, message: 'Authentication error' }] }])
     await expect(zapytajModel(PYTANIE)).rejects.toMatchObject({ kod: 'brak-klucza' })

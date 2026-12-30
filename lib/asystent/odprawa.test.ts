@@ -20,9 +20,20 @@ describe('sprawdzOdprawe', () => {
     expect(sprawdzOdprawe({ ...DOBRA, podsumowanie: '' })).toBeNull()
     expect(sprawdzOdprawe({ ...DOBRA, zagrozenia: [{ ...DOBRA.zagrozenia[0], waga: 'krytyczna' }] })).toBeNull()
     expect(sprawdzOdprawe({ ...DOBRA, zagrozenia: [{ ...DOBRA.zagrozenia[0], obszar: 'pogoda' }] })).toBeNull()
-    expect(sprawdzOdprawe({ ...DOBRA, zagrozenia: Array(6).fill(DOBRA.zagrozenia[0]) })).toBeNull()
+    expect(sprawdzOdprawe({ ...DOBRA, zagrozenia: 'brak' })).toBeNull()
     expect(sprawdzOdprawe({ ...DOBRA, dzis: 'Zebranie' })).toBeNull()
     expect(sprawdzOdprawe(null)).toBeNull()
+  })
+
+  it('nadmiar punktów przycina, zamiast odrzucać całą odprawę', () => {
+    const o = sprawdzOdprawe({ ...DOBRA, zagrozenia: Array(6).fill(DOBRA.zagrozenia[0]), dzis: Array(7).fill('Zebranie') })
+    expect(o?.zagrozenia).toHaveLength(5)
+    expect(o?.dzis).toHaveLength(4)
+  })
+
+  it('rozumie wagę i obszar zapisane po polsku, z ogonkami i wielką literą', () => {
+    const o = sprawdzOdprawe({ ...DOBRA, zagrozenia: [{ ...DOBRA.zagrozenia[0], obszar: 'Zespół', waga: 'Średnia' }] })
+    expect(o?.zagrozenia[0]).toMatchObject({ obszar: 'zespol', waga: 'srednia' })
   })
 
   it('przyjmuje zagrożenie z Orbity z odnośnikiem do modułu, a instrukcja opisuje sekcję', () => {

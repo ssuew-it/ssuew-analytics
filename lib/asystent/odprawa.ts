@@ -1,4 +1,5 @@
 import type { KontekstProjektu } from './kontekst'
+import { bezOgonkow } from '@/lib/tekst'
 
 export const OBSZARY = ['kpi', 'rekrutacja', 'retencja', 'projekty', 'planer', 'zespol', 'strony', 'skrzynka', 'dziennik', 'orbita'] as const
 export const WAGI = ['wysoka', 'srednia', 'niska'] as const
@@ -80,6 +81,8 @@ export function wiadomoscOdprawy(k: KontekstProjektu): string {
 }
 
 const tekst = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : null)
+/** Model bywa poprawniejszy od nas i pisze „Średnia” zamiast „srednia”. */
+const nazwa = (x: unknown) => (typeof x === 'string' ? bezOgonkow(x.trim()) : null)
 const KOLEJNOSC: Record<Waga, number> = { wysoka: 0, srednia: 1, niska: 2 }
 
 /** Sprawdza odpowiedź modelu - schemat Gemini to prośba, nie gwarancja. */
@@ -88,19 +91,18 @@ export function sprawdzOdprawe(x: unknown): Odprawa | null {
   const d = x as Record<string, unknown>
   const podsumowanie = tekst(d.podsumowanie)
   if (!podsumowanie || !Array.isArray(d.zagrozenia) || !Array.isArray(d.dzis)) return null
-  if (d.zagrozenia.length > 5 || d.dzis.length > 4) return null
 
   const zagrozenia: Zagrozenie[] = []
   for (const z of d.zagrozenia as Record<string, unknown>[]) {
-    const obszar = z?.obszar
-    const waga = z?.waga
+    const obszar = nazwa(z?.obszar)
+    const waga = nazwa(z?.waga)
     const tytul = tekst(z?.tytul)
     const uzasadnienie = tekst(z?.uzasadnienie)
     if (!(OBSZARY as readonly unknown[]).includes(obszar) || !(WAGI as readonly unknown[]).includes(waga)) return null
     if (!tytul || !uzasadnienie) return null
     zagrozenia.push({ obszar: obszar as Obszar, waga: waga as Waga, tytul, uzasadnienie })
   }
-  const dzis = (d.dzis as unknown[]).map(tekst).filter((t): t is string => t !== null)
+  const dzis = (d.dzis as unknown[]).map(tekst).filter((t): t is string => t !== null).slice(0, 4)
 
-  return { podsumowanie, zagrozenia: zagrozenia.sort((a, b) => KOLEJNOSC[a.waga] - KOLEJNOSC[b.waga]), dzis }
+  return { podsumowanie, zagrozenia: zagrozenia.sort((a, b) => KOLEJNOSC[a.waga] - KOLEJNOSC[b.waga]).slice(0, 5), dzis }
 }
