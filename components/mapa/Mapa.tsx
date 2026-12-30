@@ -12,8 +12,8 @@ const PLANETY: { obszar: ObszarNaDzis; link: string; x: number; y: number; tx: n
   { obszar: 'orbita', link: '/orbita', x: 50, y: 15, tx: 27, ty: 27 },
   { obszar: 'skrzynka', link: '/skrzynka', x: 80, y: 28, tx: 73, ty: 27 },
   { obszar: 'dziennik', link: '/dziennik', x: 87, y: 60, tx: 27, ty: 48 },
-  { obszar: 'it', link: '/it', x: 66, y: 86, tx: 73, ty: 48 },
-  { obszar: 'strony', link: '/strony', x: 34, y: 86, tx: 27, ty: 69 },
+  { obszar: 'it', link: '/it', x: 66, y: 83, tx: 73, ty: 48 },
+  { obszar: 'strony', link: '/strony', x: 34, y: 83, tx: 27, ty: 69 },
   { obszar: 'analityka', link: '/analytics', x: 13, y: 60, tx: 73, ty: 69 },
   { obszar: 'planer', link: '/planer', x: 20, y: 28, tx: 50, ty: 89 },
 ]
@@ -21,9 +21,9 @@ const SRODEK = { x: 50, y: 50, tx: 50, ty: 9 }
 
 /** Im bliżej terminu, tym ciaśniejsza, szybsza i czerwieńsza orbita. */
 const ORBITY: Record<Pilnosc, { promien: number; obrot: number; kolor: string; linia: string }> = {
-  pilne: { promien: 41, obrot: 9, kolor: 'var(--color-deck-danger)', linia: 'rgba(255, 138, 138, 0.35)' },
-  dzis: { promien: 53, obrot: 18, kolor: 'var(--color-deck-accent)', linia: 'rgba(46, 230, 166, 0.28)' },
-  wkrotce: { promien: 65, obrot: 32, kolor: 'var(--color-deck-warn)', linia: 'rgba(217, 176, 106, 0.22)' },
+  pilne: { promien: 52, obrot: 9, kolor: 'var(--color-deck-danger)', linia: 'rgba(255, 138, 138, 0.35)' },
+  dzis: { promien: 63, obrot: 18, kolor: 'var(--color-deck-accent)', linia: 'rgba(46, 230, 166, 0.28)' },
+  wkrotce: { promien: 74, obrot: 32, kolor: 'var(--color-deck-warn)', linia: 'rgba(217, 176, 106, 0.22)' },
 }
 const POZIOMY = Object.keys(ORBITY) as Pilnosc[]
 const MAKS_KSIEZYCOW = 8
@@ -119,7 +119,7 @@ export function Mapa({ pozycje }: { pozycje: PozycjaNaDzis[] | null }) {
                   </span>
                 )
               })}
-              <span className="mapa-tarcza"><b>{sprawy ? sprawy.length : ''}</b></span>
+              <span className="mapa-tarcza" style={{ '--planeta': `url(/mapa/${p.obszar}.webp)` } as React.CSSProperties}><b>{sprawy ? sprawy.length : ''}</b></span>
               <span className="mapa-nazwa">{OBSZARY[p.obszar]}</span>
             </Link>
           )

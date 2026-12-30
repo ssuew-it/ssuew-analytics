@@ -7,6 +7,7 @@ import { biezacy, zapas } from '@/lib/orbita/zapas'
 import { zIso, type Data } from '@/lib/planer/trwanie'
 import { PRZYCISK_CICHY, PRZYCISK_GROZNY } from '@/components/dziennik/style'
 import { FormularzZadania } from './FormularzZadania'
+import { ZrodloZadania } from './ZrodloZadania'
 
 /** Otwarte po zapasie, bez terminu na końcu. */
 function posortuj(zadania: Zadanie[], dzis: Data): Zadanie[] {
@@ -14,7 +15,7 @@ function posortuj(zadania: Zadanie[], dzis: Data): Zadanie[] {
   return [...zadania].sort((a, b) => klucz(a) - klucz(b) || a.tytul.localeCompare(b.tytul, 'pl'))
 }
 
-function Wiersz({ z, dzis, odswiez }: { z: Zadanie; dzis: Data; odswiez: () => void }) {
+function Wiersz({ z, zadania, dzis, odswiez }: { z: Zadanie; zadania: Zadanie[]; dzis: Data; odswiez: () => void }) {
   const [poprawiam, setPoprawiam] = useState(false)
   const [usuwam, setUsuwam] = useState(false)
   const [blad, setBlad] = useState<string | null>(null)
@@ -36,7 +37,7 @@ function Wiersz({ z, dzis, odswiez }: { z: Zadanie; dzis: Data; odswiez: () => v
   if (poprawiam) {
     return (
       <li data-zadanie={z.id}>
-        <FormularzZadania dzis={dzis} zadanie={z} onGotowe={() => { setPoprawiam(false); odswiez() }} onAnuluj={() => setPoprawiam(false)} />
+        <FormularzZadania dzis={dzis} zadanie={z} zadania={zadania} onGotowe={() => { setPoprawiam(false); odswiez() }} onAnuluj={() => setPoprawiam(false)} />
       </li>
     )
   }
@@ -46,7 +47,7 @@ function Wiersz({ z, dzis, odswiez }: { z: Zadanie; dzis: Data; odswiez: () => v
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="text-[14px] font-medium text-deck-text">
           {z.tytul}
-          {z.zrodlo && <>{' '}<span className="text-deck-muted">(z Dziennika)</span></>}
+          <ZrodloZadania zrodlo={z.zrodlo} />
         </span>
         <span className="font-mono text-[11px] text-deck-muted">
           {t ? `do ${krotkaData(t)}.${t.rok}` : 'kiedyś'}
@@ -101,13 +102,13 @@ export function Lista({ zadania, dzis, odswiez }: { zadania: Zadanie[]; dzis: Da
   return (
     <div className="space-y-4">
       <ul className="space-y-2">
-        {otwarte.map((z) => <Wiersz key={z.id} z={z} dzis={dzis} odswiez={odswiez} />)}
+        {otwarte.map((z) => <Wiersz zadania={zadania} key={z.id} z={z} dzis={dzis} odswiez={odswiez} />)}
       </ul>
       {zamkniete.length > 0 && (
         <details>
           <summary className="cursor-pointer font-mono text-[10.5px] uppercase tracking-[0.2em] text-deck-muted">Zamknięte ({zamkniete.length})</summary>
           <ul className="mt-2 space-y-2">
-            {zamkniete.map((z) => <Wiersz key={z.id} z={z} dzis={dzis} odswiez={odswiez} />)}
+            {zamkniete.map((z) => <Wiersz zadania={zadania} key={z.id} z={z} dzis={dzis} odswiez={odswiez} />)}
           </ul>
         </details>
       )}

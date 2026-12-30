@@ -1,10 +1,13 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { klientDziennika } from '@/lib/dziennik/klient'
 import { klientOrbity } from '@/lib/orbita/klient'
 import { etapPusty, szkieletDokumentu } from '@/lib/orbita/szkielet'
 import { LIMITY, type Etap, type PolaZadania, type Zadanie } from '@/lib/orbita/typy'
+import { tempoEtapow } from '@/lib/orbita/tempo'
 import { dopasuj, ileBrakuje } from '@/lib/orbita/zapas'
+import { szkicZeSkrzynki } from '@/lib/orbita/zeSkrzynki'
+import { klientSkrzynki } from '@/lib/skrzynka/klient'
 import { szkicZDziennika } from '@/lib/orbita/zDziennika'
 import { naIso, type Data } from '@/lib/planer/trwanie'
 import { POLE, PRZYCISK, PRZYCISK_CICHY } from '@/components/dziennik/style'
@@ -16,14 +19,17 @@ const ETYKIETA = 'block text-[12px] text-deck-muted'
 const otwarteDni = (etapy: Etap[]) => etapy.filter((e) => e.zamkniety === null).reduce((s, e) => s + e.dni, 0)
 
 /** Nowe zadanie albo edycja istniejącego (z `zmieniono` - kolizja z drugą kartą to 409). */
-export function FormularzZadania({ dzis, zadanie, szkic, onGotowe, onAnuluj }: {
+export function FormularzZadania({ dzis, zadanie, szkic, zadania, onGotowe, onAnuluj }: {
   dzis: Data
+  /** Dotychczasowe zadania - z nich bierze się podpowiedź, ile taki etap zwykle trwa. */
+  zadania?: Zadanie[] | null
   zadanie?: Zadanie
   szkic?: PolaZadania
   onGotowe: () => void
   onAnuluj: () => void
 }) {
   const start = zadanie ?? szkic
+  const tempo = useMemo(() => tempoEtapow(zadania ?? []), [zadania])
   const [tytul, setTytul] = useState(start?.tytul ?? '')
   const [kontekst, setKontekst] = useState(start?.kontekst ?? '')
   const [termin, setTermin] = useState(start?.termin ?? '')
@@ -127,7 +133,7 @@ export function FormularzZadania({ dzis, zadanie, szkic, onGotowe, onAnuluj }: {
         </div>
       )}
 
-      <EdytorEtapow etapy={etapy} onChange={zmienEtapy} />
+      <EdytorEtapow etapy={etapy} tempo={tempo} onChange={zmienEtapy} />
 
       {blad && <p role="alert" className="text-[12.5px] text-deck-danger">{blad}</p>}
       <div className="flex gap-2">
@@ -139,13 +145,16 @@ export function FormularzZadania({ dzis, zadanie, szkic, onGotowe, onAnuluj }: {
 }
 
 /** Formularz nowego zadania; z `zDziennika` - wypełniony obowiązkiem z kalendarza pracy. */
-export function NoweZadanie({ dzis, zDziennika, onGotowe, onAnuluj }: {
+export function NoweZadanie({ dzis, zDziennika, zeSkrzynki = null, zadania, onGotowe, onAnuluj }: {
   dzis: Data
+  zadania?: Zadanie[] | null
   zDziennika: string | null
+  zeSkrzynki?: string | null
   onGotowe: () => void
   onAnuluj: () => void
 }) {
-  const [szkic, setSzkic] = useState<PolaZadania | null | 'brak'>(zDziennika ? null : 'brak')
+  const [szkic, setSzkic] = useState<PolaZadania | null | 'brak'>(() => (zDziennika ? null : zeSkrzynki ? szkicZeSkrzynki(zeSkrzynki) : 'brak'))
+  const [temat, setTemat] = useState<string | null>(null)
   const [blad, setBlad] = useState<string | null>(null)
 
   useEffect(() => {
@@ -166,11 +175,21 @@ export function NoweZadanie({ dzis, zDziennika, onGotowe, onAnuluj }: {
       })
   }, [zDziennika, dzis])
 
+  // Temat tylko na ekran, żeby było wiadomo, o który mail chodzi - nie zapisuje się w Orbicie.
+  useEffect(() => {
+    if (zeSkrzynki) klientSkrzynki.sprawa(zeSkrzynki).then((d) => setTemat(d.sprawa.temat), () => {})
+  }, [zeSkrzynki])
+
   if (szkic === null) return <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-deck-muted">Wczytuję wpis z Dziennika…</p>
   return (
     <>
       {blad && <p role="status" className="mb-2 text-[12.5px] text-deck-danger">{blad}</p>}
-      <FormularzZadania dzis={dzis} szkic={szkic === 'brak' ? undefined : szkic} onGotowe={onGotowe} onAnuluj={onAnuluj} />
+      {zeSkrzynki && (
+        <p className="mb-2 text-[12.5px] text-deck-muted">
+          Zadanie z maila{temat && <>: <b className="text-deck-text">{temat}</b></>}. Nadaj mu własny tytuł - Orbita zapamięta tylko link do sprawy, bez treści maila.
+        </p>
+      )}
+      <FormularzZadania dzis={dzis} szkic={szkic === 'brak' ? undefined : szkic} zadania={zadania} onGotowe={onGotowe} onAnuluj={onAnuluj} />
     </>
   )
 }

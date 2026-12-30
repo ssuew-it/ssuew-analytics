@@ -16,6 +16,8 @@ const PILNOSCI: Record<Pilnosc, { nazwa: string; styl: string }> = {
 const ODLOZENIA = [{ dni: 1, nazwa: 'do jutra' }, { dni: 3, nazwa: 'na 3 dni' }, { dni: 7, nazwa: 'na tydzień' }]
 /** Tyle widać od razu - lista ma się mieścić nad modułami. */
 const WIDOCZNE = 5
+/** Od tylu czystych dni z rzędu nad horyzontem wschodzi słońce. */
+const DNI_DO_SWITU = 5
 
 const PRZYCISK = 'inline-flex min-h-9 items-center gap-1.5 rounded-md border border-white/10 px-2.5 text-[11.5px] text-deck-muted transition hover:border-deck-accent/40 hover:text-deck-text'
 
@@ -117,7 +119,9 @@ export function PanelNaDzis({ pozycje }: { pozycje: Promise<PozycjaNaDzis[] | nu
   }
 
   return (
-    <section aria-labelledby="nadzis-tytul" className="deck-card rounded-lg p-[18px]">
+    <section aria-labelledby="nadzis-tytul" className={`deck-card rounded-lg p-[18px] ${czysto ? 'relative min-h-[230px] overflow-hidden' : ''}`}>
+      {czysto && <div data-testid="mostek" className="mostek" style={{ backgroundImage: `url(/mostek/${(seria ?? 0) >= DNI_DO_SWITU ? 'swit' : 'noc'}.webp)` }} aria-hidden="true" />}
+      <div className="relative">
       {poczatkowe && poczatkowe.length > 0 && <PorannyStart pozycje={poczatkowe} />}
       {rozblysk && <div className="deck-rozblysk" aria-hidden="true" />}
       <Naglowek ile={ile} licznik={licznik} />
@@ -183,6 +187,7 @@ export function PanelNaDzis({ pozycje }: { pozycje: Promise<PozycjaNaDzis[] | nu
           </button>
         </p>
       )}
+      </div>
     </section>
   )
 }

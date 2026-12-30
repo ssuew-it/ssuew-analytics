@@ -179,7 +179,7 @@ function orbita(z: ZrodlaNaDzis): PozycjaNaDzis[] {
 
 function dziennik(z: ZrodlaNaDzis): PozycjaNaDzis[] {
   // Obowiązek przeniesiony do Orbity prowadzi już Orbita - nie liczymy go dwa razy.
-  const wOrbicie = new Set((z.orbita ?? []).flatMap((x) => (x.zrodlo && x.zamkniete === null ? [`${x.zrodlo.wpisId}:${x.zrodlo.termin}`] : [])))
+  const wOrbicie = new Set((z.orbita ?? []).flatMap((x) => (x.zrodlo?.typ === 'dziennik' && x.zamkniete === null ? [`${x.zrodlo.wpisId}:${x.zrodlo.termin}`] : [])))
   return najblizsze(z.dziennik?.wpisy ?? [], z.dzis).flatMap(({ wpis, termin, trwa }): PozycjaNaDzis[] => {
     const klucz = `${wpis.id}:${naIso(termin)}`
     const za = dniMiedzy(z.dzis, termin) - 1

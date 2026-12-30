@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { FormularzZadania } from './FormularzZadania'
+import { FormularzZadania, NoweZadanie } from './FormularzZadania'
 import { BladKlienta } from '@/lib/asystent/klient'
 import { DZIS, etap, zadanie } from './test-dane'
 
 const k = vi.hoisted(() => ({ dodaj: vi.fn(), zmien: vi.fn() }))
 vi.mock('@/lib/orbita/klient', () => ({ klientOrbity: k }))
+
+const sprawa = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/skrzynka/klient', () => ({ klientSkrzynki: { sprawa } }))
 
 const dniEtapu = (n: number) => (screen.getByLabelText(`Dni etapu ${n}`) as HTMLInputElement).value
 
@@ -31,6 +34,26 @@ describe('FormularzZadania', () => {
     expect(k.dodaj.mock.calls[0][0]).toMatchObject({ tytul: 'Zarządzenie', termin: '2026-12-10', zrodlo: null })
     expect(k.dodaj.mock.calls[0][0].etapy).toHaveLength(5)
     expect(gotowe).toHaveBeenCalled()
+  })
+
+  it('zadanie z maila: temat widać, ale zapisuje się sam identyfikator', async () => {
+    sprawa.mockResolvedValue({ sprawa: { temat: 'Pismo z rektoratu' } })
+    await act(async () => { render(<NoweZadanie dzis={DZIS} zDziennika={null} zeSkrzynki="t1" onGotowe={vi.fn()} onAnuluj={vi.fn()} />) })
+    expect(screen.getByText('Pismo z rektoratu')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Tytuł'), { target: { value: 'Odpowiedź' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Zapisz' })))
+    expect(k.dodaj.mock.calls[0][0].zrodlo).toEqual({ typ: 'skrzynka', sprawaId: 't1' })
+    expect(JSON.stringify(k.dodaj.mock.calls[0][0])).not.toContain('rektoratu')
+  })
+
+  it('podpowiada, ile taki etap trwał dotąd, i wpisuje to jednym kliknięciem', () => {
+    const D = 86_400_000
+    const dawne = ['a', 'b', 'c'].map((id) => zadanie(id, null, [etap({ nazwa: 'Projekt', zamkniety: 6 * D })], { utworzono: 0 }))
+    render(<FormularzZadania dzis={DZIS} zadania={dawne} onGotowe={vi.fn()} onAnuluj={vi.fn()} />)
+    expect(screen.queryByText(/Dotąd taki etap/)).toBeNull()
+    fireEvent.change(screen.getByLabelText('Nazwa etapu 1'), { target: { value: 'projekt' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Wpisz 6 w etapie 1' }))
+    expect(dniEtapu(1)).toBe('6')
   })
 
   it('nawet po skróceniu brakuje - mówi ile', () => {

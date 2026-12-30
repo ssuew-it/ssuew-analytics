@@ -60,6 +60,17 @@ describe('PanelNaDzis', () => {
     expect(screen.getByText('Czysty pokład - 4. dzień roboczy z rzędu')).toBeInTheDocument()
   })
 
+  it('czysta lista otwiera widok z mostka, od piątego dnia ze świtem', async () => {
+    pobierz.mockImplementation(async () => new Response('{"ile":5}'))
+    await pokaz([])
+    expect(screen.getByTestId('mostek').style.backgroundImage).toContain('swit')
+  })
+  it('przy sprawach na liście i przy awarii mostka nie ma', async () => {
+    await pokaz([p('a')])
+    await pokaz(null)
+    expect(screen.queryByTestId('mostek')).toBeNull()
+  })
+
   it('nieudany zapis serii nie psuje pustej listy', async () => {
     pobierz.mockImplementation(async () => new Response('{}', { status: 500 }))
     await pokaz([])

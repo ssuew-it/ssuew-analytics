@@ -21,12 +21,14 @@ import type { LicznikiSkrzynki } from '@/lib/skrzynka/typy'
 import type { PozycjaDziennikaAsystenta } from '@/lib/dziennik/obraz'
 import type { ObrazOrbity } from '@/lib/orbita/obraz'
 import type { PozycjaNaDzis } from '@/lib/nadzis/lista'
+import type { MojTydzien } from '@/lib/kokpit/mojTydzien'
 import { opisZapasu } from '@/lib/orbita/format'
 import { CzatDeck } from './CzatDeck'
 import { DeckTile } from './DeckTile'
 import { KafelekIt, KafelekItZDanymi } from './KafelekIt'
 import { MatrixRain } from './MatrixRain'
 import { PanelFaktow } from './PanelFaktow'
+import { PanelMojTydzien } from './PanelMojTydzien'
 import { PanelNaDzis, SzkieletNaDzis } from './PanelNaDzis'
 import { PanelOdprawy, SzkieletOdprawy } from './PanelOdprawy'
 import { PulsSemestru } from './PulsSemestru'
@@ -82,13 +84,15 @@ type Props = {
   orbita: Promise<ObrazOrbity | null> | null
   /** Lista „Na dziś”. Zarząd dostaje `null`; wewnętrzne `null` - nie dało się jej zebrać. */
   naDzis: Promise<PozycjaNaDzis[] | null> | null
+  /** Kalendarz osoby z zarządu. Właściciel dostaje `null`; wewnętrzne `null` - kalendarza nie dało się odczytać. */
+  tydzien?: Promise<MojTydzien | null> | null
   /** Stany systemów Samorządu. Zarząd dostaje `null`; wewnętrzne `null` - odczyt zawiódł. */
   systemy: Promise<Centrum | null> | null
 }
 
 const NARZEDZIE = 'deck-chip inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-[12.5px] text-deck-text transition hover:border-deck-accent/40 hover:text-deck-accent'
 
-export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty, odprawa, strony, skrzynka, dziennik, orbita, naDzis, systemy }: Props) {
+export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty, odprawa, strony, skrzynka, dziennik, orbita, naDzis, tydzien = null, systemy }: Props) {
   const router = useRouter()
   const { wyloguj } = useAuth()
 
@@ -173,6 +177,12 @@ export function DeckHub({ rola, email, kodem, godzina, analityka, planer, fakty,
         {naDzis && (
           <Suspense fallback={<SzkieletNaDzis />}>
             <PanelNaDzis pozycje={naDzis} />
+          </Suspense>
+        )}
+
+        {tydzien && (
+          <Suspense fallback={<div className="deck-card h-[168px] animate-pulse rounded-lg" aria-hidden="true" />}>
+            <PanelMojTydzien tydzien={tydzien} />
           </Suspense>
         )}
 

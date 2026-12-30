@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { ExternalLink, Paperclip, Sparkles } from 'lucide-react'
+import Link from 'next/link'
+import { ExternalLink, Orbit, Paperclip, Sparkles } from 'lucide-react'
 import { TekstAsystenta } from '@/components/deck/TekstAsystenta'
 import { klientSkrzynki } from '@/lib/skrzynka/klient'
 import { useTeraz } from '@/lib/useTeraz'
@@ -140,6 +141,18 @@ export function WidokSprawy({ id, sklad, email, onZmiana, onZamknij }: {
               <Sparkles size={12} aria-hidden="true" />
               {mysli ? 'Streszczam…' : 'Streść'}
             </button>
+          )}
+          {/* Drugie zadanie z tej samej sprawy to zwykle pomyłka, więc zamiast przycisku stoi droga do pierwszego. */}
+          {dane.wOrbicie ? (
+            <Link href="/orbita?widok=lista" className={`${przycisk} inline-flex items-center gap-1 text-deck-accent`}>
+              <Orbit size={12} aria-hidden="true" />
+              w Orbicie
+            </Link>
+          ) : (
+            <Link href={`/orbita?zeSkrzynki=${encodeURIComponent(s.id)}`} className={`${przycisk} inline-flex items-center gap-1`}>
+              <Orbit size={12} aria-hidden="true" />
+              Weź do Orbity
+            </Link>
           )}
           <a href={linkGmail(email, s.id)} target="_blank" rel="noopener noreferrer" className={`${przycisk} inline-flex items-center gap-1`}>
             <ExternalLink size={12} aria-hidden="true" />

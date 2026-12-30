@@ -17,6 +17,7 @@ import {
   pobierzPlaner,
 } from '@/lib/asystent/dane'
 import type { ZapisanaOdprawa } from '@/lib/asystent/odprawa'
+import { mojTydzien } from '@/lib/kokpit/mojTydzien'
 import { tresciNotatek } from '@/lib/asystent/pamiecDane'
 import { statystykiStron } from '@/lib/strony/dane'
 import { podsumujStrony, type PodsumowanieStron, type WynikStrony } from '@/lib/strony/model'
@@ -67,6 +68,9 @@ export default async function KokpitPage() {
       dzis,
     }),
   )
+
+  // Właściciel ma „Na dziś”; zarząd dostaje w tym miejscu własny kalendarz.
+  const tydzien = kto.rola === 'owner' ? null : planer.then((p) => (p.ok ? mojTydzien(p.wydarzenia, kto.email, p.sklad, dzis) : null))
 
   // Asystent i Strony są tylko dla właściciela. Zapisaną odprawę pokazujemy od
   // razu; ewentualną nową liczymy już po wysłaniu strony.
@@ -138,6 +142,7 @@ export default async function KokpitPage() {
       dziennik={dziennik}
       orbita={orbita}
       naDzis={naDzis}
+      tydzien={tydzien}
       systemy={systemy}
     />
   )

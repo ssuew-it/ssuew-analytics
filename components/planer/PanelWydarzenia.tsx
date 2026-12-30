@@ -10,6 +10,7 @@ import { BUDYNKI, MIEJSCA_SPECJALNE, miejsceSpecjalne } from '@/lib/planer/budyn
 import { dniMiedzy, koniec, naIso, poczatek, zIso } from '@/lib/planer/trwanie'
 import { sprawdzWydarzenie } from '@/lib/planer/walidacja'
 import { przezPolnoc } from '@/lib/planer/opis'
+import { znanaOkladka } from '@/lib/projekty/okladka'
 import { WyborOsob } from './WyborOsob'
 
 type Props = {
@@ -72,6 +73,8 @@ export function PanelWydarzenia({
   }
 
   const wynik = sprawdzWydarzenie(dane)
+  // Zebranie o Gali to nie Gala - okładkę mają tylko projekty.
+  const okladka = dane.kategoria === 'PROJEKTY' ? znanaOkladka(dane.tytul) : null
   const specjalne = miejsceSpecjalne(dane.budynek)
 
   const etykieta = 'mb-1 block text-[11px] text-deck-muted'
@@ -79,6 +82,7 @@ export function PanelWydarzenia({
 
   return (
     <aside className="deck-card h-fit w-full rounded-lg p-4">
+      {okladka && <div className="-mx-4 -mt-4 mb-4 h-24 rounded-t-lg bg-cover bg-center" style={{ backgroundImage: `linear-gradient(0deg, #0c1119, transparent 60%), url(/okladki/${okladka}.webp)` }} aria-hidden="true" />}
       <div className="mb-4 flex items-start justify-between">
         <h2 className="text-sm font-semibold text-deck-text">
           {wydarzenie ? 'Wydarzenie' : 'Nowe wydarzenie'}
