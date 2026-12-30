@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { naRepozytoria, sprawyIt, type RepoIt } from './model'
+import { doUsuniecia, kolejkaIt, naRepozytoria, sprawyIt, type RepoIt } from './model'
 
 const TERAZ = Date.parse('2026-12-28T12:00:00Z')
 const DZIEN = 86_400_000
@@ -53,6 +53,22 @@ describe('sprawyIt', () => {
   })
 })
 
+describe('kolejkaIt', () => {
+  it('świeży PR widać od razu, z systemem; szkicu nie', () => {
+    const l = kolejkaIt([repo({ nazwa: 'crmp-system', pr: [pr({ od: TERAZ }), pr({ nr: 3, stan: 'szkic' })] })], TERAZ)
+    expect(l).toMatchObject([{ projekt: 'crmp-system', nazwa: 'Zmiana', co: 'do sprawdzenia', zalega: false, tytul: 'Sprawdź PR w CRA: Zmiana' }])
+  })
+  it('awaria należy do systemu, który padł, a nie do repozytorium strażnika', () => {
+    expect(kolejkaIt([repo({ nazwa: '.github', awarie: [{ projekt: 'admin-os', nr: 1, url: 'w', od: TERAZ, do: null }] })], TERAZ)[0]).toMatchObject({ projekt: 'admin-os', tytul: 'Nie działa: AdminOS' })
+  })
+  it('gałąź scalona przez squash jest do usunięcia, a nie „bez PR”', () => {
+    const g = galaz({ scalona: true })
+    expect(doUsuniecia(g)).toBe(true)
+    expect(kolejkaIt([repo({ galezie: [g] })], TERAZ)).toEqual([])
+    expect(doUsuniecia(galaz({ maPr: true, wlasne: 0 }))).toBe(false)
+  })
+})
+
 describe('naRepozytoria', () => {
   const surowe = {
     name: 'admin-os', url: 'https://github.com/o/admin-os', homepageUrl: '', isArchived: false, pushedAt: '2026-12-28T12:00:00Z',
@@ -80,6 +96,16 @@ describe('naRepozytoria', () => {
       { nazwa: 'feat/x#1', url: 'https://github.com/o/admin-os/tree/feat/x%231', autor: 'Ola', ostatni: przed(8), wlasne: 3, maPr: true },
       { nazwa: 'obca', url: 'https://github.com/o/admin-os/tree/obca', autor: 'x', ostatni: Date.parse('2026-04-08T12:00:00Z'), wlasne: null, maPr: false },
     ])
+  })
+
+  it('pomija gałęzie automatów i rozpoznaje scalone przez squash', () => {
+    const ref = (name: string, oid: string) => ({ name, target: { oid, committedDate: '2026-12-20T12:00:00Z', author: null }, associatedPullRequests: { totalCount: 0 }, compare: { behindBy: 2 } })
+    const [r] = naRepozytoria([{ ...surowe,
+      zamkniete: { nodes: [{ url: 'p9', title: 'S', state: 'MERGED', headRefName: 'scalona', headRefOid: 'a1' }, { url: 'p8', title: 'D', state: 'MERGED', headRefName: 'dopisana', headRefOid: 'b1' }] },
+      refs: { totalCount: 3, nodes: [ref('pomiary', 'x'), ref('scalona', 'a1'), ref('dopisana', 'b2')] },
+    }])
+    expect(r.galezie.map((g) => [g.nazwa, g.scalona ?? false])).toEqual([['scalona', true], ['dopisana', false]])
+    expect(r.zamkniete?.[0]).toEqual({ url: 'p9', tytul: 'S', scalony: true, galaz: 'scalona', sha: 'a1' })
   })
 
   it('puste repozytorium nie wywraca listy', () => {

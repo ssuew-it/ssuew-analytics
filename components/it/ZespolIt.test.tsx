@@ -22,11 +22,10 @@ beforeEach(() => {
 
 describe('MapaIt', () => {
   const p = (nazwa: string, stan: Planeta['stan']): Planeta => ({ nazwa, opis: '', stan, sprawy: 0, opiekun: '', narzedzia: [{ nazwa: 'GitHub', url: `https://github.com/o/${nazwa}`, usluga: 'github' }] })
-  it('zaczyna od projektu z awarią, a kliknięcie pokazuje narzędzia innego', async () => {
-    render(<MapaIt planety={[p('a', 'ok'), p('b', 'awaria')]} />)
-    expect(screen.getByRole('link', { name: /GitHub/ })).toHaveAttribute('href', 'https://github.com/o/b')
-    await klik(screen.getByRole('button', { name: 'a: działa' }))
-    expect(screen.getByRole('link', { name: /GitHub/ })).toHaveAttribute('href', 'https://github.com/o/a')
+  it('każdy system prowadzi do swojej strony i ma skrót do kodu', () => {
+    render(<MapaIt planety={[p('admin-os', 'ok'), p('crmp-system', 'awaria')]} />)
+    expect(screen.getByRole('link', { name: /CRA.*nie działa/ })).toHaveAttribute('href', '/it/crmp-system')
+    expect(screen.getByRole('link', { name: 'GitHub: CRA' })).toHaveAttribute('href', 'https://github.com/o/crmp-system')
   })
 })
 
@@ -91,6 +90,15 @@ describe('TablicaIt', () => {
     await act(async () => void fireEvent.drop(screen.getByRole('region', { name: /Gotowe/ }), { dataTransfer }))
     expect(m.zadanie).toHaveBeenCalledWith({ ...z, stan: 'gotowe' })
   })
+  it('nowe zadanie dostaje wybrany system, a karta z PR pokazuje jego numer', async () => {
+    m.zadanie.mockResolvedValue({ ok: true })
+    render(<TablicaIt lista={[{ ...z, link: 'https://github.com/ssuew-it/admin-os/pull/6' }]} dzis="2026-12-29" teraz={0} />)
+    expect(screen.getByRole('listitem')).toHaveTextContent('AdminOS · PR #6')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nowe zadanie' }), { target: { value: 'Kopia bazy' } })
+    fireEvent.change(screen.getByLabelText('System nowego zadania'), { target: { value: 'crmp-system' } })
+    await klik(screen.getByRole('button', { name: 'Dodaj' }))
+    expect(m.zadanie).toHaveBeenLastCalledWith(expect.objectContaining({ tytul: 'Kopia bazy', projekt: 'crmp-system' }))
+  })
   it('nieudany zapis zostawia wpisany tekst', async () => {
     m.zadanie.mockRejectedValue(new Error('Brak sieci'))
     render(<TablicaIt lista={[]} dzis="2026-12-29" teraz={0} />)
@@ -105,8 +113,8 @@ describe('TablicaIt', () => {
 describe('Przypnij', () => {
   it('sprawa z GitHuba ląduje na tablicy z linkiem', async () => {
     m.zadanie.mockResolvedValue({ ok: true })
-    render(<Przypnij tytul="Popraw zapis" projekt="adapciak" link="https://github.com/x" jest={false} />)
-    await klik(screen.getByRole('button', { name: /Przypnij/ }))
+    render(<Przypnij tytul="Popraw zapis" projekt="adapciak" link="https://github.com/x" />)
+    await klik(screen.getByRole('button', { name: 'Na tablicę: Popraw zapis' }))
     expect(m.zadanie).toHaveBeenCalledWith(expect.objectContaining({ tytul: 'Popraw zapis', projekt: 'adapciak', link: 'https://github.com/x', przypiete: true }))
     expect(screen.getByText('na tablicy')).toBeInTheDocument()
   })

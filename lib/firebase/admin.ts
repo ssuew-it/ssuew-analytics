@@ -83,9 +83,10 @@ export function orbitaZadaniaRef() {
 /**
  * Zespół IT, tylko serwer. `karty` - klucz to nazwa repozytorium; `dostepy` - kto ma
  * dostęp do czego, nigdy hasła; `odprawa` - adresy i dzień ostatniej wysyłki;
- * `alarm` - o których awariach telefon już wie.
+ * `alarm` - o których awariach telefon już wie; `pr` - które PR-y są już na tablicy;
+ * `opisy` - streszczenia PR-ów od asystenta.
  */
-export function zespolItRef(dokument: 'karty' | 'dostepy' | 'odprawa' | 'zadania' | 'alarm') {
+export function zespolItRef(dokument: 'karty' | 'dostepy' | 'odprawa' | 'zadania' | 'alarm' | 'pr' | 'opisy') {
   return bazaAdmin().collection('zespolIt').doc(dokument)
 }
 

@@ -39,7 +39,7 @@ describe('treść odprawy', () => {
   it('zabezpiecza HTML i mówi, ile trwała awaria', () => {
     expect(tematOdprawy(o)).toBe('Zespół IT w D.E.C.K.: odprawa 28.12')
     expect(htmlOdprawy(o, 'https://d')).toContain('Nowe &lt;b&gt;sale&lt;/b&gt;')
-    expect(tekstOdprawy(o, 'https://d')).toContain('baza-kz: nie działała 30 min')
+    expect(tekstOdprawy(o, 'https://d')).toContain('CRM Samorządu: nie działała 30 min')
   })
 })
 

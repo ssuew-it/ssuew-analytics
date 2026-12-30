@@ -14,6 +14,12 @@ const PRZYCISK = 'inline-flex min-h-9 items-center rounded-md border border-whit
 const POLE = 'deck-input mt-1 min-h-10 w-full rounded-md px-2.5 text-[16px] sm:text-[13px]'
 const STANY = Object.keys(KOLUMNY) as StanZadania[]
 const PUSTE: TrescZadania = { tytul: '', projekt: null, kto: '', termin: null, link: null, stan: 'czeka', przypiete: false }
+const SYSTEMY = [
+  <option key="" value="">Cały zespół</option>,
+  ...Object.keys(DOKUMENTACJA).filter((id) => id !== '.github').map((id) => <option key={id} value={id}>{krotkaNazwa(id)}</option>),
+]
+/** Karta z GitHuba sama mówi, którego PR dotyczy. */
+const nrPr = (link: string | null) => /\/pull\/(\d+)/.exec(link ?? '')?.[1]
 type Szkic = TrescZadania & { id?: string }
 
 /** Tablica zadań Zespołu IT. Karty przeciąga się myszą albo przesuwa strzałkami (telefon, klawiatura). */
@@ -22,6 +28,7 @@ export function TablicaIt({ lista, dzis, teraz }: { lista: ZadanieIt[]; dzis: st
   // Karta przeskakuje od razu, a gdy zapis się nie uda, sama wraca.
   const [zadania, podmien] = useOptimistic(lista, (stare, z: ZadanieIt) => stare.map((x) => (x.id === z.id ? z : x)))
   const [nowe, setNowe] = useState('')
+  const [nowyProjekt, setNowyProjekt] = useState('')
   const [szkic, setSzkic] = useState<Szkic | null>(null)
   const [pytam, setPytam] = useState<string | null>(null)
   const [nad, setNad] = useState<StanZadania | null>(null)
@@ -49,17 +56,18 @@ export function TablicaIt({ lista, dzis, teraz }: { lista: ZadanieIt[]; dzis: st
   })
 
   return (
-    <section className="deck-card tab-it mb-3 rounded-lg p-[18px]" aria-labelledby="it-tablica">
+    <section className="deck-card tab-it rounded-lg p-[18px]" aria-labelledby="it-tablica">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <h2 id="it-tablica" className="text-[17px] font-semibold">Tablica zadań</h2>
+        <h2 id="it-tablica" className="scroll-mt-6 text-[17px] font-semibold">Tablica zadań</h2>
         <form
-          className="flex w-full gap-2 sm:w-auto sm:min-w-[420px]"
+          className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap"
           onSubmit={async (e) => {
             e.preventDefault()
-            if (!trwa && (await wykonaj(() => klientIt.zapiszZadanie({ ...PUSTE, tytul: nowe })))) setNowe('')
+            if (!trwa && (await wykonaj(() => klientIt.zapiszZadanie({ ...PUSTE, tytul: nowe, projekt: nowyProjekt || null })))) setNowe('')
           }}
         >
-          <input required maxLength={MAKS_TYTULU} value={nowe} onChange={(e) => setNowe(e.target.value)} aria-label="Nowe zadanie" placeholder="Co jest do zrobienia?" className="deck-input min-h-10 w-full rounded-md px-3 text-[16px] sm:text-[13.5px]" />
+          <input required maxLength={MAKS_TYTULU} value={nowe} onChange={(e) => setNowe(e.target.value)} aria-label="Nowe zadanie" placeholder="Co jest do zrobienia?" className="deck-input min-h-10 w-full rounded-md px-3 text-[16px] sm:min-w-[260px] sm:text-[13.5px]" />
+          <select aria-label="System nowego zadania" value={nowyProjekt} onChange={(e) => setNowyProjekt(e.target.value)} className="deck-input min-h-10 flex-1 rounded-md px-2.5 text-[16px] sm:text-[13px]">{SYSTEMY}</select>
           <button type="submit" disabled={trwa} className="deck-button min-h-10 shrink-0 rounded-md px-3.5 text-[13px] disabled:opacity-50">Dodaj</button>
         </form>
       </div>
@@ -77,8 +85,7 @@ export function TablicaIt({ lista, dzis, teraz }: { lista: ZadanieIt[]; dzis: st
           <label className="sm:col-span-2 lg:col-span-4">Zadanie<input required maxLength={MAKS_TYTULU} value={szkic.tytul} onChange={(e) => setSzkic({ ...szkic, tytul: e.target.value })} className={POLE} /></label>
           <label>System
             <select value={szkic.projekt ?? ''} onChange={(e) => setSzkic({ ...szkic, projekt: e.target.value || null })} className={POLE}>
-              <option value="">Cały zespół</option>
-              {Object.keys(DOKUMENTACJA).filter((id) => id !== '.github').map((id) => <option key={id} value={id}>{krotkaNazwa(id)}</option>)}
+              {SYSTEMY}
             </select>
           </label>
           <label>Kto robi<input maxLength={80} value={szkic.kto} onChange={(e) => setSzkic({ ...szkic, kto: e.target.value })} className={POLE} /></label>
@@ -109,7 +116,7 @@ export function TablicaIt({ lista, dzis, teraz }: { lista: ZadanieIt[]; dzis: st
           >
             <h3 id={`tab-${stan}`} className="flex items-baseline justify-between px-1 text-[13px] font-medium">{KOLUMNY[stan]} <span className="tabular-nums text-deck-muted">{tablica[stan].length}</span></h3>
             {tablica[stan].length === 0 ? (
-              <p className="px-1 py-3 text-[12.5px] text-deck-muted">{stan === 'czeka' ? 'Wpisz zadanie powyżej albo przypnij sprawę z listy niżej.' : stan === 'robie' ? 'Przeciągnij tu to, czym się zajmujesz.' : 'Skończone zadania znikają stąd po 14 dniach.'}</p>
+              <p className="px-1 py-3 text-[12.5px] text-deck-muted">{stan === 'czeka' ? 'Wpisz zadanie powyżej albo dodaj sprawę z listy na górze.' : stan === 'robie' ? 'Przeciągnij tu to, czym się zajmujesz. Nowe PR wpadają same.' : 'Scalone PR trafiają tu same, a wszystko znika po 14 dniach.'}</p>
             ) : (
               <ul className="mt-2 grid gap-2">
                 {tablica[stan].map((z) => (
@@ -120,7 +127,7 @@ export function TablicaIt({ lista, dzis, teraz }: { lista: ZadanieIt[]; dzis: st
                         {z.link ? <a href={z.link} target="_blank" rel="noopener noreferrer" draggable={false} className="tab-tytul underline-offset-2 hover:text-deck-accent hover:underline">{z.tytul}</a> : <p className="tab-tytul">{z.tytul}</p>}
                         {(z.projekt || z.kto || z.termin) && (
                           <p className="mt-0.5 text-[12px] text-deck-muted">
-                            {[z.projekt && krotkaNazwa(z.projekt), z.kto].filter(Boolean).join(' · ')}
+                            {[z.projekt && krotkaNazwa(z.projekt), nrPr(z.link) && `PR #${nrPr(z.link)}`, z.kto].filter(Boolean).join(' · ')}
                             {z.termin && <>{(z.projekt || z.kto) && ' · '}<span className={stan !== 'gotowe' && z.termin < dzis ? 'text-deck-danger' : stan !== 'gotowe' && z.termin === dzis ? 'text-deck-warn' : ''}>do {polska(z.termin)}</span></>}
                           </p>
                         )}

@@ -16,11 +16,12 @@ const ZAPYTANIE = `query($org: String!) { organization(login: $org) { repositori
   issues(states: OPEN, labels: ["na-start"], first: 10) { nodes { number title url } }
   awarie: issues(labels: ["awaria"], first: 20, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { number title url createdAt closedAt } }
   pullRequests(states: OPEN, first: 20, orderBy: {field: CREATED_AT, direction: ASC}) { nodes {
-    number title url createdAt isDraft reviewDecision author { login }
+    number title url createdAt isDraft reviewDecision author { login } headRefOid changedFiles additions deletions
     commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
   } }
+  zamkniete: pullRequests(states: [MERGED, CLOSED], first: 20, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { url title state headRefName headRefOid } }
   refs(refPrefix: "refs/heads/", first: 60) { totalCount nodes {
-    name target { ... on Commit { committedDate author { name user { login } } } }
+    name target { ... on Commit { oid committedDate author { name user { login } } } }
     associatedPullRequests(states: OPEN, first: 1) { totalCount }
     compare(headRef: "HEAD") { behindBy }
   } }
@@ -50,4 +51,4 @@ async function pobierz(): Promise<RepoIt[]> {
 }
 
 /** Pięć minut pamięci: z listy korzysta też kokpit przy każdym wejściu. Zmiana kształtu `RepoIt` = nowy numer, bo pamięć przeżywa wdrożenie. */
-export const czytajRepozytoria = unstable_cache(pobierz, ['it-repozytoria', '3'], { revalidate: 300 })
+export const czytajRepozytoria = unstable_cache(pobierz, ['it-repozytoria', '4'], { revalidate: 300 })

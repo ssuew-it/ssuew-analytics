@@ -2,6 +2,7 @@
 import { json, wywolaj } from '@/lib/asystent/klient'
 import type { Dostep } from './dostepy'
 import type { KartaProjektu } from './model'
+import type { OpisPr } from './opisPr'
 import type { TrescZadania } from './zadania'
 
 export const klientIt = {
@@ -11,5 +12,6 @@ export const klientIt = {
   zapiszZadanie: (z: TrescZadania & { id?: string }) => wywolaj<{ ok: true }>('/api/it/zadania', json('PUT', z)),
   usunZadanie: (id: string) => wywolaj<{ ok: true }>(`/api/it/zadania?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
   zamknijZgloszenie: (id: string) => wywolaj<{ ok: true }>(`/api/it/zgloszenia?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  opiszPr: (repo: string, nr: number) => wywolaj<OpisPr>('/api/it/opis-pr', json('POST', { repo, nr })),
   zapiszAdresy: (adresy: string[]) => wywolaj<{ ok: true }>('/api/it/odprawa', json('PUT', { adresy })),
 }

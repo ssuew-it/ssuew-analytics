@@ -15,6 +15,7 @@ export const USLUGI: { id: string; nazwa: string; /** Na mapy i kafelki. */ krot
 
 /** Nazwa systemu po ludzku; repozytorium spoza listy zostaje pod swoją nazwą. */
 export function krotkaNazwa(id: string): string {
+  if (id === '.github') return 'Zasady zespołu'
   const u = USLUGI.find((x) => x.id === id)
   return u?.krotko ?? u?.nazwa ?? id
 }

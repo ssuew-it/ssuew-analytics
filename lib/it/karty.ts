@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { zespolItRef } from '@/lib/firebase/admin'
 import { czytajRepozytoria } from './dane'
 import { dobraData } from './daty'
@@ -31,7 +32,7 @@ export function naKarte(d: unknown): KartaProjektu | null {
 }
 
 /** Repozytoria z GitHuba z dołożonymi kartami. Bez kart ekran dalej ma sens, więc ich awaria go nie gasi. */
-export async function czytajItZKartami(): Promise<RepoIt[]> {
+export const czytajItZKartami = cache(async (): Promise<RepoIt[]> => {
   const [repozytoria, karty] = await Promise.all([
     czytajRepozytoria(),
     zespolItRef('karty').get().then((d) => d.data() ?? {}).catch((e): Record<string, unknown> => {
@@ -43,7 +44,7 @@ export async function czytajItZKartami(): Promise<RepoIt[]> {
     const karta = naKarte(karty[r.nazwa])
     return karta ? { ...r, karta } : r
   })
-}
+})
 
 export async function zapiszKarte(repo: string, karta: KartaProjektu): Promise<void> {
   await zespolItRef('karty').set({ [repo]: karta }, { merge: true })

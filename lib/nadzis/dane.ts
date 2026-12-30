@@ -36,7 +36,7 @@ export async function zapiszCzystyDzien(dzis: string): Promise<number> {
 
 export async function czytajUstawieniaNaDzis(): Promise<UstawieniaNaDzis> {
   const d = (await naDzisRef('ustawienia').get()).data()
-  return { mail: d?.mail === true, adres: typeof d?.adres === 'string' ? d.adres : '', alarm: d?.alarm !== false }
+  return { mail: d?.mail === true, adres: typeof d?.adres === 'string' ? d.adres : '', alarm: d?.alarm !== false, pr: d?.pr !== false }
 }
 
 export async function zapiszUstawieniaNaDzis(u: UstawieniaNaDzis): Promise<void> {
