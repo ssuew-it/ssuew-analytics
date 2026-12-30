@@ -60,7 +60,7 @@ export interface DaneDziennika {
 /**
  * Każdy kawałek danych to osobny strumień: nagłówek, kafelki i miejsca na
  * odprawę są od razu, liczby dopływają, gdy są gotowe. Odprawa przychodzi
- * z Firestore - Gemini nigdy nie opóźnia wejścia.
+ * z Firestore - model nigdy nie opóźnia wejścia.
  */
 type Props = {
   rola: Rola

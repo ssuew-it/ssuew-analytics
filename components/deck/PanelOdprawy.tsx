@@ -26,7 +26,7 @@ function Naglowek({ children }: { children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <div className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-deck-accent">asystent · gemini</div>
+        <div className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-deck-accent">asystent</div>
         <h2 id="odprawa-tytul" className="mt-1 text-[17px] font-semibold tracking-[-0.015em]">Odprawa D.E.C.K.</h2>
       </div>
       {children}
@@ -48,7 +48,7 @@ export function SzkieletOdprawy() {
 }
 
 /**
- * Odprawa czytana z Firestore - nigdy nie czeka na Gemini. „Odśwież” pyta
+ * Odprawa czytana z Firestore - nigdy nie czeka na model. „Odśwież” pyta
  * model od razu; błąd zostawia poprzednią odprawę na ekranie.
  */
 export function PanelOdprawy({ odprawa, fakty }: { odprawa: Promise<ZapisanaOdprawa | null>; fakty: Promise<Fakt[]> }) {

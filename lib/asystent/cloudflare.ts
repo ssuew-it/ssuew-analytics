@@ -7,8 +7,12 @@ import { BladAsystenta, bezDlugichMyslnikow, type OdpowiedzGemini, type PytanieD
  */
 export const MODELE_CLOUDFLARE = ['@cf/google/gemma-4-26b-a4b-it', '@cf/zai-org/glm-4.7-flash']
 
-/** Razem z zapasowym Gemini (do 25 s) musi się zmieścić w 60 s trasy. */
-const LIMIT_CZASU_MS = 25_000
+/**
+ * Każdy model ma własny czas, żeby zawieszony pierwszy nie zabierał go zapasowemu.
+ * Razem z Gemini (do 25 s) musi się to zmieścić w 60 s trasy.
+ */
+const LIMIT_CZASU_MS = 20_000
+const LIMIT_ZAPASOWEGO_MS = 12_000
 const MAKS_ODPOWIEDZI = 3000
 /** Kod Cloudflare: skończył się dzienny przydział konta, więc inny model nie pomoże. */
 const DZIENNY_LIMIT = 3036
@@ -59,21 +63,30 @@ export async function zapytajCloudflare(o: PytanieDoModelu): Promise<OdpowiedzGe
     { role: 'system', content: zeSchematem(o.instrukcja, o.schemat) },
     ...o.wiadomosci.map((w) => ({ role: w.rola === 'model' ? 'assistant' : 'user', content: w.tekst })),
   ]
-  const przerwij = AbortSignal.timeout(LIMIT_CZASU_MS)
   let ostatni: BladAsystenta | null = null
-  for (const model of modele()) {
+  for (const [i, model] of modele().slice(0, 2).entries()) {
+    const limit = i === 0 ? LIMIT_CZASU_MS : LIMIT_ZAPASOWEGO_MS
+    const przerwij = AbortSignal.timeout(limit)
     let res: Response
     let dane: Odpowiedz
     try {
       res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${d.konto}/ai/v1/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${d.token}` },
-        body: JSON.stringify({ model, messages, max_completion_tokens: MAKS_ODPOWIEDZI }),
+        body: JSON.stringify({
+          model,
+          messages,
+          max_completion_tokens: MAKS_ODPOWIEDZI,
+          // Oba modele domyślnie najpierw „myślą na głos”, a to zjada cały limit czasu.
+          chat_template_kwargs: { enable_thinking: false },
+        }),
         signal: przerwij,
       })
       dane = (await res.json().catch(() => null)) as Odpowiedz
     } catch {
-      throw ostatni ?? new BladAsystenta('siec', przerwij.aborted ? 'Cloudflare nie odpowiedział w 25 s' : 'Nie udało się połączyć z Cloudflare')
+      ostatni = new BladAsystenta('siec', przerwij.aborted ? `Cloudflare (${model}) nie odpowiedział w ${limit / 1000} s` : 'Nie udało się połączyć z Cloudflare')
+      console.error('[asystent]', ostatni.message)
+      continue
     }
     if (res.ok) {
       const surowy = dane?.choices?.[0]?.message?.content?.trim() ?? ''
