@@ -1,7 +1,9 @@
 'use client'
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
+import { odmiana } from '@/lib/asystent/fakty'
 import { etapPusty } from '@/lib/orbita/szkielet'
+import { tempoDla, type Tempo } from '@/lib/orbita/tempo'
 import { LIMITY, type Etap } from '@/lib/orbita/typy'
 import { POLE, PRZYCISK_CICHY } from '@/components/dziennik/style'
 
@@ -32,7 +34,7 @@ function PoleInnych({ nr, czekaNa, onChange }: { nr: number; czekaNa: string[]; 
  * Etapy zadania. Zamknięte stoją na początku i są tylko do odczytu (poza wynikiem);
  * otwarte można przestawiać między sobą, usuwać i dopisywać na końcu.
  */
-export function EdytorEtapow({ etapy, onChange }: { etapy: Etap[]; onChange: (etapy: Etap[]) => void }) {
+export function EdytorEtapow({ etapy, tempo, onChange }: { etapy: Etap[]; tempo?: Map<string, Tempo>; onChange: (etapy: Etap[]) => void }) {
   const pierwszyOtwarty = etapy.findIndex((e) => e.zamkniety === null)
   const zmien = (i: number, zmiany: Partial<Etap>) => onChange(etapy.map((e, j) => (j === i ? { ...e, ...zmiany } : e)))
   const zamien = (i: number, j: number) => {
@@ -47,6 +49,7 @@ export function EdytorEtapow({ etapy, onChange }: { etapy: Etap[]; onChange: (et
         const nr = i + 1
         const zamkniety = e.zamkniety !== null
         const czekanie = e.rodzaj === 'czekanie'
+        const zwykle = !zamkniety && tempo ? tempoDla(tempo, e) : null
         return (
           <fieldset key={e.id} className={`rounded-lg border p-3 ${zamkniety ? 'border-white/5 opacity-80' : 'border-white/10'}`}>
             <legend className="px-1 font-mono text-[10px] uppercase tracking-[0.18em] text-deck-muted">
@@ -110,6 +113,17 @@ export function EdytorEtapow({ etapy, onChange }: { etapy: Etap[]; onChange: (et
                 </div>
               )}
             </div>
+
+            {zwykle && (
+              <p className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-deck-muted">
+                Dotąd taki etap trwał zwykle {odmiana(zwykle.dni, ['dzień', 'dni', 'dni'])} (z {zwykle.ile} zamkniętych).
+                {zwykle.dni !== e.dni && (
+                  <button type="button" aria-label={`Wpisz ${zwykle.dni} w etapie ${nr}`} className="min-h-9 px-1 text-deck-accent underline underline-offset-2" onClick={() => zmien(i, { dni: zwykle.dni })}>
+                    Wpisz {zwykle.dni}
+                  </button>
+                )}
+              </p>
+            )}
 
             {czekanie && !zamkniety && (
               <div className="mt-2 flex flex-wrap items-end gap-3">

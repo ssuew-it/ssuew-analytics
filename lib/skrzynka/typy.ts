@@ -284,6 +284,8 @@ export interface SzczegolySprawy {
   stopkaHtml: string
   /** Przełącznik `asystent` - wyłączony: Streść i Szkic nieaktywne. */
   asystent: boolean
+  /** Jest już otwarte zadanie w Orbicie z tej sprawy. */
+  wOrbicie: boolean
 }
 
 /** Ręczna zmiana sprawy z panelu. `pomin` = Pominięta + nadawca (adres albo domena) na listę „zawsze pomijaj”. */

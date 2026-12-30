@@ -1,5 +1,6 @@
 'use client'
 import { AlertTriangle, CircleAlert, Info } from 'lucide-react'
+import { okladkaProjektu } from '@/lib/projekty/okladka'
 import type { Flaga, KondycjaProjektu } from '@/types'
 
 /**
@@ -18,7 +19,8 @@ export function KartaProjektu({ kondycja }: { kondycja: KondycjaProjektu }) {
   const { projekt: p, poprzednia, flagi } = kondycja
 
   return (
-    <div className="deck-row rounded-lg px-4 py-3">
+    <div className="deck-row relative overflow-hidden rounded-lg px-4 pb-3 pt-[104px] sm:pl-[212px] sm:pt-3 sm:min-h-[104px]">
+      <div className="okladka" style={{ backgroundImage: `url(/okladki/${okladkaProjektu(p.projekt, p.obszar)}.webp)` }} aria-hidden="true" />
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <div className="flex items-baseline gap-2">
           <span className="text-sm font-semibold text-deck-text">{p.projekt}</span>

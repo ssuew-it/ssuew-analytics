@@ -33,6 +33,7 @@ const D = (n: Partial<Sprawa> = {}): SzczegolySprawy => ({
   stopka: '-- \nSamorząd Studentów UEW',
   stopkaHtml: '',
   asystent: true,
+  wOrbicie: false,
 })
 
 async function widok(d: SzczegolySprawy = D()) {
@@ -57,6 +58,16 @@ describe('WidokSprawy', () => {
     })
     expect(klient.zmien).toHaveBeenCalledWith('t1', { kategoria: 'promocja' })
     expect(screen.getByText('ustawiona ręcznie')).toBeInTheDocument()
+  })
+
+  it('„Weź do Orbity” prowadzi do nowego zadania', async () => {
+    await widok()
+    expect(screen.getByRole('link', { name: 'Weź do Orbity' })).toHaveAttribute('href', '/orbita?zeSkrzynki=t1')
+  })
+  it('sprawa już w Orbicie nie daje się wziąć drugi raz', async () => {
+    await widok({ ...D(), wOrbicie: true })
+    expect(screen.queryByRole('link', { name: 'Weź do Orbity' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'w Orbicie' })).toHaveAttribute('href', '/orbita?widok=lista')
   })
 
   it('karta: przekazanie z liczbą dni, pilne i formularz bez adresu', async () => {

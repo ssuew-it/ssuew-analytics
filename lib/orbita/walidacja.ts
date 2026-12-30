@@ -1,5 +1,5 @@
 import { naIso, przesunDate, zIso, type Data } from '@/lib/planer/trwanie'
-import { LIMITY, type Etap, type PolaZadania, type RodzajEtapu, type Zadanie, type ZrodloDziennika } from './typy'
+import { LIMITY, type Etap, type PolaZadania, type RodzajEtapu, type Zadanie } from './typy'
 
 type Wynik<T> = { ok: true; pola: T } | { ok: false; blad: string }
 
@@ -32,9 +32,14 @@ function data(x: unknown, nazwa: string): string | null {
   return x as string
 }
 
-function zrodlo(x: unknown): ZrodloDziennika | null {
+function zrodlo(x: unknown): Zadanie['zrodlo'] {
   if (x === null || x === undefined) return null
   const z = x as Record<string, unknown>
+  if (z.typ === 'skrzynka') {
+    const sprawaId = tekst(z.sprawaId)
+    if (!sprawaId || sprawaId.length > 100) odrzuc('Złe źródło zadania')
+    return { typ: 'skrzynka', sprawaId }
+  }
   const wpisId = tekst(z.wpisId)
   if (z.typ !== 'dziennik' || !wpisId || !poprawnaData(z.termin)) odrzuc('Złe źródło zadania')
   return { typ: 'dziennik', wpisId, termin: z.termin as string }

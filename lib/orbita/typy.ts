@@ -24,13 +24,19 @@ export interface ZrodloDziennika {
   termin: string
 }
 
+/** Mail, z którego powstało zadanie. Bez tematu - ten zostaje w Skrzynce. */
+export interface ZrodloSkrzynki {
+  typ: 'skrzynka'
+  sprawaId: string
+}
+
 export interface Zadanie {
   id: string
   tytul: string
   kontekst: string
   /** "RRRR-MM-DD" albo null - „kiedyś”. */
   termin: string | null
-  zrodlo: ZrodloDziennika | null
+  zrodlo: ZrodloDziennika | ZrodloSkrzynki | null
   etapy: Etap[]
   utworzono: number
   zmieniono: number

@@ -1,5 +1,6 @@
 import { NextResponse, after, type NextRequest } from 'next/server'
 import { tylkoWlasciciel } from '@/lib/asystent/tylkoWlasciciel'
+import { sprawaWOrbicie } from '@/lib/orbita/dane'
 import { czytajSprawe, czytajUstawienia, dodajPomijanie, skladZarzadu, zmienSprawe } from '@/lib/skrzynka/dane'
 import { BladSkrzynki, komunikatBledu } from '@/lib/skrzynka/google'
 import { domena } from '@/lib/skrzynka/kontakty'
@@ -26,7 +27,11 @@ export async function GET(req: NextRequest, { params }: Kontekst) {
       if (e instanceof BladSkrzynki && e.rodzaj === 'brak-watku') return null
       throw e
     })
-    const { stopka, stopkaHtml, przelaczniki } = await czytajUstawienia()
+    const [{ stopka, stopkaHtml, przelaczniki }, wOrbicie] = await Promise.all([
+      czytajUstawienia(),
+      // Orbita to dodatek: jej awaria nie może zamknąć dostępu do maila.
+      sprawaWOrbicie(id).catch(() => false),
+    ])
     const sprawa = s.nowa ? ((await zmienSprawe(id, { nowa: false })) ?? s) : s
     return NextResponse.json({
       sprawa,
@@ -35,6 +40,7 @@ export async function GET(req: NextRequest, { params }: Kontekst) {
       stopka,
       stopkaHtml,
       asystent: przelaczniki.asystent,
+      wOrbicie,
     } satisfies SzczegolySprawy)
   } catch (e) {
     const { status, error } = komunikatBledu(e)

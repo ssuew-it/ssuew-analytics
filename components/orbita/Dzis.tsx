@@ -5,6 +5,7 @@ import { WIDOCZNE_DZIS } from '@/lib/orbita/typy'
 import type { Zadanie } from '@/lib/orbita/typy'
 import { biezacy, type PlanDnia } from '@/lib/orbita/zapas'
 import { KartaEtapu } from './KartaEtapu'
+import { ZrodloZadania } from './ZrodloZadania'
 
 /** Zadanie bez terminu - rozwijane do karty, żeby dało się nad nim pracować także na telefonie. */
 function WierszKiedys({ z, odswiez }: { z: Zadanie; odswiez: () => void }) {
@@ -84,7 +85,7 @@ export function Dzis({ plan, odswiez }: { plan: PlanDnia; odswiez: () => void })
               <li key={z.id} className="flex flex-wrap justify-between gap-x-3 rounded-lg px-4 py-2 text-[13px]">
                 <span className="text-deck-text">
                   {z.tytul}
-                  {z.zrodlo && <>{' '}<span className="text-deck-muted">(z Dziennika)</span></>}
+                  <ZrodloZadania zrodlo={z.zrodlo} />
                   {' '}<span className="text-deck-muted">· {z.etapy[etap].nazwa}</span>
                 </span>
                 <span className="font-mono text-[11px] text-deck-muted">{opisZapasu(zapas)}</span>

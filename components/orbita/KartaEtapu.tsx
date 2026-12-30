@@ -5,6 +5,7 @@ import { wstepDoClaude } from '@/lib/orbita/wstep'
 import type { PozycjaDnia } from '@/lib/orbita/zapas'
 import { PRZYCISK, PRZYCISK_CICHY } from '@/components/dziennik/style'
 import { ZamknijEtap } from './ZamknijEtap'
+import { ZrodloZadania } from './ZrodloZadania'
 
 /** Karta bieżącego etapu: od czego zacząć, kopiowanie wstępu do Claude, zamknięcie. */
 /** `zapas: null` - zadanie bez terminu (z radaru albo listy „kiedyś”). */
@@ -35,7 +36,7 @@ export function KartaEtapu({ pozycja, odswiez }: { pozycja: Pozycja; odswiez: ()
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="text-[14px] font-medium text-deck-text">
           {z.tytul}
-          {z.zrodlo && <>{' '}<span className="text-deck-muted">(z Dziennika)</span></>}
+          <ZrodloZadania zrodlo={z.zrodlo} />
           {' '}<span className="text-deck-muted">· etap {k + 1}/{z.etapy.length} {e.nazwa}</span>
         </h3>
         <span className={`font-mono text-[11px] ${zapas !== null && zapas < 0 ? 'text-deck-danger' : 'text-deck-accent'}`}>

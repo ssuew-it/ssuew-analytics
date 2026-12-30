@@ -2,7 +2,7 @@ import type { DocumentData, Transaction } from 'firebase-admin/firestore'
 import type { Data } from '@/lib/planer/trwanie'
 import { orbitaZadaniaRef } from '@/lib/firebase/admin'
 import { BladOrbity, KOMUNIKAT_KOLIZJI, otworzEtap, zamknijEtap } from './etapy'
-import type { Etap, PolaZadania, Zadanie, ZrodloDziennika } from './typy'
+import type { Etap, PolaZadania, Zadanie } from './typy'
 import { scalEdycje, ustalCzekamDo } from './walidacja'
 
 const NIE_MA = 'Nie ma takiego zadania - odśwież'
@@ -25,8 +25,9 @@ function naEtap(e: Record<string, unknown>): Etap {
   }
 }
 
-function naZrodlo(x: unknown): ZrodloDziennika | null {
+function naZrodlo(x: unknown): Zadanie['zrodlo'] {
   const z = x as Record<string, unknown> | null
+  if (z?.typ === 'skrzynka' && t(z.sprawaId)) return { typ: 'skrzynka', sprawaId: t(z.sprawaId) }
   if (!z || z.typ !== 'dziennik' || !t(z.wpisId) || !t(z.termin)) return null
   return { typ: 'dziennik', wpisId: t(z.wpisId), termin: t(z.termin) }
 }
@@ -96,9 +97,14 @@ export function akcjaEtapu(id: string, etapId: string, akcja: 'zamknij' | 'otwor
   })
 }
 
+/** Czy z tego maila jest już otwarte zadanie. */
+export async function sprawaWOrbicie(sprawaId: string): Promise<boolean> {
+  return (await czytajZadania()).some((z) => z.zamkniete === null && z.zrodlo?.typ === 'skrzynka' && z.zrodlo.sprawaId === sprawaId)
+}
+
 /** Obowiązki z Dziennika, które już są w otwartych zadaniach - do oznaczenia „w Orbicie”. */
 export async function zrodlaOtwartych(): Promise<{ wpisId: string; termin: string; zadanieId: string }[]> {
   return (await czytajZadania()).flatMap((z) =>
-    z.zrodlo && z.zamkniete === null ? [{ wpisId: z.zrodlo.wpisId, termin: z.zrodlo.termin, zadanieId: z.id }] : [],
+    z.zrodlo?.typ === 'dziennik' && z.zamkniete === null ? [{ wpisId: z.zrodlo.wpisId, termin: z.zrodlo.termin, zadanieId: z.id }] : [],
   )
 }

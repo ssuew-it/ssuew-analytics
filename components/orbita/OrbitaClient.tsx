@@ -25,22 +25,26 @@ const WIDOKI: { klucz: Widok; etykieta: string }[] = [
 
 export type RenderWidok = (widok: Exclude<Widok, 'dzis'>, zadania: Zadanie[], odswiez: () => void) => ReactNode
 /** Formularz nowego zadania; `szkicZ` - id wpisu Dziennika, z którego zadanie powstaje. */
-export type RenderFormularz = (p: { zDziennika: string | null; onGotowe: () => void; onAnuluj: () => void }) => ReactNode
+export type RenderFormularz = (p: { zDziennika: string | null; zeSkrzynki: string | null; onGotowe: () => void; onAnuluj: () => void }) => ReactNode
 
-export function OrbitaClient({ dzis: dzisStartowy, widok: widokStartowy, zDziennika, renderWidok, renderFormularz }: {
+export function OrbitaClient({ dzis: dzisStartowy, widok: widokStartowy, zDziennika, zeSkrzynki = null, renderWidok, renderFormularz }: {
   dzis: Data
   widok: Widok
   zDziennika: string | null
+  /** Id sprawy ze Skrzynki, z której powstaje zadanie. */
+  zeSkrzynki?: string | null
   renderWidok?: RenderWidok
   renderFormularz?: RenderFormularz
 }) {
   const [zadania, setZadania] = useState<Zadanie[] | null>(null)
   const [blad, setBlad] = useState<string | null>(null)
   const [widok, setWidok] = useState<Widok>(widokStartowy)
-  const [nowe, setNowe] = useState(zDziennika !== null)
+  const [nowe, setNowe] = useState(zDziennika !== null || zeSkrzynki !== null)
+  // Źródło dotyczy tylko pierwszego formularza - kolejne „+ Zadanie” ma być puste.
+  const [zrodlo, setZrodlo] = useState({ zDziennika, zeSkrzynki })
   const widokDomyslny: RenderWidok = (w, z, o) =>
     w === 'radar' ? <WidokRadaru zadania={z} dzis={dzis} odswiez={o} /> : <Lista zadania={z} dzis={dzis} odswiez={o} />
-  const formularzDomyslny: RenderFormularz = (p) => <NoweZadanie dzis={dzis} {...p} />
+  const formularzDomyslny: RenderFormularz = (p) => <NoweZadanie dzis={dzis} zadania={zadania} {...p} />
   const pokazWidok = renderWidok ?? widokDomyslny
   const pokazFormularz = renderFormularz ?? formularzDomyslny
 
@@ -90,9 +94,11 @@ export function OrbitaClient({ dzis: dzisStartowy, widok: widokStartowy, zDzienn
 
   function zamknijFormularz() {
     setNowe(false)
+    setZrodlo({ zDziennika: null, zeSkrzynki: null })
     try {
       const u = new URL(window.location.href)
       u.searchParams.delete('zDziennika')
+      u.searchParams.delete('zeSkrzynki')
       window.history.replaceState(null, '', u)
     } catch {
       // jw.
@@ -130,7 +136,7 @@ export function OrbitaClient({ dzis: dzisStartowy, widok: widokStartowy, zDzienn
           </div>
         </header>
 
-        {nowe && <div className="mb-6">{pokazFormularz({ zDziennika, onGotowe: () => { zamknijFormularz(); odswiez() }, onAnuluj: zamknijFormularz })}</div>}
+        {nowe && <div className="mb-6">{pokazFormularz({ ...zrodlo, onGotowe: () => { zamknijFormularz(); odswiez() }, onAnuluj: zamknijFormularz })}</div>}
 
         {blad && !zadania ? (
           <div className="deck-chip rounded-xl p-4 text-[13px]">

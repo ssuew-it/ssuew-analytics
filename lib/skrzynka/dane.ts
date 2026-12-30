@@ -705,11 +705,16 @@ export async function sprawyPoTerminie(teraz: number, dni: number, ile: number):
 
 /** Zgłoszenia od chwili `od`, zawężone do pól potrzebnych statystykom - tematy i adresy zostają na serwerze. */
 export async function sprawyDoLiczb(od: number): Promise<SprawaDoLiczb[]> {
+  return (await sprawyZOkresu(od)).map((s) => doLiczb(s, od))
+}
+
+export const doLiczb = ({ status, kategoria, oczekujeOd, przypisana, poczatek, pierwszaOdpowiedz }: Sprawa, od: number): SprawaDoLiczb =>
+  ({ status, kategoria, oczekujeOd, przypisana, poczatek: poczatek ?? od, pierwszaOdpowiedz: pierwszaOdpowiedz ?? null })
+
+/** Całe sprawy, które zaczęły się od `od` - z tematami, więc tylko do liczenia na serwerze. */
+export async function sprawyZOkresu(od: number): Promise<Sprawa[]> {
   const w = await sprawyRef().where('poczatek', '>=', od).get()
-  return w.docs.map((d) => {
-    const { status, kategoria, oczekujeOd, przypisana, poczatek, pierwszaOdpowiedz } = naSprawe(d.id, d.data())
-    return { status, kategoria, oczekujeOd, przypisana, poczatek: poczatek ?? od, pierwszaOdpowiedz: pierwszaOdpowiedz ?? null }
-  })
+  return w.docs.map((d) => naSprawe(d.id, d.data()))
 }
 
 /** Sprawy z ruchem w ostatnich `dni` dniach, od najnowszej - z nich liczą się przypomnienia. */
