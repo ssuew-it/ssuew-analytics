@@ -58,6 +58,17 @@ describe('PanelOdprawy', () => {
     expect(screen.getByText(/02\.10\.2026 · 14:32/)).toBeInTheDocument()
   })
 
+  it('pokazuje następny krok i ostrzega o liczbach spoza danych', async () => {
+    await panel({
+      ...ZAPIS,
+      niepewne: ['73%'],
+      odprawa: { ...ZAPIS.odprawa, zagrozenia: [{ ...ZAPIS.odprawa.zagrozenia[0], krok: 'Porozmawiaj z odchodzącymi.' }] },
+    })
+    rozwin()
+    expect(screen.getByText('Porozmawiaj z odchodzącymi.')).toBeInTheDocument()
+    expect(screen.getByText(/nie ma w danych: 73%/)).toBeInTheDocument()
+  })
+
   it('„Odśwież” podmienia odprawę na nową i ją rozwija', async () => {
     const nowa = { ...ZAPIS, odprawa: { ...ZAPIS.odprawa, podsumowanie: 'Nowe podsumowanie.' } }
     const f = vi.fn(async () => new Response(JSON.stringify(nowa), { status: 200 }))

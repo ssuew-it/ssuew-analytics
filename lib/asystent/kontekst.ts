@@ -5,7 +5,7 @@ import { edycje, kondycjaEdycji } from '@/lib/projekty/flagi'
 import { dzienTygodnia } from '@/lib/planer/daty'
 import { kolizjeWMiesiacu } from '@/lib/planer/kolizje'
 import { opisCzasu, opisMiejsca, opisOsob, porownajWydarzenia } from '@/lib/planer/opis'
-import { dniWydarzenia, poczatek, porownajDaty, przesunDate, type Data } from '@/lib/planer/trwanie'
+import { dniMiedzy, dniWydarzenia, koniec, poczatek, porownajDaty, przesunDate, type Data } from '@/lib/planer/trwanie'
 import { KATEGORIE, type Miesiac, type Wydarzenie } from '@/lib/planer/typy'
 import type { StanSesjiWspolnej } from '@/lib/planer/stan'
 import type { StatystykiStrony } from '@/lib/strony/model'
@@ -40,6 +40,10 @@ export interface DaneProjektu {
   braki: string[]
 }
 
+/** Te same progi co w alertach (`lib/stats.ts`): zmiana z 2 koordynatorów na 1 to szum, nie „spadek o 50%”. */
+const MALA_LICZBA = 10
+const MIN_ZMIANA = 3
+
 /** Ile dni Planera widzi asystent. */
 export const DNI_PLANERA = 21
 
@@ -69,18 +73,33 @@ function miesiaceOkna(od: Data, doDnia: Data): Miesiac[] {
  */
 export function zbudujKontekst(d: DaneProjektu, dzis: Data) {
   const serie = serieZWierszy(d.punkty)
-  const kpi = serie.map((s) => {
+  const policzone = serie.map((s) => {
     const ost = ostatniPunkt(s)
+    const poprzednia = s.punkty.at(-2)?.wartosc ?? null
+    const roznica = ost && poprzednia !== null ? Math.round((ost.wartosc - poprzednia) * 100) / 100 : null
     const q = ilorazSerii(s)
     return {
       kategoria: s.kategoria,
       nazwa: s.nazwa,
       okres: ost?.okres ?? null,
       wartosc: ost?.wartosc ?? null,
+      poprzednia,
+      roznica,
       zmianaRr: q ? zmianaRr(q) : null,
       kierunek: kierunek(q),
+      malaLiczba: poprzednia !== null && ost !== null && (Math.max(poprzednia, ost.wartosc) < MALA_LICZBA || Math.abs(roznica ?? 0) < MIN_ZMIANA),
+      iloraz: q,
     }
   })
+  // Kolejność układa kod: model proszony o „największe” potrafił postawić 40% przed 50%.
+  const ranking = (znak: 1 | -1) =>
+    policzone
+      .filter((x) => x.iloraz > 0 && !x.malaLiczba && Math.sign(x.roznica ?? 0) === znak)
+      .sort((a, b) => znak * (b.iloraz - a.iloraz))
+      .slice(0, 5)
+      .map((x) => `${x.kategoria}: ${x.nazwa}, ${x.poprzednia} -> ${x.wartosc} (${x.zmianaRr})`)
+  const rankingKpi = { spadki: ranking(-1), wzrosty: ranking(1) }
+  const kpi = policzone.map(({ iloraz: _iloraz, ...reszta }) => reszta)
 
   const rekrutacje = [...d.rekrutacje]
     // `rok` to rok kalendarzowy edycji (W'26 → 2026), więc w jednym roku
@@ -127,10 +146,12 @@ export function zbudujKontekst(d: DaneProjektu, dzis: Data) {
     .sort((a, b) => porownajDaty(poczatek(a), poczatek(b)) || porownajWydarzenia(a, b))
     .map((w) => {
       const p = poczatek(w)
+      const zaIle = dniMiedzy(dzis, p) - 1
       return {
         data: naTekst(p),
+        do: naTekst(koniec(w)),
+        kiedy: zaIle < 0 ? 'trwa' : zaIle === 0 ? 'dziś' : zaIle === 1 ? 'jutro' : `za ${zaIle} dni`,
         dzienTygodnia: dzienTygodnia(p.rok, p.miesiac, p.dzien),
-        dni: w.dni,
         tytul: w.tytul,
         kategoria: KATEGORIE[w.kategoria].etykieta,
         czas: opisCzasu(w),
@@ -161,6 +182,7 @@ export function zbudujKontekst(d: DaneProjektu, dzis: Data) {
   return {
     meta: { data: naTekst(dzis), dzienTygodnia: dzienTygodnia(dzis.rok, dzis.miesiac, dzis.dzien) },
     kpi,
+    rankingKpi,
     rekrutacje,
     retencja,
     alerty,

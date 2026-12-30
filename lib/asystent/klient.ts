@@ -1,4 +1,6 @@
 'use client'
+import type { Wariant } from './gemini'
+import type { ZapisanaOdprawa } from './odprawa'
 import type { Notatka, Rozmowa, SkrotRozmowy, ZrodloNotatki } from './pamiec'
 
 /** Błąd z ludzkim komunikatem; przy czacie niesie id rozmowy, w której zostało pytanie. */
@@ -32,9 +34,16 @@ export const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 })
 
+export interface ProbaOdprawy extends Pick<ZapisanaOdprawa, 'odprawa' | 'model' | 'niepewne'> {
+  czasMs: number
+  tokeny?: { wejscie: number; wyjscie: number }
+}
+
 export const klient = {
+  probaOdprawy: (wariant: Wariant) => wywolaj<ProbaOdprawy>('/api/asystent/porownanie', json('POST', { wariant })),
+  wybierzModel: (wariant: Wariant) => wywolaj<{ wariant: Wariant }>('/api/asystent/porownanie', json('PUT', { wariant })),
   zapytaj: (b: { rozmowaId: string | null; pytanie: string; ponow: boolean }) =>
-    wywolaj<{ rozmowaId: string; odpowiedz: string; propozycja: string | null }>('/api/asystent/czat', json('POST', b)),
+    wywolaj<{ rozmowaId: string; odpowiedz: string; propozycja: string | null; niepewne?: string[] }>('/api/asystent/czat', json('POST', b)),
   rozmowy: () => wywolaj<SkrotRozmowy[]>('/api/asystent/rozmowy'),
   rozmowa: (id: string) => wywolaj<Rozmowa>(`/api/asystent/rozmowy/${id}`),
   usunRozmowe: (id: string) => wywolaj<{ ok: true }>(`/api/asystent/rozmowy/${id}`, { method: 'DELETE' }),

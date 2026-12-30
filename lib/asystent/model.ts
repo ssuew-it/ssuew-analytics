@@ -6,6 +6,7 @@ export const modelPodlaczony = () => cloudflarePodlaczony() || geminiPodlaczone(
 
 /** Jedyne wejście do modeli: najpierw Cloudflare, a gdy zawiedzie - Gemini. Rzuca `BladAsystenta`. */
 export async function zapytajModel(o: PytanieDoModelu): Promise<OdpowiedzGemini> {
+  if (o.bezZapasu) return zapytajCloudflare(o)
   if (!cloudflarePodlaczony()) return zapytajGemini(o)
   try {
     return await zapytajCloudflare(o)

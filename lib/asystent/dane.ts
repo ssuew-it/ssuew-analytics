@@ -1,6 +1,6 @@
 import { gasList } from '@/lib/gas/client'
 import { obrazPlanera } from '@/lib/planer/obraz'
-import { odprawaRef, propozycjeRef } from '@/lib/firebase/admin'
+import { odprawaRef, propozycjeRef, ustawieniaAsystentaRef } from '@/lib/firebase/admin'
 import { kolejnySemestr } from '@/lib/planer/semestry'
 import { SESJA_WYLACZONA, type StanSesjiWspolnej } from '@/lib/planer/stan'
 import { dzisWarszawa } from '@/lib/czas'
@@ -17,8 +17,9 @@ import { obrazOrbity, type ObrazOrbity } from '@/lib/orbita/obraz'
 import type { Data } from '@/lib/planer/trwanie'
 import { zbudujKontekst, type DaneProjektu, type KontekstProjektu } from './kontekst'
 import { INSTRUKCJA_ODPRAWY, SCHEMAT_ODPRAWY, sprawdzOdprawe, wiadomoscOdprawy, type ZapisanaOdprawa } from './odprawa'
-import { BladAsystenta } from './gemini'
-import { modelPodlaczony, zapytajModel } from './model'
+import { BladAsystenta, type OdpowiedzGemini, type Wariant } from './gemini'
+import { modelPodlaczony } from './model'
+import { zapytajZeSprawdzeniem } from './sprawdzanie'
 import { GODZINA_MS, czyOdswiezyc, sladKontekstu } from './odswiezanie'
 
 export interface DaneArkusza {
@@ -152,21 +153,31 @@ export async function pobierzObrazSkrzynki(teraz: number, l?: Promise<LicznikiSk
     })
 }
 
+const naNiepewne = (x: unknown) => (Array.isArray(x) && x.length ? { niepewne: x.map(String) } : {})
+
+/** Bez wyboru zostaje szybki - sprawdzony po polsku. */
+export async function czytajWariant(): Promise<Wariant> {
+  const d = (await ustawieniaAsystentaRef().get()).data()
+  return d?.odprawa === 'mocny' ? 'mocny' : 'szybki'
+}
+
 export async function czytajOdprawe(): Promise<ZapisanaOdprawa | null> {
   const d = (await odprawaRef().get()).data()
   if (!d) return null
   const odprawa = sprawdzOdprawe(d.odprawa)
   if (!odprawa || typeof d.slad !== 'string' || typeof d.utworzono !== 'number') return null
-  return { slad: d.slad, dzien: String(d.dzien ?? ''), utworzono: d.utworzono, model: String(d.model ?? ''), odprawa }
+  return { slad: d.slad, dzien: String(d.dzien ?? ''), utworzono: d.utworzono, model: String(d.model ?? ''), odprawa, ...naNiepewne(d.niepewne) }
 }
 
-/** Pyta model, sprawdza odpowiedź i zapisuje. Rzuca `BladAsystenta`. */
-export async function generujOdprawe(k: KontekstProjektu, teraz = Date.now()): Promise<ZapisanaOdprawa> {
-  const { tekst, model } = await zapytajModel({
+/** Odprawa od wskazanego modelu, bez zapisu. Rzuca `BladAsystenta`. */
+export async function ulozOdprawe(k: KontekstProjektu, wariant: Wariant, bezZapasu = false): Promise<Pick<ZapisanaOdprawa, 'odprawa' | 'model' | 'niepewne'> & Pick<OdpowiedzGemini, 'tokeny'>> {
+  const { tekst, model, niepewne, tokeny } = await zapytajZeSprawdzeniem({
     instrukcja: INSTRUKCJA_ODPRAWY,
     wiadomosci: [{ rola: 'user', tekst: wiadomoscOdprawy(k) }],
     schemat: SCHEMAT_ODPRAWY,
     sprawdz: (x) => sprawdzOdprawe(x) !== null,
+    wariant,
+    bezZapasu,
   })
   let surowe: unknown
   try {
@@ -176,7 +187,14 @@ export async function generujOdprawe(k: KontekstProjektu, teraz = Date.now()): P
   }
   const odprawa = sprawdzOdprawe(surowe)
   if (!odprawa) throw new BladAsystenta('format', 'Odprawa niezgodna ze schematem')
-  const zapis: ZapisanaOdprawa = { slad: sladKontekstu(k), dzien: k.meta.data, utworzono: teraz, model, odprawa }
+  return { odprawa, model, ...naNiepewne(niepewne), ...(tokeny && { tokeny }) }
+}
+
+/** Pyta wybrany model, sprawdza odpowiedź i zapisuje. Rzuca `BladAsystenta`. */
+export async function generujOdprawe(k: KontekstProjektu, teraz = Date.now()): Promise<ZapisanaOdprawa> {
+  const wariant = await czytajWariant().catch(() => 'szybki' as const)
+  const { odprawa, model, niepewne } = await ulozOdprawe(k, wariant)
+  const zapis: ZapisanaOdprawa = { slad: sladKontekstu(k), dzien: k.meta.data, utworzono: teraz, model, odprawa, ...naNiepewne(niepewne) }
   await odprawaRef().set(zapis)
   return zapis
 }

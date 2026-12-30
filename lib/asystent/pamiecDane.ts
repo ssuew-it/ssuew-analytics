@@ -6,7 +6,7 @@ const naWiadomosci = (x: unknown): WiadomoscRozmowy[] =>
   Array.isArray(x)
     ? x
         .filter((w) => (w?.rola === 'ja' || w?.rola === 'deck') && typeof w?.tresc === 'string')
-        .map((w) => ({ rola: w.rola, tresc: w.tresc, kiedy: Number(w.kiedy) || 0 }))
+        .map((w) => ({ rola: w.rola, tresc: w.tresc, kiedy: Number(w.kiedy) || 0, ...(Array.isArray(w.niepewne) && w.niepewne.length && { niepewne: w.niepewne.map(String) }) }))
     : []
 
 export async function listaRozmow(ile = 30): Promise<SkrotRozmowy[]> {

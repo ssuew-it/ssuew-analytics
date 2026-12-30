@@ -61,6 +61,25 @@ describe('zbudujKontekst', () => {
     expect(k.kpi[0]).toMatchObject({ nazwa: 'Listopad', wartosc: 30, zmianaRr: '-40%', kierunek: 'spadek' })
   })
 
+  it('KPI: wartość przed i po, a ranking spadków bez drobnicy, od największego', () => {
+    const para = (nazwa: string, przed: number, po: number) => [
+      { id: `${nazwa}1`, kategoria: 'K', nazwa, okres: '2024/2025', wartosc: przed, created_at: '' },
+      { id: `${nazwa}2`, kategoria: 'K', nazwa, okres: '2025/2026', wartosc: po, created_at: '' },
+    ]
+    const k = zbudujKontekst(dane({ punkty: [...para('Ankieta', 47, 28), ...para('Koordynatorzy', 2, 1), ...para('Bal', 100, 40), ...para('Gala', 10, 30)] }), DZIS)
+    expect(k.kpi.find((x) => x.nazwa === 'Ankieta')).toMatchObject({ poprzednia: 47, wartosc: 28, roznica: -19, malaLiczba: false })
+    expect(k.kpi.find((x) => x.nazwa === 'Koordynatorzy')).toMatchObject({ malaLiczba: true })
+    expect(k.rankingKpi.spadki).toEqual(['K: Bal, 100 -> 40 (-60%)', 'K: Ankieta, 47 -> 28 (-40%)'])
+    expect(k.rankingKpi.wzrosty).toEqual(['K: Gala, 10 -> 30 (+200%)'])
+  })
+
+  it('Planer: koniec wydarzenia i liczba dni policzone, trwające nazwane', () => {
+    const k = zbudujKontekst(dane({ wydarzenia: [w({ id: 'a', dzien: 5, dni: 3 }), w({ id: 'b', dzien: 1, dni: 4 }), w({ id: 'c', dzien: 3 })] }), DZIS)
+    expect(k.planer.wydarzenia.map((x) => [x.data, x.do, x.kiedy])).toEqual([
+      ['01.10.2026', '04.10.2026', 'trwa'], ['03.10.2026', '03.10.2026', 'jutro'], ['05.10.2026', '07.10.2026', 'za 3 dni'],
+    ])
+  })
+
   it('rekrutacje: sezon i zmiana tylko wobec poprzedniej edycji tego samego sezonu', () => {
     const r = (edycja: string, sezon: 'jesien' | 'wiosna', rok: number, zgloszenia: number) =>
       ({ id: edycja, edycja, sezon, rok, zgloszenia, przyjeci: 10, created_at: '' })

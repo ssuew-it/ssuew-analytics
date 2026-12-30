@@ -51,6 +51,11 @@ export function odprawaRef() {
   return bazaAdmin().collection('asystent').doc('odprawa')
 }
 
+/** Którym modelem powstaje odprawa - wybór właściciela ze strony porównania. */
+export function ustawieniaAsystentaRef() {
+  return bazaAdmin().collection('asystent').doc('ustawienia')
+}
+
 /** Rozmowy asystenta - tylko serwer; reguła końcowa zamyka je przed przeglądarką. */
 export function rozmowyRef() {
   return bazaAdmin().collection('asystentRozmowy')

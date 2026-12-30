@@ -53,6 +53,8 @@ export interface OdpowiedzGemini {
   tekst: string
   /** Model, który faktycznie odpowiedział. */
   model: string
+  /** Zużycie, gdy dostawca je podał - z niego liczymy darmowy limit. */
+  tokeny?: { wejscie: number; wyjscie: number }
 }
 
 /** Użytkownik nie chce długich myślników - instrukcja to mówi, a to pilnuje. */
@@ -69,7 +71,14 @@ export interface PytanieDoModelu {
   schemat?: object
   /** Czy odczytany JSON ma pola, o które prosimy. Gdy nie - pytanie dostaje następny model. */
   sprawdz?: (odpowiedz: unknown) => boolean
+  /** „mocny” myśli dłużej i zjada więcej darmowego limitu - tylko tam, gdzie nikt nie czeka. */
+  wariant?: Wariant
+  /** Porównanie modeli: bez zapasowych, bo inaczej nie wiadomo, kto odpowiedział. */
+  bezZapasu?: boolean
 }
+
+export const WARIANTY = ['szybki', 'mocny'] as const
+export type Wariant = (typeof WARIANTY)[number]
 
 export async function zapytajGemini(o: PytanieDoModelu): Promise<OdpowiedzGemini> {
   const klucz = process.env.GEMINI_API_KEY
