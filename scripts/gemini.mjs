@@ -16,7 +16,7 @@ if (!klucz) {
   process.exit(1)
 }
 const ADRES = 'https://generativelanguage.googleapis.com/v1beta'
-const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
+const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
 const [polecenie = 'proba'] = process.argv.slice(2)
 
 if (polecenie === 'modele') {

@@ -112,6 +112,11 @@ describe('zapytajGemini - modele zapasowe', () => {
     MODELE_DOMYSLNE.forEach((m, i) => expect(modelZ(f, i)).toContain(`models/${m}:`))
   })
 
+  it('zaczyna od tańszych modeli Flash-Lite, a najdroższy 3.8 Flash zostawia na koniec', () => {
+    expect(MODELE_DOMYSLNE[0]).toBe('gemini-3.5-flash-lite')
+    expect(MODELE_DOMYSLNE.at(-1)).toBe('gemini-3.8-flash')
+  })
+
   it('model wycofany (404) - próbuje kolejnego zamiast przerywać', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'klucz')
     vi.stubEnv('GEMINI_MODEL', 'model-a,model-b')
