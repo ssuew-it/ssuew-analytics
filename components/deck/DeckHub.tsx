@@ -8,6 +8,7 @@ import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { LogoMark } from '@/components/ui/LogoMark'
 import { useAuth } from '@/lib/auth/useAuth'
 import { otworzPalete } from '@/components/paleta/Paleta'
+import type { TydzienPulsu } from '@/lib/planer/puls'
 import { opiszTrwanie, type StanSesjiWspolnej } from '@/lib/planer/stan'
 import { useTeraz } from '@/lib/useTeraz'
 import { odmiana, type Fakt, type NajblizszeWydarzenie } from '@/lib/asystent/fakty'
@@ -28,6 +29,7 @@ import { MatrixRain } from './MatrixRain'
 import { PanelFaktow } from './PanelFaktow'
 import { PanelNaDzis, SzkieletNaDzis } from './PanelNaDzis'
 import { PanelOdprawy, SzkieletOdprawy } from './PanelOdprawy'
+import { PulsSemestru } from './PulsSemestru'
 import { PasekStatusu, type DanePaska } from './PasekStatusu'
 
 /** Liczby z arkusza - wolne: Apps Script odpowiada 1-3 s przy pustym cache. Wylicza je `naAnalityke`. */
@@ -41,6 +43,8 @@ export interface DanePlanera {
   sesja: StanSesjiWspolnej
   /** Kilka najbliższych wydarzeń na kafelek. */
   najblizsze: NajblizszeWydarzenie[]
+  /** Obciążenie najbliższych tygodni. */
+  puls: TydzienPulsu[]
   /** Firestore odpowiedział - do paska statusu. */
   ok: boolean
 }
@@ -309,10 +313,10 @@ function KafelekAnalytics({ dane }: { dane: DaneAnalityki | null }) {
 
 function KafelekSesjiZDanymi({ planer, span }: { planer: Promise<DanePlanera>; span: 1 | 2 }) {
   const p = use(planer)
-  return <KafelekSesji propozycje={p.propozycje} najblizsze={p.najblizsze} span={span} />
+  return <KafelekSesji propozycje={p.propozycje} najblizsze={p.najblizsze} puls={p.puls} span={span} />
 }
 
-function KafelekSesji({ propozycje, najblizsze, span }: { propozycje: number | null; najblizsze: NajblizszeWydarzenie[] | null; span: 1 | 2 }) {
+function KafelekSesji({ propozycje, najblizsze, puls = [], span }: { propozycje: number | null; najblizsze: NajblizszeWydarzenie[] | null; puls?: TydzienPulsu[]; span: 1 | 2 }) {
   return (
     <DeckTile
       span={span}
@@ -340,6 +344,7 @@ function KafelekSesji({ propozycje, najblizsze, span }: { propozycje: number | n
           ))
         )}
       </ul>
+      <PulsSemestru puls={puls} />
     </DeckTile>
   )
 }

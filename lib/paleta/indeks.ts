@@ -4,6 +4,7 @@ import { czytajKsiege } from '@/lib/dziennik/dane'
 import { czytajZadania } from '@/lib/orbita/dane'
 import { adresMiesiaca, biezacySemestr } from '@/lib/planer/semestry'
 import { listaSpraw } from '@/lib/skrzynka/dane'
+import { adresSprawy } from '@/lib/skrzynka/typy'
 import type { WpisPalety } from './szukaj'
 
 const dwie = (n: number) => String(n).padStart(2, '0')
@@ -37,7 +38,7 @@ export async function indeksPalety(rola: Rola, teraz: Date): Promise<IndeksPalet
       albo('Orbita', czytajZadania().then((z) => z.map((x) => ({ tytul: x.tytul, opis: x.zamkniete ? 'Orbita · zamknięte' : 'Orbita', link: '/orbita?widok=lista' })))),
       albo('Dziennik', czytajKsiege().then((k) => k.wpisy.map((x) => ({ tytul: x.tytul, opis: 'Dziennik Stratega', link: `/dziennik?dzial=${x.dzial}` })))),
       albo('Skrzynka', Promise.all((['do-odpowiedzi', 'w-toku', 'do-przejrzenia'] as const).map((s) => listaSpraw(s, null))).then((l) =>
-        l.flatMap((s) => s.sprawy).map((x) => ({ tytul: x.temat, opis: ['Skrzynka', x.organizacja].filter(Boolean).join(' · '), link: '/skrzynka' })))),
+        l.flatMap((s) => s.sprawy).map((x) => ({ tytul: x.temat, opis: ['Skrzynka', x.organizacja].filter(Boolean).join(' · '), link: adresSprawy(x.id) })))),
     )
   }
   return { wpisy: (await Promise.all(zrodla)).flat(), zawiodly }

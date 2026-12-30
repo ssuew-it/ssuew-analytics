@@ -48,8 +48,14 @@ export function Raport({ r }: { r: RaportTygodnia }) {
         <Liczba wartosc={r.skrzynka?.poTerminie ?? null} opis="maili po terminie teraz" />
         <Liczba wartosc={r.strony?.teraz ?? null} opis="kliknięć z Google, 7 dni" zmiana={r.strony ? r.strony.teraz - r.strony.przedtem : undefined} />
       </div>
+      {r.odhaczone.length > 0 && (
+        <section className="deck-card raport-karta rounded-lg p-[18px]" aria-label="Odhaczone sprawy">
+          <h2 className="text-[15px] font-semibold">Domknięte na liście „Na dziś” <span className="ml-1 font-mono text-[13px]">{r.odhaczone.reduce((s, o) => s + o.ile, 0)}</span></h2>
+          <p className="mt-1.5 text-[13px] text-deck-muted">{r.odhaczone.map((o) => `${OBSZARY[o.obszar]} ${o.ile}`).join(', ')}</p>
+        </section>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
-        <Sekcja tytul="Zamknięte" ton="text-deck-accent" wiersze={r.zamkniete} pusto={brak('Orbita', 'W tym tygodniu nic nie zamknięto.')} />
+        <Sekcja tytul="Zamknięte w Orbicie" ton="text-deck-accent" wiersze={r.zamkniete} pusto={brak('Orbita', 'W tym tygodniu nic nie zamknięto.')} />
         <Sekcja tytul="Ślizga się" ton="text-deck-danger" wiersze={r.slizgaSie} pusto={brak('Orbita', 'Nic nie jest spóźnione.')} />
         <Sekcja tytul={`Kalendarz ${krotka(r.od)}-${krotka(r.do)}`} wiersze={r.byloWKalendarzu} pusto={brak('Sesja Operacyjna', 'Bez wydarzeń.')} />
         <Sekcja tytul="Najbliższe 7 dni" wiersze={r.przedNami} pusto={brak('Sesja Operacyjna', 'Bez wydarzeń.')} />

@@ -5,6 +5,7 @@ import { NaglowekEkranu } from '@/components/ui/NaglowekEkranu'
 import { pobierzPlaner } from '@/lib/asystent/dane'
 import { ktoNaStronie } from '@/lib/auth/naStronie'
 import { dzisWarszawa } from '@/lib/czas'
+import { czytajDecyzje } from '@/lib/nadzis/dane'
 import { pobierzNaDzis, zapytajModuly } from '@/lib/nadzis/zrodla'
 import { semestrMiesiaca } from '@/lib/planer/semestry'
 import { przesunDate } from '@/lib/planer/trwanie'
@@ -23,7 +24,7 @@ export default async function RaportPage() {
   // `pobierzPlaner` zawsze dokłada następny.
   const semestr = semestrMiesiaca({ m: od.miesiac, y: od.rok })
   const zmiana = semestr.id !== semestrMiesiaca({ m: dzis.miesiac, y: dzis.rok }).id
-  const [zadania, planer, liczniki, strony, naDzis] = await Promise.all([
+  const [zadania, planer, liczniki, strony, naDzis, decyzje] = await Promise.all([
     moduly.zadania,
     zmiana ? pobierzPlaner(semestr.id, 'owner') : moduly.planer,
     moduly.liczniki,
@@ -32,8 +33,12 @@ export default async function RaportPage() {
       console.error('[raport] na dziś:', e)
       return null
     }),
+    czytajDecyzje().catch((e) => {
+      console.error('[raport] decyzje:', e)
+      return null
+    }),
   ])
-  const r = raportTygodnia({ dzis, zadania, planer, liczniki, strony, naDzis })
+  const r = raportTygodnia({ dzis, zadania, planer, liczniki, strony, naDzis, decyzje })
   return (
     <main className="raport mx-auto w-full max-w-[1100px] p-[clamp(16px,2.4vw,34px)]">
       <NaglowekEkranu tytul="Raport tygodnia" opis={`${krotka(r.od)}-${krotka(r.do)}.${r.do.rok}, Samorząd Studentów UEW`}>

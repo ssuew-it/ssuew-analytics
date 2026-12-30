@@ -1,5 +1,7 @@
 import type { StanPlanera } from '@/lib/asystent/dane'
 import { polnocWarszawa } from '@/lib/czas'
+import type { Decyzja } from '@/lib/nadzis/decyzje'
+import { OBSZARY } from '@/lib/nadzis/obszary'
 import type { ObszarNaDzis, PozycjaNaDzis } from '@/lib/nadzis/lista'
 import { biezacy, zapas } from '@/lib/orbita/zapas'
 import type { Zadanie } from '@/lib/orbita/typy'
@@ -26,6 +28,8 @@ export interface RaportTygodnia {
   strony: { teraz: number; przedtem: number } | null
   /** Ile innych spraw czeka na liście „Na dziś”, po module. */
   czeka: { obszar: ObszarNaDzis; ile: number }[]
+  /** Sprawy odhaczone na liście „Na dziś” w tym tygodniu, po module, od największej. */
+  odhaczone: { obszar: ObszarNaDzis; ile: number }[]
   zawiodly: string[]
 }
 
@@ -36,6 +40,7 @@ export interface ZrodlaRaportu {
   liczniki: LicznikiSkrzynki | null
   strony: WynikStrony[] | null
   naDzis: PozycjaNaDzis[] | null
+  decyzje: Decyzja[] | null
 }
 
 export const DNI_TYGODNIA = 7
@@ -66,6 +71,17 @@ function strony(w: WynikStrony[] | null): RaportTygodnia['strony'] {
     d.forEach((p, i) => (i < DNI_TYGODNIA ? (przedtem += p.klikniecia) : (teraz += p.klikniecia)))
   }
   return pelne ? { teraz, przedtem } : null
+}
+
+/** Obszar stoi na początku identyfikatora sprawy. Bierzemy tylko jego: reszta potrafi zawierać nazwiska. */
+function odhaczone(decyzje: Decyzja[], odMs: number): RaportTygodnia['odhaczone'] {
+  const ile = new Map<ObszarNaDzis, number>()
+  for (const d of decyzje) {
+    const obszar = d.id.split(':', 1)[0]
+    if (d.rodzaj !== 'zrobione' || d.kiedy < odMs || !Object.hasOwn(OBSZARY, obszar)) continue
+    ile.set(obszar as ObszarNaDzis, (ile.get(obszar as ObszarNaDzis) ?? 0) + 1)
+  }
+  return [...ile].map(([obszar, n]) => ({ obszar, ile: n })).sort((a, b) => b.ile - a.ile)
 }
 
 /** Ostatnie 7 dni razem z dzisiejszym i 7 następnych. */
@@ -105,12 +121,14 @@ export function raportTygodnia(z: ZrodlaRaportu): RaportTygodnia {
     skrzynka: z.liczniki?.stan === 'polaczona' ? { doOdpowiedzi: z.liczniki.doOdpowiedzi, poTerminie: z.liczniki.poTerminie } : null,
     strony: strony(z.strony),
     czeka: [...poModule].map(([obszar, ile]) => ({ obszar, ile })),
+    odhaczone: odhaczone(z.decyzje ?? [], odMs),
     zawiodly: [
       ...(z.zadania ? [] : ['Orbita']),
       ...(z.planer.ok ? [] : ['Sesja Operacyjna']),
       ...(z.liczniki ? [] : ['Skrzynka']),
       ...(z.strony ? [] : ['Strony']),
       ...(z.naDzis ? [] : ['Na dziś']),
+      ...(z.decyzje ? [] : ['odhaczone sprawy']),
     ],
   }
 }

@@ -9,14 +9,15 @@ import { OBSZARY } from '@/lib/nadzis/obszary'
 
 /** Położenie planety w procentach: szeroki ekran i telefon (dwie kolumny pod środkiem). */
 const PLANETY: { obszar: ObszarNaDzis; link: string; x: number; y: number; tx: number; ty: number }[] = [
-  { obszar: 'orbita', link: '/orbita', x: 50, y: 17, tx: 27, ty: 34 },
-  { obszar: 'skrzynka', link: '/skrzynka', x: 82, y: 32, tx: 73, ty: 34 },
-  { obszar: 'dziennik', link: '/dziennik', x: 82, y: 72, tx: 27, ty: 60 },
-  { obszar: 'strony', link: '/strony', x: 50, y: 85, tx: 73, ty: 60 },
-  { obszar: 'analityka', link: '/analytics', x: 18, y: 72, tx: 27, ty: 86 },
-  { obszar: 'planer', link: '/planer', x: 18, y: 32, tx: 73, ty: 86 },
+  { obszar: 'orbita', link: '/orbita', x: 50, y: 15, tx: 27, ty: 27 },
+  { obszar: 'skrzynka', link: '/skrzynka', x: 80, y: 28, tx: 73, ty: 27 },
+  { obszar: 'dziennik', link: '/dziennik', x: 87, y: 60, tx: 27, ty: 48 },
+  { obszar: 'it', link: '/it', x: 66, y: 86, tx: 73, ty: 48 },
+  { obszar: 'strony', link: '/strony', x: 34, y: 86, tx: 27, ty: 69 },
+  { obszar: 'analityka', link: '/analytics', x: 13, y: 60, tx: 73, ty: 69 },
+  { obszar: 'planer', link: '/planer', x: 20, y: 28, tx: 50, ty: 89 },
 ]
-const SRODEK = { x: 50, y: 50, tx: 50, ty: 11 }
+const SRODEK = { x: 50, y: 50, tx: 50, ty: 9 }
 
 /** Im bliżej terminu, tym ciaśniejsza, szybsza i czerwieńsza orbita. */
 const ORBITY: Record<Pilnosc, { promien: number; obrot: number; kolor: string; linia: string }> = {

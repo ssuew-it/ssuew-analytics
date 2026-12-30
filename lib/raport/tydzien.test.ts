@@ -18,7 +18,7 @@ const wyd = (tytul: string, dzien: number, dni = 1): Wydarzenie => ({
 const strona = (dzienne: number[], sezonowa = false) =>
   ({ ok: true, dane: { sezonowa, dzienne: dzienne.map((klikniecia) => ({ data: '', klikniecia, wyswietlenia: 0 })) } }) as unknown as WynikStrony
 const zrodla = (n: Partial<ZrodlaRaportu> = {}): ZrodlaRaportu => ({
-  dzis: DZIS, zadania: [], liczniki: null, strony: [], naDzis: [],
+  dzis: DZIS, zadania: [], liczniki: null, strony: [], naDzis: [], decyzje: [],
   planer: { wydarzenia: [], sesja: { wlaczony: false, od: null, przez: null }, sklad: [], propozycje: 0, ok: true } as unknown as ZrodlaRaportu['planer'],
   ...n,
 })
@@ -50,6 +50,12 @@ describe('raportTygodnia', () => {
     const dwaTygodnie = [...Array(7).fill(1), ...Array(7).fill(3)]
     expect(raportTygodnia(zrodla({ strony: [strona([9, ...dwaTygodnie]), strona(dwaTygodnie, true), strona([5])] })).strony).toEqual({ teraz: 21, przedtem: 7 })
     expect(raportTygodnia(zrodla({ strony: [strona([5])] })).strony).toBeNull()
+  })
+  it('odhaczone: tylko z tego tygodnia, bez odłożonych, same liczby po module', () => {
+    const d = (id: string, kiedy: number, rodzaj: 'zrobione' | 'odlozone' = 'zrobione') => ({ id, rodzaj, kiedy, doDnia: null })
+    const r = raportTygodnia(zrodla({ decyzje: [d('planer:kolizja:2026-12-28:Jula', ms(24)), d('skrzynka:a:1', ms(20)), d('skrzynka:b:1', ms(21)), d('skrzynka:c:1', ms(10)), d('orbita:x', ms(24), 'odlozone'), d('obce:1', ms(24))] }))
+    expect(r.odhaczone).toEqual([{ obszar: 'skrzynka', ile: 2 }, { obszar: 'planer', ile: 1 }])
+    expect(JSON.stringify(r)).not.toContain('Jula')
   })
   it('tematy maili nie trafiają do raportu, awarie są nazwane', () => {
     const r = raportTygodnia(zrodla({ zadania: null, naDzis: [

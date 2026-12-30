@@ -55,7 +55,7 @@ describe('zbierzNaDzis', () => {
       skrzynka: { stan: 'polaczona', watchWygasa: TERAZ + 6 * DZIEN, ostatniaSynchronizacja: TERAZ, poTerminie: 4, sprawy: [{ id: 's1', temat: 'Dyplom', organizacja: 'uew.pl', oczekujeOd: TERAZ - 5 * DZIEN }] },
     }))
     expect(l).toEqual([
-      { id: `skrzynka:s1:${TERAZ - 5 * DZIEN}`, obszar: 'skrzynka', pilnosc: 'pilne', tytul: 'Odpisz: Dyplom', szczegol: 'czeka 5 dni · uew.pl', link: '/skrzynka' },
+      { id: `skrzynka:s1:${TERAZ - 5 * DZIEN}`, obszar: 'skrzynka', pilnosc: 'pilne', tytul: 'Odpisz: Dyplom', szczegol: 'czeka 5 dni · uew.pl', link: '/skrzynka?sprawa=s1' },
       { id: 'skrzynka:reszta:3', obszar: 'skrzynka', pilnosc: 'wkrotce', tytul: '3 starsze sprawy po terminie', szczegol: 'odpisz albo oznacz jako załatwione', link: '/skrzynka' },
     ])
   })

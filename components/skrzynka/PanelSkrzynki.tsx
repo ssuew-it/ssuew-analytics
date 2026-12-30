@@ -80,7 +80,7 @@ function Podsumowanie({ l, trybProbny }: { l: LicznikiSkrzynki; trybProbny: bool
 const kiedy = (ms: number) =>
   new Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', dateStyle: 'short', timeStyle: 'short' }).format(ms)
 
-export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz = false, dysk = false, kalendarzPolaczony = false, zmiany = false, zmianyPolaczone = false, szkice = 'brak', otworzUstawienia = false, trybProbny = false }: {
+export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz = false, dysk = false, kalendarzPolaczony = false, zmiany = false, zmianyPolaczone = false, szkice = 'brak', otworzSprawe = null, otworzUstawienia = false, trybProbny = false }: {
   liczniki: LicznikiSkrzynki | null
   postep: PostepImportu | null
   blad: string | null
@@ -98,6 +98,8 @@ export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz 
   zmianyPolaczone?: boolean
   /** Zbiorcze szkice: przełącznik wyłączony, działa próbnie albo naprawdę. */
   szkice?: 'brak' | 'probnie' | 'wykonaj'
+  /** `?sprawa=` - odnośnik z „Na dziś” i maila prowadzi prosto do wątku. */
+  otworzSprawe?: string | null
   /** `?ustawienia=1` - odnośnik z Planera prowadzi prosto do Ustawień. */
   otworzUstawienia?: boolean
   /** Przełącznik z Ustawień: automatyczne zmiany w Gmailu tylko w dzienniku. */
@@ -108,7 +110,7 @@ export function PanelSkrzynki({ liczniki, postep, blad, sklad, email, kalendarz 
   const [ustawienia, setUstawienia] = useState(otworzUstawienia)
   const [wpisane, setWpisane] = useState('')
   const [szukane, setSzukane] = useState('')
-  const [wybrana, setWybrana] = useState<string | null>(null)
+  const [wybrana, setWybrana] = useState<string | null>(otworzSprawe)
   /** Prawy panel na kartę osoby albo organizacji (portal z zakładek-kartotek). */
   const [panel, setPanel] = useState<HTMLDivElement | null>(null)
   const [kartaOtwarta, setKartaOtwarta] = useState(false)

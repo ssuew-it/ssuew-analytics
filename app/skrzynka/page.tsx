@@ -12,13 +12,13 @@ export const maxDuration = 60
 /** Dociągnięcie przy wejściu tylko wtedy, gdy push dawno nic nie przyniósł - tanie zabezpieczenie przed zgubionym powiadomieniem. */
 const DOCIAGNIJ_PO_MS = 15 * 60_000
 
-export default async function SkrzynkaPage({ searchParams }: { searchParams: Promise<{ blad?: string; kalendarz?: string; ustawienia?: string; zmiany?: string }> }) {
+export default async function SkrzynkaPage({ searchParams }: { searchParams: Promise<{ blad?: string; kalendarz?: string; ustawienia?: string; zmiany?: string; sprawa?: string }> }) {
   const kto = await ktoNaStronie()
   if (!kto) redirect('/login')
   // Skrzynka instytucji jest tylko dla właściciela - zarząd wraca do kokpitu.
   if (kto.rola !== 'owner') redirect('/')
 
-  const { blad, kalendarz, ustawienia, zmiany } = await searchParams
+  const { blad, kalendarz, ustawienia, zmiany, sprawa } = await searchParams
   const teraz = new Date().getTime()
   const [stan, sklad, ustawieniaSkrzynki] = await Promise.all([
     czytajStan().catch(() => null),
@@ -53,7 +53,10 @@ export default async function SkrzynkaPage({ searchParams }: { searchParams: Pro
         </nav>
       </header>
       {/* Do przeglądarki idą tylko liczby i postęp - nigdy token. */}
+      {/* Klucz: wybór innej sprawy z wyszukiwarki, gdy Skrzynka jest już otwarta, ma ją przełączyć. */}
       <PanelSkrzynki
+        key={sprawa ?? ''}
+        otworzSprawe={sprawa || null}
         liczniki={l}
         postep={stan?.import ?? null}
         blad={blad ?? null}
