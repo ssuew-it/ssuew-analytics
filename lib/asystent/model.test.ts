@@ -77,6 +77,25 @@ describe('zapytajModel', () => {
     expect(f.mock.calls[1][1].signal).not.toBe(f.mock.calls[0][1].signal)
   })
 
+  it('JSON odłożony do pola rozumowania też się liczy, ale zwykły tekst stamtąd nie', async () => {
+    const wRozumowaniu = (tekst: string) => ({ choices: [{ finish_reason: 'stop', message: { content: null, reasoning_content: tekst } }] })
+    kolejno([200, wRozumowaniu('{"odpowiedz":"Tak"}')])
+    expect(await zapytajModel({ ...PYTANIE, schemat: SCHEMAT })).toEqual({ tekst: '{"odpowiedz":"Tak"}', model: MODELE_CLOUDFLARE[0] })
+    kolejno([200, wRozumowaniu('Zastanówmy się...')], [200, cf('Dzień dobry')])
+    expect((await zapytajModel(PYTANIE)).tekst).toBe('Dzień dobry')
+  })
+
+  it('nieczytelna odpowiedź zostawia w logu swój kształt, nigdy treść', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    kolejno([200, { choices: [{ finish_reason: 'length', message: { role: 'assistant', content: 'Jan Kowalski prosi {' } }] }], [200, cf('{"odpowiedz":"ok"}')])
+    await zapytajModel({ ...PYTANIE, schemat: SCHEMAT })
+    const wpis = log.mock.calls.flat().join(' ')
+    log.mockRestore()
+    expect(wpis).toContain('koniec: length')
+    expect(wpis).toContain('content: 20 zn.')
+    expect(wpis).not.toContain('Kowalski')
+  })
+
   it('zły token to brak dostępu, nie „przeciążony”', async () => {
     const f = kolejno([401, { errors: [{ code: 10000, message: 'Authentication error' }] }])
     await expect(zapytajModel(PYTANIE)).rejects.toMatchObject({ kod: 'brak-klucza' })
