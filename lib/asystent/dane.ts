@@ -166,6 +166,7 @@ export async function generujOdprawe(k: KontekstProjektu, teraz = Date.now()): P
     instrukcja: INSTRUKCJA_ODPRAWY,
     wiadomosci: [{ rola: 'user', tekst: wiadomoscOdprawy(k) }],
     schemat: SCHEMAT_ODPRAWY,
+    sprawdz: (x) => sprawdzOdprawe(x) !== null,
   })
   let surowe: unknown
   try {

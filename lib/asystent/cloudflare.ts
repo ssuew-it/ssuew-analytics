@@ -1,4 +1,5 @@
 import { BladAsystenta, bezDlugichMyslnikow, type OdpowiedzGemini, type PytanieDoModelu } from './gemini'
+import { samJson } from './json'
 
 /**
  * Cloudflare Workers AI: darmowe 10 000 neuronów dziennie (odnawia się o 00:00 UTC).
@@ -40,27 +41,14 @@ function naJsonSchema(x: unknown): unknown {
   return wynik
 }
 
-/** Tryb JSON nie obejmuje tych modeli, więc o kształt prosi instrukcja, a wynik sprawdzamy sami. */
+/** Cloudflare nie gwarantuje wymuszonego kształtu, więc prosi o niego także instrukcja, a wynik sprawdzamy sami. */
 const zeSchematem = (instrukcja: string, schemat?: object) =>
   schemat ? `${instrukcja}\n\nOdpowiedz wyłącznie jednym obiektem JSON zgodnym z tym schematem, bez żadnego tekstu przed nim ani po nim:\n${JSON.stringify(naJsonSchema(schemat))}` : instrukcja
-
-function samJson(tekst: string): string | null {
-  const json = tekst.slice(tekst.indexOf('{'), tekst.lastIndexOf('}') + 1)
-  try {
-    JSON.parse(json)
-    return json
-  } catch {
-    return null
-  }
-}
 
 type Wiadomosc = { content?: string | null; reasoning_content?: string | null; reasoning?: string | null }
 type Odpowiedz = { choices?: { finish_reason?: string; message?: Wiadomosc }[]; errors?: { code?: number; message?: string }[] } | null
 
-/**
- * Przy wyłączonym myśleniu serwer potrafi odłożyć gotową odpowiedź do pola rozumowania.
- * Bierzemy ją stamtąd tylko jako JSON, bo zwykły tekst mógłby być myśleniem na głos.
- */
+/** Z pola rozumowania bierzemy tylko JSON, bo zwykły tekst mógłby być myśleniem na głos. */
 function trescOdpowiedzi(w: Wiadomosc | undefined, jakoJson: boolean): string | null {
   const surowy = w?.content?.trim() ?? ''
   if (!jakoJson) return surowy || null
@@ -75,6 +63,9 @@ function ksztalt(dane: Odpowiedz): string {
   return `koniec: ${wybor.finish_reason ?? '?'}, ${pola.join(', ')}`
 }
 
+const odrzuconyKsztalt = (status: number, dane: Odpowiedz) =>
+  status === 400 || status === 422 || Boolean(dane?.errors?.some((e) => /json mode|response_format/i.test(e.message ?? '')))
+
 export async function zapytajCloudflare(o: PytanieDoModelu): Promise<OdpowiedzGemini> {
   const d = dostep()
   if (!d) throw new BladAsystenta('brak-klucza', 'Brak dostępu do Cloudflare')
@@ -86,10 +77,8 @@ export async function zapytajCloudflare(o: PytanieDoModelu): Promise<OdpowiedzGe
   for (const [i, model] of modele().slice(0, 2).entries()) {
     const limit = i === 0 ? LIMIT_CZASU_MS : LIMIT_ZAPASOWEGO_MS
     const przerwij = AbortSignal.timeout(limit)
-    let res: Response
-    let dane: Odpowiedz
-    try {
-      res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${d.konto}/ai/v1/chat/completions`, {
+    const zapytaj = async (wymusKsztalt: boolean) => {
+      const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${d.konto}/ai/v1/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${d.token}` },
         body: JSON.stringify({
@@ -98,19 +87,30 @@ export async function zapytajCloudflare(o: PytanieDoModelu): Promise<OdpowiedzGe
           max_completion_tokens: MAKS_ODPOWIEDZI,
           // Oba modele domyślnie najpierw „myślą na głos”, a to zjada cały limit czasu.
           chat_template_kwargs: { enable_thinking: false },
+          ...(wymusKsztalt && { response_format: { type: 'json_schema', json_schema: { name: 'odpowiedz', schema: naJsonSchema(o.schemat) } } }),
         }),
         signal: przerwij,
       })
-      dane = (await res.json().catch(() => null)) as Odpowiedz
+      return { res, dane: (await res.json().catch(() => null)) as Odpowiedz }
+    }
+    let wynik: Awaited<ReturnType<typeof zapytaj>>
+    try {
+      wynik = await zapytaj(Boolean(o.schemat))
+      if (o.schemat && odrzuconyKsztalt(wynik.res.status, wynik.dane)) {
+        console.error(`[asystent] ${model}: serwer nie przyjął wymuszonego kształtu (${wynik.res.status})`)
+        wynik = await zapytaj(false)
+      }
     } catch {
       ostatni = new BladAsystenta('siec', przerwij.aborted ? `Cloudflare (${model}) nie odpowiedział w ${limit / 1000} s` : 'Nie udało się połączyć z Cloudflare')
       console.error('[asystent]', ostatni.message)
       continue
     }
+    const { res, dane } = wynik
     if (res.ok) {
       const tekst = trescOdpowiedzi(dane?.choices?.[0]?.message, Boolean(o.schemat))
-      if (tekst) return { tekst: bezDlugichMyslnikow(tekst), model }
-      ostatni = new BladAsystenta('format', `${model}: odpowiedź pusta albo nie w JSON (${ksztalt(dane)})`)
+      const zlePola = Boolean(tekst && o.schemat && o.sprawdz && !o.sprawdz(JSON.parse(tekst)))
+      if (tekst && !zlePola) return { tekst: bezDlugichMyslnikow(tekst), model }
+      ostatni = new BladAsystenta('format', `${model}: ${zlePola ? 'JSON z innymi polami, niż prosiliśmy' : 'odpowiedź pusta albo nie w JSON'} (${ksztalt(dane)})`)
       console.error('[asystent]', ostatni.message)
       continue
     }
