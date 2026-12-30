@@ -54,7 +54,26 @@ function samJson(tekst: string): string | null {
   }
 }
 
-type Odpowiedz = { choices?: { message?: { content?: string | null } }[]; errors?: { code?: number; message?: string }[] } | null
+type Wiadomosc = { content?: string | null; reasoning_content?: string | null; reasoning?: string | null }
+type Odpowiedz = { choices?: { finish_reason?: string; message?: Wiadomosc }[]; errors?: { code?: number; message?: string }[] } | null
+
+/**
+ * Przy wyłączonym myśleniu serwer potrafi odłożyć gotową odpowiedź do pola rozumowania.
+ * Bierzemy ją stamtąd tylko jako JSON, bo zwykły tekst mógłby być myśleniem na głos.
+ */
+function trescOdpowiedzi(w: Wiadomosc | undefined, jakoJson: boolean): string | null {
+  const surowy = w?.content?.trim() ?? ''
+  if (!jakoJson) return surowy || null
+  return samJson(surowy) ?? samJson(w?.reasoning_content ?? '') ?? samJson(w?.reasoning ?? '')
+}
+
+/** Do logu idzie sam kształt odpowiedzi - w treści mogą być dane z maili. */
+function ksztalt(dane: Odpowiedz): string {
+  const wybor = dane?.choices?.[0]
+  if (!wybor) return `pola: ${Object.keys(dane ?? {}).join(', ') || 'brak'}`
+  const pola = Object.entries(wybor.message ?? {}).map(([k, v]) => `${k}: ${typeof v === 'string' ? `${v.length} zn.` : v === null ? 'null' : typeof v}`)
+  return `koniec: ${wybor.finish_reason ?? '?'}, ${pola.join(', ')}`
+}
 
 export async function zapytajCloudflare(o: PytanieDoModelu): Promise<OdpowiedzGemini> {
   const d = dostep()
@@ -89,10 +108,10 @@ export async function zapytajCloudflare(o: PytanieDoModelu): Promise<OdpowiedzGe
       continue
     }
     if (res.ok) {
-      const surowy = dane?.choices?.[0]?.message?.content?.trim() ?? ''
-      const tekst = o.schemat ? samJson(surowy) : surowy
+      const tekst = trescOdpowiedzi(dane?.choices?.[0]?.message, Boolean(o.schemat))
       if (tekst) return { tekst: bezDlugichMyslnikow(tekst), model }
-      ostatni = new BladAsystenta('format', `${model}: odpowiedź pusta albo nie w JSON`)
+      ostatni = new BladAsystenta('format', `${model}: odpowiedź pusta albo nie w JSON (${ksztalt(dane)})`)
+      console.error('[asystent]', ostatni.message)
       continue
     }
     const blad = dane?.errors?.[0]
