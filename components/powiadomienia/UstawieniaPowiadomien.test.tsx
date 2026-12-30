@@ -8,7 +8,7 @@ import { UstawieniaPowiadomien } from './UstawieniaPowiadomien'
 
 const pobierz = vi.fn()
 const pokaz = (n: Partial<Parameters<typeof UstawieniaPowiadomien>[0]> = {}) =>
-  act(async () => { render(<UstawieniaPowiadomien ustawienia={{ mail: false, adres: '', alarm: true }} urzadzenia={[]} klucz="K" {...n} />) })
+  act(async () => { render(<UstawieniaPowiadomien ustawienia={{ mail: false, adres: '', alarm: true, pr: true }} urzadzenia={[]} klucz="K" {...n} />) })
 const klik = (nazwa: string | RegExp) => act(async () => { fireEvent.click(screen.getByRole('button', { name: nazwa })) })
 
 beforeEach(() => {
@@ -27,7 +27,7 @@ describe('UstawieniaPowiadomien', () => {
     fireEvent.change(screen.getByLabelText('Adres'), { target: { value: 'ktos@example.com' } })
     fireEvent.click(screen.getByRole('checkbox', { name: 'Wysyłaj codziennie rano' }))
     await klik('Zapisz')
-    expect(JSON.parse(pobierz.mock.calls[0][1].body)).toEqual({ mail: true, adres: 'ktos@example.com', alarm: true })
+    expect(JSON.parse(pobierz.mock.calls[0][1].body)).toEqual({ mail: true, adres: 'ktos@example.com', alarm: true, pr: true })
     expect(screen.getByRole('status')).toHaveTextContent('Mail będzie przychodził na ktos@example.com')
     expect(screen.getByRole('button', { name: 'Wyślij próbę' })).toBeEnabled()
   })
@@ -37,7 +37,7 @@ describe('UstawieniaPowiadomien', () => {
     await pokaz()
     fireEvent.change(screen.getByLabelText('Adres'), { target: { value: 'w-trakcie' } })
     await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /Alarm, gdy strona/ })) })
-    expect(JSON.parse(pobierz.mock.calls[0][1].body)).toEqual({ mail: false, adres: '', alarm: false })
+    expect(JSON.parse(pobierz.mock.calls[0][1].body)).toEqual({ mail: false, adres: '', alarm: false, pr: true })
     expect(screen.getByRole('checkbox', { name: /Alarm, gdy strona/ })).not.toBeChecked()
   })
 

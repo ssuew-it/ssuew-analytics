@@ -1,3 +1,5 @@
+import { krotkaNazwa } from '@/lib/status/uslugi'
+
 export type Testy = 'ok' | 'blad' | 'trwa' | null
 export type StanPr = 'szkic' | 'czeka' | 'poprawki' | 'zatwierdzony'
 
@@ -9,6 +11,18 @@ export interface PrIt {
   od: number
   stan: StanPr
   testy: Testy
+  /** Ostatni commit - po nim poznajemy, że opis PR jest nieaktualny. */
+  sha?: string
+  rozmiar?: { pliki: number; plus: number; minus: number }
+}
+
+/** Niedawno zamknięte - po nich tablica wie, co scalono, a panel, które gałęzie są zbędne. */
+export interface ZamknietyPr {
+  url: string
+  tytul: string
+  scalony: boolean
+  galaz: string
+  sha: string
 }
 
 export interface GalazIt {
@@ -20,6 +34,8 @@ export interface GalazIt {
   /** Commity, których nie ma na gałęzi głównej; `null` - GitHub nie umiał porównać. */
   wlasne: number | null
   maPr: boolean
+  /** Scalona metodą „squash”: commity są inne niż na głównej, choć zmiana już tam jest. */
+  scalona?: boolean
 }
 
 export interface KartaProjektu {
@@ -66,6 +82,7 @@ export interface RepoIt {
   /** Zbiorczy wynik kontroli GitHuba na gałęzi głównej: testy (gdzie są) i wdrożenie na Vercelu. */
   testy: Testy
   pr: PrIt[]
+  zamkniete?: ZamknietyPr[]
   galezie: GalazIt[]
   /** Gałęzi jest więcej, niż pobieramy. */
   uciete: boolean
@@ -95,43 +112,73 @@ export const ileDni = (od: number, teraz: number) => Math.max(0, Math.floor((ter
 const dni = (n: number) => (n === 1 ? '1 dzień' : `${n} dni`)
 
 /** Praca, która utknęła: ma własne commity, a nikt nie otworzył PR. */
-export const bezPr = (g: GalazIt) => !g.maPr && (g.wlasne ?? 0) > 0
+export const bezPr = (g: GalazIt) => !g.maPr && !g.scalona && (g.wlasne ?? 0) > 0
+
+/** Gałęzie, na których zapisują automaty - to nie jest praca do scalenia. */
+const TECHNICZNE = new Set(['pomiary', 'gh-pages'])
+
+/** Praca z tej gałęzi jest już na głównej, więc gałąź tylko zaśmieca listę. */
+export const doUsuniecia = (g: GalazIt) => !g.maPr && (g.wlasne === 0 || g.scalona === true)
 
 const KOLEJNOSC = { pilne: 0, dzis: 1, wkrotce: 2 }
 
-/** Co w repozytoriach czeka na reakcję. Zasila ekran IT i „Na dziś”. */
-export function sprawyIt(repozytoria: RepoIt[], teraz: number): SprawaIt[] {
+/** Jedna rzecz, która czeka w którymś systemie. Ekran pokazuje `projekt` logotypem i nazwą. */
+export interface PozycjaKolejki extends SprawaIt {
+  rodzaj: 'awaria' | 'testy' | 'pr' | 'galaz' | 'przeglad'
+  projekt: string
+  /** Sam tytuł, bez nazwy systemu. */
+  nazwa: string
+  /** Co trzeba zrobić. */
+  co: string
+  od: number
+  pr?: PrIt
+  /** Przekroczyło termin z zasad zespołu - dopiero wtedy trafia do „Na dziś” i maili. */
+  zalega: boolean
+}
+
+/** Wszystko, co czeka na człowieka. Świeży PR też, bo liczba bez niego na liście tylko myli. */
+export function kolejkaIt(repozytoria: RepoIt[], teraz: number): PozycjaKolejki[] {
   return repozytoria
     .flatMap((r) => {
-      const wynik: SprawaIt[] = []
+      const wynik: PozycjaKolejki[] = []
+      const system = krotkaNazwa(r.nazwa)
       for (const a of r.awarie) {
-        if (a.do === null) wynik.push({ id: `awaria:${r.nazwa}:${a.nr}`, pilnosc: 'pilne', tytul: `Nie działa: ${a.projekt}`, szczegol: 'strażnik sprawdza dalej i sam odwoła alarm', url: a.url })
+        if (a.do !== null) continue
+        wynik.push({ id: `awaria:${r.nazwa}:${a.nr}`, rodzaj: 'awaria', projekt: a.projekt, pilnosc: 'pilne', nazwa: 'Strona nie działa', co: 'strażnik sprawdza dalej i sam odwoła alarm', od: a.od, zalega: true, tytul: `Nie działa: ${krotkaNazwa(a.projekt)}`, szczegol: 'strażnik sprawdza dalej i sam odwoła alarm', url: a.url })
       }
       if (r.testy === 'blad') {
-        wynik.push({ id: `testy:${r.nazwa}:${r.zmiana}`, pilnosc: 'pilne', tytul: `${r.nazwa}: kontrole nie przechodzą na ${r.glowna}`, szczegol: 'napraw albo cofnij ostatnią zmianę', url: `${r.url}/commits/${r.glowna}` })
+        wynik.push({ id: `testy:${r.nazwa}:${r.zmiana}`, rodzaj: 'testy', projekt: r.nazwa, pilnosc: 'pilne', nazwa: `Kontrole nie przechodzą na ${r.glowna}`, co: 'napraw albo cofnij ostatnią zmianę', od: r.zmiana, zalega: true, tytul: `${system}: kontrole nie przechodzą na ${r.glowna}`, szczegol: 'napraw albo cofnij ostatnią zmianę', url: `${r.url}/commits/${r.glowna}` })
       }
       for (const p of r.pr) {
+        if (p.stan === 'szkic') continue
         const wiek = ileDni(p.od, teraz)
+        const [co, tytul, zalega, pilnosc] = p.stan === 'zatwierdzony'
+          ? ['do scalenia', `Scal PR w ${system}: ${p.tytul}`, true, 'dzis'] as const
+          : p.stan === 'czeka'
+            ? ['do sprawdzenia', `Sprawdź PR w ${system}: ${p.tytul}`, wiek >= DNI_NA_SPRAWDZENIE, 'dzis'] as const
+            : ['autor nanosi poprawki', `PR w ${system} czeka na poprawki: ${p.tytul}`, wiek >= DNI_BEZ_RUCHU, 'wkrotce'] as const
         // Stan w id: odhaczony PR wraca, gdy zmieni się to, co trzeba z nim zrobić.
-        const wspolne = { id: `pr:${r.nazwa}:${p.nr}:${p.stan}`, szczegol: `#${p.nr} · ${p.autor} · czeka ${dni(wiek)}`, url: p.url }
-        if (p.stan === 'zatwierdzony') wynik.push({ ...wspolne, pilnosc: 'dzis', tytul: `Scal PR w ${r.nazwa}: ${p.tytul}` })
-        else if (p.stan === 'czeka' && wiek >= DNI_NA_SPRAWDZENIE) wynik.push({ ...wspolne, pilnosc: 'dzis', tytul: `Sprawdź PR w ${r.nazwa}: ${p.tytul}` })
-        else if (p.stan === 'poprawki' && wiek >= DNI_BEZ_RUCHU) wynik.push({ ...wspolne, pilnosc: 'wkrotce', tytul: `PR w ${r.nazwa} czeka na poprawki: ${p.tytul}` })
+        wynik.push({ id: `pr:${r.nazwa}:${p.nr}:${p.stan}`, rodzaj: 'pr', projekt: r.nazwa, pilnosc, nazwa: p.tytul, co, od: p.od, pr: p, zalega, tytul, szczegol: `#${p.nr} · ${p.autor} · czeka ${dni(wiek)}`, url: p.url })
       }
       for (const g of r.galezie) {
         const wiek = ileDni(g.ostatni, teraz)
         if (!bezPr(g) || wiek < DNI_BEZ_RUCHU) continue
-        wynik.push({ id: `galaz:${r.nazwa}:${g.nazwa}:${g.ostatni}`, pilnosc: 'wkrotce', tytul: `Gałąź bez PR w ${r.nazwa}: ${g.nazwa}`, szczegol: `${g.autor} · ostatni commit ${dni(wiek)} temu`, url: g.url })
+        wynik.push({ id: `galaz:${r.nazwa}:${g.nazwa}:${g.ostatni}`, rodzaj: 'galaz', projekt: r.nazwa, pilnosc: 'wkrotce', nazwa: `Gałąź bez PR: ${g.nazwa}`, co: 'otwórz PR albo usuń gałąź', od: g.ostatni, zalega: true, tytul: `Gałąź bez PR w ${system}: ${g.nazwa}`, szczegol: `${g.autor} · ostatni commit ${dni(wiek)} temu`, url: g.url })
       }
       const przeglad = r.karta?.przeglad
-      const odPrzegladu = przeglad ? ileDni(Date.parse(`${przeglad}T12:00:00Z`), teraz) : 0
-      if (odPrzegladu >= DNI_DO_PRZEGLADU) {
-        wynik.push({ id: `przeglad:${r.nazwa}:${przeglad}`, pilnosc: 'wkrotce', tytul: `Przejrzyj projekt ${r.nazwa}`, szczegol: `opiekun: ${r.karta?.opiekun || 'brak'} · ostatnio ${dni(odPrzegladu)} temu`, url: r.url })
+      const kiedy = przeglad ? Date.parse(`${przeglad}T12:00:00Z`) : teraz
+      if (ileDni(kiedy, teraz) >= DNI_DO_PRZEGLADU) {
+        const szczegol = `opiekun: ${r.karta?.opiekun || 'brak'} · ostatnio ${dni(ileDni(kiedy, teraz))} temu`
+        wynik.push({ id: `przeglad:${r.nazwa}:${przeglad}`, rodzaj: 'przeglad', projekt: r.nazwa, pilnosc: 'wkrotce', nazwa: 'Czas na przegląd projektu', co: szczegol, od: kiedy, zalega: true, tytul: `Przejrzyj projekt ${system}`, szczegol, url: r.url })
       }
       return wynik
     })
-    .sort((a, b) => KOLEJNOSC[a.pilnosc] - KOLEJNOSC[b.pilnosc])
+    .sort((a, b) => KOLEJNOSC[a.pilnosc] - KOLEJNOSC[b.pilnosc] || a.od - b.od)
 }
+
+/** Zaległości do „Na dziś”, poniedziałkowej odprawy i maili - tam nie ma logotypu, więc nazwa systemu stoi w tytule. */
+export const sprawyIt = (repozytoria: RepoIt[], teraz: number): SprawaIt[] =>
+  kolejkaIt(repozytoria, teraz).filter((p) => p.zalega).map(({ id, pilnosc, tytul, szczegol, url }) => ({ id, pilnosc, tytul, szczegol, url }))
 
 /** Strażnik tytułuje zgłoszenia „Nie działa: nazwa-projektu”. */
 export const projektZTytulu = (tytul: string) => tytul.replace(/^Nie działa:\s*/, '')
@@ -154,14 +201,16 @@ export interface SuroweRepo {
     nodes: {
       number: number; title: string; url: string; createdAt: string; isDraft: boolean; reviewDecision: string | null
       author: { login: string } | null
+      headRefOid?: string; changedFiles?: number; additions?: number; deletions?: number
       commits: { nodes: { commit: Zbiorczy }[] }
     }[]
   }
+  zamkniete?: { nodes: { url: string; title: string; state: string; headRefName: string; headRefOid: string }[] }
   refs: {
     totalCount: number
     nodes: {
       name: string
-      target: { committedDate: string; author: AutorCommita }
+      target: { oid?: string; committedDate: string; author: AutorCommita }
       associatedPullRequests: { totalCount: number }
       compare: { behindBy: number } | null
     }[]
@@ -186,6 +235,7 @@ export function naRepozytoria(surowe: SuroweRepo[]): RepoIt[] {
   return surowe.filter((r) => !r.isArchived).map((r) => {
     const glowna = r.defaultBranchRef?.name ?? 'main'
     const refs = r.refs?.nodes ?? []
+    const zamkniete = (r.zamkniete?.nodes ?? []).map((p): ZamknietyPr => ({ url: p.url, tytul: p.title, scalony: p.state === 'MERGED', galaz: p.headRefName, sha: p.headRefOid }))
     return {
       nazwa: r.name,
       url: r.url,
@@ -197,14 +247,19 @@ export function naRepozytoria(surowe: SuroweRepo[]): RepoIt[] {
       pr: r.pullRequests.nodes.map((p) => ({
         nr: p.number, tytul: p.title, url: p.url, autor: p.author?.login ?? 'nieznany', od: Date.parse(p.createdAt),
         stan: stanPr(p.isDraft, p.reviewDecision), testy: testy(p.commits.nodes[0]?.commit),
+        ...(p.headRefOid && { sha: p.headRefOid }),
+        ...(p.changedFiles !== undefined && { rozmiar: { pliki: p.changedFiles, plus: p.additions ?? 0, minus: p.deletions ?? 0 } }),
       })),
-      galezie: refs.filter((g) => g.name !== glowna).map((g) => ({
+      zamkniete,
+      galezie: refs.filter((g) => g.name !== glowna && !TECHNICZNE.has(g.name)).map((g) => ({
         nazwa: g.name,
         url: adresGalezi(r.url, g.name),
         autor: autor(g.target.author),
         ostatni: Date.parse(g.target.committedDate),
         wlasne: g.compare?.behindBy ?? null,
         maPr: g.associatedPullRequests.totalCount > 0,
+        // Ten sam ostatni commit co w scalonym PR: od scalenia nikt nic nie dopisał.
+        ...(zamkniete.some((p) => p.scalony && p.galaz === g.name && p.sha === g.target.oid) && { scalona: true }),
       })),
       uciete: (r.refs?.totalCount ?? 0) > refs.length,
       naStart: (r.issues?.nodes ?? []).map((i) => ({ nr: i.number, tytul: i.title, url: i.url })),

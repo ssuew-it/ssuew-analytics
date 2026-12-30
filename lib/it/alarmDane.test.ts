@@ -18,7 +18,7 @@ const awaria = { projekt: 'adapciak', nr: 7, url: 'u', od: T - 60_000, do: null 
 beforeEach(() => {
   m.dok = { otwarte: [], ostatni: 6 }
   m.awarie.mockReset().mockResolvedValue([awaria])
-  m.ustawienia.mockReset().mockResolvedValue({ mail: false, adres: '', alarm: true })
+  m.ustawienia.mockReset().mockResolvedValue({ mail: false, adres: '', alarm: true, pr: true })
   m.wyslij.mockReset().mockResolvedValue({ wyslane: 1, nieudane: 0 })
 })
 
@@ -39,7 +39,7 @@ describe('sprawdzAlarm', () => {
     expect(await sprawdzAlarm(T + 60_000)).toBe('wyslane')
   })
   it('wyłączony alarm milczy i po włączeniu nie nadrabia', async () => {
-    m.ustawienia.mockResolvedValueOnce({ mail: false, adres: '', alarm: false })
+    m.ustawienia.mockResolvedValueOnce({ mail: false, adres: '', alarm: false, pr: true })
     expect(await sprawdzAlarm(T)).toBe('cisza')
     expect(await sprawdzAlarm(T + 60_000)).toBe('cisza')
     expect(m.wyslij).not.toHaveBeenCalled()

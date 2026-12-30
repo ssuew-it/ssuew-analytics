@@ -54,7 +54,7 @@ export function UstawieniaPowiadomien({ ustawienia, urzadzenia, klucz }: Props) 
   function zapiszMail(e: FormEvent) {
     e.preventDefault()
     void wykonaj(async () => {
-      const u = await klientNaDzis.ustawienia({ mail, adres, alarm: zapisane.alarm })
+      const u = await klientNaDzis.ustawienia({ mail, adres, alarm: zapisane.alarm, pr: zapisane.pr })
       setZapisane(u)
       setAdres(u.adres)
       return u.mail ? `Zapisane. Mail będzie przychodził na ${u.adres}.` : 'Zapisane. Poranny mail jest wyłączony.'
@@ -62,6 +62,10 @@ export function UstawieniaPowiadomien({ ustawienia, urzadzenia, klucz }: Props) 
   }
 
   // Zapisuje od razu i bierze zapisany mail, a nie to, co ktoś zaczął wpisywać wyżej.
+  const przelaczPr = (pr: boolean) => wykonaj(async () => {
+    setZapisane(await klientNaDzis.ustawienia({ ...zapisane, pr }))
+    return pr ? 'Powiadomienia o PR włączone.' : 'Powiadomienia o PR wyłączone.'
+  })
   const przelaczAlarm = (alarm: boolean) => wykonaj(async () => {
     setZapisane(await klientNaDzis.ustawienia({ ...zapisane, alarm }))
     return alarm ? 'Alarm o awariach włączony.' : 'Alarm o awariach wyłączony.'
@@ -136,6 +140,10 @@ export function UstawieniaPowiadomien({ ustawienia, urzadzenia, klucz }: Props) 
           Alarm, gdy strona Samorządu przestanie działać i gdy wróci
         </label>
         <p className="mt-1 text-[12.5px] leading-relaxed text-deck-muted">Strażnik sprawdza strony co 15 minut, także w nocy. O awarii samego D.E.C.K. alarm da znać dopiero, gdy D.E.C.K. wróci.</p>
+        <label className="mt-3 flex min-h-10 items-center gap-2.5 text-[13px]">
+          <input type="checkbox" checked={zapisane.pr} disabled={trwa} onChange={(e) => void przelaczPr(e.target.checked)} className="h-4 w-4 accent-deck-accent" />
+          Nowy PR do sprawdzenia, z nazwą systemu
+        </label>
 
         {mozna === 'dodaj-do-ekranu' && (
           <div className="mt-4 text-[13px] leading-relaxed">

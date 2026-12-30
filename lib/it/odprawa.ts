@@ -2,6 +2,7 @@ import { dzisWarszawa } from '@/lib/czas'
 import { escapujHtml } from '@/lib/dziennik/eksport'
 import { PREFIKS_TEMATU_IT } from '@/lib/nadzis/tresc'
 import type { Data } from '@/lib/planer/trwanie'
+import { krotkaNazwa } from '@/lib/status/uslugi'
 import { sprawyIt, type AwariaIt, type RepoIt, type SprawaIt } from './model'
 import { dziennikWdrozen, type WpisWdrozenia } from './wdrozenia'
 
@@ -42,8 +43,8 @@ export function tekstOdprawy(o: OdprawaIt, deck: string): string {
   const lista = (t: string, w: string[], puste?: string) => (w.length || puste ? `${t}\n${w.length ? w.map((x) => `- ${x}`).join('\n') : puste}` : '')
   return [
     lista('DO ZROBIENIA', o.sprawy.map((s) => `${s.tytul} (${s.szczegol})\n  ${adresSprawy(s, deck)}`), PUSTE.sprawy),
-    lista('AWARIE', o.awarie.map((a) => `${a.projekt}: ${trwanieAwarii(a)}`)),
-    lista('WDROŻONE', o.wdrozone.map((w) => `${w.repo}: ${w.tekst}`), PUSTE.wdrozone),
+    lista('AWARIE', o.awarie.map((a) => `${krotkaNazwa(a.projekt)}: ${trwanieAwarii(a)}`)),
+    lista('WDROŻONE', o.wdrozone.map((w) => `${krotkaNazwa(w.repo)}: ${w.tekst}`), PUSTE.wdrozone),
     'Kod i zadania: https://github.com/ssuew-it',
   ].filter(Boolean).join('\n\n')
 }
@@ -60,8 +61,8 @@ export function htmlOdprawy(o: OdprawaIt, deck: string): string {
     '<div style="max-width:560px;margin:0 auto;padding:20px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.45;color:#15202b">' +
     `<h1 style="margin:0;font-size:20px">Tydzień w Zespole IT</h1>` +
     sekcja('Do zrobienia', '#0b8f63', o.sprawy.map((s) => wiersz(s.tytul, s.szczegol, adresSprawy(s, deck))), PUSTE.sprawy) +
-    sekcja('Awarie', '#c0392b', o.awarie.map((a) => wiersz(a.projekt, trwanieAwarii(a), a.url))) +
-    sekcja('Wdrożone', '#6b7785', o.wdrozone.map((w) => wiersz(w.tekst, `${w.repo} · ${w.autor}`, w.url)), PUSTE.wdrozone) +
+    sekcja('Awarie', '#c0392b', o.awarie.map((a) => wiersz(krotkaNazwa(a.projekt), trwanieAwarii(a), a.url))) +
+    sekcja('Wdrożone', '#6b7785', o.wdrozone.map((w) => wiersz(w.tekst, `${krotkaNazwa(w.repo)} · ${w.autor}`, w.url)), PUSTE.wdrozone) +
     '<p style="margin:26px 0 0"><a href="https://github.com/ssuew-it" style="display:inline-block;background:#0b8f63;color:#ffffff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Otwórz GitHub</a></p>' +
     '</div></body></html>'
   )

@@ -1,5 +1,5 @@
 import { DOKUMENTACJA } from './dokumentacja'
-import { sprawyIt, type RepoIt } from './model'
+import { kolejkaIt, type RepoIt } from './model'
 import { narzedziaProjektu, type Narzedzie } from './uslugi'
 
 export type StanProjektu = 'awaria' | 'blad' | 'trwa' | 'ok' | 'brak'
@@ -26,7 +26,7 @@ export function konstelacja(repozytoria: RepoIt[], teraz: number): Planeta[] {
       nazwa: r.nazwa,
       opis: DOKUMENTACJA[r.nazwa]?.opis ?? '',
       stan: awarie.has(r.nazwa) ? ('awaria' as const) : (r.testy ?? ('brak' as const)),
-      sprawy: sprawyIt([{ ...r, awarie: [] }], teraz).length,
+      sprawy: kolejkaIt([{ ...r, awarie: [] }], teraz).length,
       opiekun: r.karta?.opiekun ?? '',
       narzedzia: narzedziaProjektu(r),
     }))

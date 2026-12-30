@@ -23,7 +23,7 @@ export async function czytajDostepy(): Promise<Dostep[]> {
 export const zapiszDostep = ({ id, ...d }: Dostep) => zespolItRef('dostepy').set({ [id]: d }, { merge: true })
 export const usunDostep = (id: string) => zespolItRef('dostepy').set({ [id]: FieldValue.delete() }, { merge: true })
 
-const naZadania = (dane: Record<string, unknown>): ZadanieIt[] =>
+export const naZadania = (dane: Record<string, unknown>): ZadanieIt[] =>
   Object.entries(dane).flatMap(([id, x]) => {
     const z = naZadanie(x)
     return z ? [{ id, ...z, zmiana: Number((x as { zmiana?: unknown }).zmiana) || 0 }] : []
