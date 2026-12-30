@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { RotateCcw, Send } from 'lucide-react'
 import { BladKlienta, klient } from '@/lib/asystent/klient'
 import { DLUGOSC_NOTATKI } from '@/lib/asystent/pamiec'
+import { NiepewneLiczby } from './NiepewneLiczby'
 import { TekstAsystenta } from './TekstAsystenta'
 
-type Wpis = { rola: 'ja' | 'deck'; tresc: string }
+type Wpis = { rola: 'ja' | 'deck'; tresc: string; niepewne?: string[] }
 
 export function CzatRozmowa({ poczatkowaId, onRozmowa }: {
   poczatkowaId: string | null
@@ -32,7 +33,7 @@ export function CzatRozmowa({ poczatkowaId, onRozmowa }: {
       .rozmowa(startowa)
       .then((r) => {
         if (!aktualny) return
-        setWiadomosci(r.wiadomosci.map(({ rola, tresc }) => ({ rola, tresc })))
+        setWiadomosci(r.wiadomosci.map(({ rola, tresc, niepewne }) => ({ rola, tresc, niepewne })))
         setBezOdpowiedzi(r.wiadomosci.at(-1)?.rola === 'ja')
       })
       .catch(() => {
@@ -73,7 +74,7 @@ export function CzatRozmowa({ poczatkowaId, onRozmowa }: {
     try {
       const r = await klient.zapytaj({ rozmowaId: id, pytanie: tresc, ponow })
       ustawId(r.rozmowaId)
-      setWiadomosci((w) => [...w, { rola: 'deck', tresc: r.odpowiedz }])
+      setWiadomosci((w) => [...w, { rola: 'deck', tresc: r.odpowiedz, niepewne: r.niepewne }])
       setPropozycja(r.propozycja)
     } catch (e) {
       const b = e instanceof BladKlienta ? e : new BladKlienta('Coś poszło nie tak - spróbuj ponownie.')
@@ -116,6 +117,7 @@ export function CzatRozmowa({ poczatkowaId, onRozmowa }: {
           ) : (
             <div key={i} className="max-w-[92%] rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-deck-text">
               <TekstAsystenta tekst={w.tresc} />
+              <NiepewneLiczby liczby={w.niepewne} />
             </div>
           ),
         )}

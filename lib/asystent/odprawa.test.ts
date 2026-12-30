@@ -31,6 +31,22 @@ describe('sprawdzOdprawe', () => {
     expect(o?.dzis).toHaveLength(4)
   })
 
+  it('następny krok jest częścią zagrożenia, a stara odprawa bez niego dalej się czyta', () => {
+    const o = sprawdzOdprawe({ ...DOBRA, zagrozenia: [{ ...DOBRA.zagrozenia[0], krok: ' Zadzwoń do koordynatora. ' }, DOBRA.zagrozenia[1]] })
+    expect(o?.zagrozenia.map((z) => z.krok)).toEqual([undefined, 'Zadzwoń do koordynatora.'])
+    expect(Object.keys(o!.zagrozenia[0])).not.toContain('krok')
+  })
+
+  it('wyrzuca puste meldunki „brak wydarzeń”, ale nie prawdziwe braki', () => {
+    const o = sprawdzOdprawe({ ...DOBRA, dzis: ['Brak wydarzeń zaplanowanych na dziś.', 'Brak kolizji w planerze.', 'Brak zadań w Orbicie.', 'Brak sali na Półmetek 07.01'] })
+    expect(o?.dzis).toEqual(['Brak sali na Półmetek 07.01'])
+  })
+
+  it('instrukcja mówi, czym są KPI, i każe korzystać z gotowego rankingu', () => {
+    expect(INSTRUKCJA_ODPRAWY).toContain('nie ocena ani satysfakcja')
+    expect(INSTRUKCJA_ODPRAWY).toContain('rankingKpi')
+  })
+
   it('rozumie wagę i obszar zapisane po polsku, z ogonkami i wielką literą', () => {
     const o = sprawdzOdprawe({ ...DOBRA, zagrozenia: [{ ...DOBRA.zagrozenia[0], obszar: 'Zespół', waga: 'Średnia' }] })
     expect(o?.zagrozenia[0]).toMatchObject({ obszar: 'zespol', waga: 'srednia' })

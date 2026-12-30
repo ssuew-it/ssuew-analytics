@@ -1,32 +1,20 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { ktoPyta } from '@/lib/auth/guard'
-import { biezacySemestr } from '@/lib/planer/semestry'
-import { dzisWarszawa } from '@/lib/czas'
+import { generujOdprawe } from '@/lib/asystent/dane'
 import { komunikatBledu } from '@/lib/asystent/gemini'
-import { daneProjektu, generujOdprawe, pobierzArkusz, pobierzObrazDziennika, pobierzObrazOrbity, pobierzObrazSkrzynki, pobierzPlaner, zbudujKontekst } from '@/lib/asystent/dane'
-import { tresciNotatek } from '@/lib/asystent/pamiecDane'
-import { statystykiStron } from '@/lib/strony/dane'
+import { obrazTeraz } from '@/lib/asystent/obraz'
+import { tylkoWlasciciel } from '@/lib/asystent/tylkoWlasciciel'
 
 export const runtime = 'nodejs'
-export const maxDuration = 60
+/** Mocny model z zapasem i jedną poprawką liczb. */
+export const maxDuration = 240
 
 /** „Odśwież” w panelu odprawy - nowa odprawa od razu. Tylko właściciel. */
 export async function POST(req: NextRequest) {
-  const kto = await ktoPyta(req)
-  if (!kto) return NextResponse.json({ error: 'Wymagane logowanie' }, { status: 401 })
-  if (kto.rola !== 'owner') return NextResponse.json({ error: 'Asystent jest tylko dla właściciela' }, { status: 403 })
-
+  const { kto, odmowa } = await tylkoWlasciciel(req)
+  if (odmowa) return odmowa
   const teraz = new Date()
-  const semestr = biezacySemestr(teraz)
   try {
-    const [a, p, notatki, strony, skrzynka, dziennik, orbita] = await Promise.all([
-      pobierzArkusz(), pobierzPlaner(semestr.id, kto.rola), tresciNotatek().catch(() => []), statystykiStron().catch(() => []),
-      pobierzObrazSkrzynki(teraz.getTime()),
-      pobierzObrazDziennika(dzisWarszawa(teraz)),
-      pobierzObrazOrbity(dzisWarszawa(teraz)),
-    ])
-    const k = zbudujKontekst(daneProjektu(a, p, { id: semestr.id, nazwa: semestr.nazwa }, notatki, strony, skrzynka, dziennik, orbita), dzisWarszawa(teraz))
-    return NextResponse.json(await generujOdprawe(k, teraz.getTime()))
+    return NextResponse.json(await generujOdprawe(await obrazTeraz(kto.rola, teraz), teraz.getTime()))
   } catch (e) {
     const { status, error } = komunikatBledu(e)
     return NextResponse.json({ error }, { status })

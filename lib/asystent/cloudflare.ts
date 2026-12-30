@@ -1,4 +1,4 @@
-import { BladAsystenta, bezDlugichMyslnikow, type OdpowiedzGemini, type PytanieDoModelu } from './gemini'
+import { BladAsystenta, bezDlugichMyslnikow, type OdpowiedzGemini, type PytanieDoModelu, type Wariant } from './gemini'
 import { samJson } from './json'
 
 /**
@@ -7,6 +7,8 @@ import { samJson } from './json'
  * dlatego idą tędy także wątki ze Skrzynki.
  */
 export const MODELE_CLOUDFLARE = ['@cf/google/gemma-4-26b-a4b-it', '@cf/zai-org/glm-4.7-flash']
+/** Większy, ale ok. 3 razy droższy w neuronach. Myślenia nie da się mu wyłączyć tym samym przełącznikiem. */
+export const MODEL_MOCNY = '@cf/openai/gpt-oss-120b'
 
 /**
  * Każdy model ma własny czas, żeby zawieszony pierwszy nie zabierał go zapasowemu.
@@ -14,7 +16,13 @@ export const MODELE_CLOUDFLARE = ['@cf/google/gemma-4-26b-a4b-it', '@cf/zai-org/
  */
 const LIMIT_CZASU_MS = 20_000
 const LIMIT_ZAPASOWEGO_MS = 12_000
+/** Mocny model pracuje w tle albo na wyraźną prośbę, na trasach z limitem 240 s. */
+const LIMIT_MOCNEGO_MS = 60_000
 const MAKS_ODPOWIEDZI = 3000
+/** U mocnego w tym limicie mieści się też myślenie. */
+const MAKS_MOCNEGO = 8000
+/** Dane mają wychodzić wiernie, a nie barwnie. */
+const TEMPERATURA = 0.3
 /** Kod Cloudflare: skończył się dzienny przydział konta, więc inny model nie pomoże. */
 const DZIENNY_LIMIT = 3036
 
@@ -25,9 +33,10 @@ function dostep(): { konto: string; token: string } | null {
 }
 export const cloudflarePodlaczony = () => dostep() !== null
 
-function modele(): string[] {
+function modele(wariant: Wariant, bezZapasu: boolean): string[] {
   const z = (process.env.CLOUDFLARE_MODEL ?? '').split(',').map((m) => m.trim()).filter(Boolean)
-  return z.length ? z : MODELE_CLOUDFLARE
+  const szybkie = z.length ? z : MODELE_CLOUDFLARE
+  return (wariant === 'mocny' ? [MODEL_MOCNY, ...szybkie] : szybkie).slice(0, bezZapasu ? 1 : 2)
 }
 
 /** Schematy w kodzie mają zapis Gemini („OBJECT”, `nullable`) - tu potrzebny zwykły JSON Schema. */
@@ -46,7 +55,7 @@ const zeSchematem = (instrukcja: string, schemat?: object) =>
   schemat ? `${instrukcja}\n\nOdpowiedz wyłącznie jednym obiektem JSON zgodnym z tym schematem, bez żadnego tekstu przed nim ani po nim:\n${JSON.stringify(naJsonSchema(schemat))}` : instrukcja
 
 type Wiadomosc = { content?: string | null; reasoning_content?: string | null; reasoning?: string | null }
-type Odpowiedz = { choices?: { finish_reason?: string; message?: Wiadomosc }[]; errors?: { code?: number; message?: string }[] } | null
+type Odpowiedz = { choices?: { finish_reason?: string; message?: Wiadomosc }[]; usage?: { prompt_tokens?: number; completion_tokens?: number }; errors?: { code?: number; message?: string }[] } | null
 
 /** Z pola rozumowania bierzemy tylko JSON, bo zwykły tekst mógłby być myśleniem na głos. */
 function trescOdpowiedzi(w: Wiadomosc | undefined, jakoJson: boolean): string | null {
@@ -74,8 +83,9 @@ export async function zapytajCloudflare(o: PytanieDoModelu): Promise<OdpowiedzGe
     ...o.wiadomosci.map((w) => ({ role: w.rola === 'model' ? 'assistant' : 'user', content: w.tekst })),
   ]
   let ostatni: BladAsystenta | null = null
-  for (const [i, model] of modele().slice(0, 2).entries()) {
-    const limit = i === 0 ? LIMIT_CZASU_MS : LIMIT_ZAPASOWEGO_MS
+  for (const [i, model] of modele(o.wariant ?? 'szybki', o.bezZapasu ?? false).entries()) {
+    const mocny = model === MODEL_MOCNY
+    const limit = mocny ? LIMIT_MOCNEGO_MS : i === 0 ? LIMIT_CZASU_MS : LIMIT_ZAPASOWEGO_MS
     const przerwij = AbortSignal.timeout(limit)
     const zapytaj = async (wymusKsztalt: boolean) => {
       const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${d.konto}/ai/v1/chat/completions`, {
@@ -84,9 +94,11 @@ export async function zapytajCloudflare(o: PytanieDoModelu): Promise<OdpowiedzGe
         body: JSON.stringify({
           model,
           messages,
-          max_completion_tokens: MAKS_ODPOWIEDZI,
-          // Oba modele domyślnie najpierw „myślą na głos”, a to zjada cały limit czasu.
-          chat_template_kwargs: { enable_thinking: false },
+          temperature: TEMPERATURA,
+          ...(mocny
+            ? { max_tokens: MAKS_MOCNEGO }
+            : // Oba szybkie modele domyślnie najpierw „myślą na głos”, a to zjada cały limit czasu.
+              { max_completion_tokens: MAKS_ODPOWIEDZI, chat_template_kwargs: { enable_thinking: false } }),
           ...(wymusKsztalt && { response_format: { type: 'json_schema', json_schema: { name: 'odpowiedz', schema: naJsonSchema(o.schemat) } } }),
         }),
         signal: przerwij,
@@ -109,7 +121,7 @@ export async function zapytajCloudflare(o: PytanieDoModelu): Promise<OdpowiedzGe
     if (res.ok) {
       const tekst = trescOdpowiedzi(dane?.choices?.[0]?.message, Boolean(o.schemat))
       const zlePola = Boolean(tekst && o.schemat && o.sprawdz && !o.sprawdz(JSON.parse(tekst)))
-      if (tekst && !zlePola) return { tekst: bezDlugichMyslnikow(tekst), model }
+      if (tekst && !zlePola) return { tekst: bezDlugichMyslnikow(tekst), model, ...(dane?.usage && { tokeny: { wejscie: dane.usage.prompt_tokens ?? 0, wyjscie: dane.usage.completion_tokens ?? 0 } }) }
       ostatni = new BladAsystenta('format', `${model}: ${zlePola ? 'JSON z innymi polami, niż prosiliśmy' : 'odpowiedź pusta albo nie w JSON'} (${ksztalt(dane)})`)
       console.error('[asystent]', ostatni.message)
       continue

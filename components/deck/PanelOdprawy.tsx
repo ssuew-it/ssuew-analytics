@@ -1,10 +1,11 @@
 'use client'
 import { Suspense, use, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { RefreshCw, ChevronDown } from 'lucide-react'
+import { ArrowRight, RefreshCw, ChevronDown } from 'lucide-react'
 import { ODNOSNIK_OBSZARU, type Obszar, type Odprawa, type Waga, type ZapisanaOdprawa } from '@/lib/asystent/odprawa'
 import { godzinaWarszawa } from '@/lib/czas'
 import type { Fakt } from '@/lib/asystent/fakty'
+import { NiepewneLiczby } from './NiepewneLiczby'
 import { ListaFaktow, SzkieletFaktow } from './PanelFaktow'
 
 const ETYKIETA_OBSZARU: Record<Obszar, string> = {
@@ -114,7 +115,14 @@ export function PanelOdprawy({ odprawa, fakty }: { odprawa: Promise<ZapisanaOdpr
               <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${rozwinieta ? 'rotate-180' : ''}`} />
             </span>
           </button>
-          {rozwinieta && <TrescOdprawy odprawa={biezaca.odprawa} />}
+          {rozwinieta && (
+            <>
+              <TrescOdprawy odprawa={biezaca.odprawa} niepewne={biezaca.niepewne} />
+              <Link href="/asystent/porownanie" className="mt-3 inline-flex min-h-9 items-center text-[11.5px] text-deck-muted underline-offset-4 transition hover:text-deck-accent hover:underline">
+                Porównaj modele asystenta
+              </Link>
+            </>
+          )}
         </>
       ) : (
         <>
@@ -146,11 +154,12 @@ function opisZagrozen(odprawa: Odprawa): string {
   return wysokie ? `${zagrozen(n)} · ${wysokie} wysokie` : zagrozen(n)
 }
 
-function TrescOdprawy({ odprawa }: { odprawa: Odprawa }) {
+export function TrescOdprawy({ odprawa, niepewne, waska = false }: { odprawa: Odprawa; niepewne?: string[]; waska?: boolean }) {
   return (
-    <div className="mt-3 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+    <div className={`mt-3 grid gap-4 ${waska ? '' : 'lg:grid-cols-[1.4fr_1fr]'}`}>
       <div>
         <p className="text-[13.5px] leading-relaxed text-deck-text">{odprawa.podsumowanie}</p>
+        <NiepewneLiczby liczby={niepewne} />
         {odprawa.zagrozenia.length > 0 && (
           <ul className="mt-3 space-y-2">
             {odprawa.zagrozenia.map((z) => (
@@ -165,6 +174,12 @@ function TrescOdprawy({ odprawa }: { odprawa: Odprawa }) {
                   </span>
                   <b className="mt-0.5 block text-[13px] font-semibold text-deck-text">{z.tytul}</b>
                   <span className="block text-[11.5px] leading-relaxed text-deck-muted">{z.uzasadnienie}</span>
+                  {z.krok && (
+                    <span className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-relaxed text-deck-text">
+                      <ArrowRight size={13} className="mt-[3px] shrink-0 text-deck-accent" aria-hidden="true" />
+                      <span><span className="sr-only">Następny krok: </span>{z.krok}</span>
+                    </span>
+                  )}
                 </Link>
               </li>
             ))}
@@ -173,7 +188,7 @@ function TrescOdprawy({ odprawa }: { odprawa: Odprawa }) {
       </div>
       {odprawa.dzis.length > 0 && (
         <div>
-          <div className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-deck-muted/70">dziś</div>
+          <div className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-deck-muted/70">najbliższe dni</div>
           <ul className="mt-2 space-y-1.5 text-[12.5px] text-deck-text">
             {odprawa.dzis.map((d) => (
               <li key={d} className="border-l border-deck-accent/40 pl-2.5">{d}</li>

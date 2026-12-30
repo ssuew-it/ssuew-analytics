@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BladAsystenta } from './gemini'
-import { MODELE_CLOUDFLARE } from './cloudflare'
+import { MODEL_MOCNY, MODELE_CLOUDFLARE } from './cloudflare'
 import { modelPodlaczony, zapytajModel } from './model'
 
 const KONTO = 'a'.repeat(32)
@@ -126,6 +126,26 @@ describe('zapytajModel', () => {
     kolejno([200, cf('{"answer":"ok"}')], [200, cf('{"odpowiedz":"ok"}')])
     const sprawdz = (x: unknown) => Boolean((x as { odpowiedz?: string }).odpowiedz)
     expect((await zapytajModel({ ...PYTANIE, schemat: SCHEMAT, sprawdz })).model).toBe(MODELE_CLOUDFLARE[1])
+  })
+
+  it('wariant mocny: większy model bez przełącznika myślenia, w zapasie szybki', async () => {
+    const f = kolejno([500, { errors: [{ message: 'x' }] }], [200, cf('ok')])
+    expect((await zapytajModel({ ...PYTANIE, wariant: 'mocny' })).model).toBe(MODELE_CLOUDFLARE[0])
+    expect(cialo(f).model).toBe(MODEL_MOCNY)
+    expect(cialo(f)).not.toHaveProperty('chat_template_kwargs')
+    expect(cialo(f).max_tokens).toBeGreaterThan(3000)
+  })
+
+  it('porównanie modeli nie sięga po zapas - inaczej porównałoby model sam ze sobą', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'klucz')
+    const f = kolejno([500, { errors: [{ message: 'x' }] }], [200, cf('ok')])
+    await expect(zapytajModel({ ...PYTANIE, wariant: 'mocny', bezZapasu: true })).rejects.toBeInstanceOf(BladAsystenta)
+    expect(f).toHaveBeenCalledTimes(1)
+  })
+
+  it('oddaje zużycie, żeby policzyć darmowy limit', async () => {
+    kolejno([200, { ...cf('ok'), usage: { prompt_tokens: 100, completion_tokens: 20 } }])
+    expect((await zapytajModel(PYTANIE)).tokeny).toEqual({ wejscie: 100, wyjscie: 20 })
   })
 
   it('zły token to brak dostępu, nie „przeciążony”', async () => {

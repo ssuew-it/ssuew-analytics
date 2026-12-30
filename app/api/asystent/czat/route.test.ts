@@ -75,6 +75,14 @@ describe('POST /api/asystent/czat', () => {
     expect(wiadomosci[0].tekst).toContain('"dniCzekania":5')
   })
 
+  it('liczba spoza danych: jedna poprawka, a gdy zostanie - ostrzeżenie w odpowiedzi i w zapisie', async () => {
+    zapytajGemini.mockResolvedValue(JSON_ODP({ odpowiedz: 'Spadek o 73%.', propozycjaNotatki: null }))
+    const res = await POST(zadanie({ pytanie: 'Co spada?' }))
+    expect(zapytajGemini).toHaveBeenCalledTimes(2)
+    expect((await res.json()).niepewne).toEqual(['73%'])
+    expect(zapiszRozmowe.mock.calls[1][0].wiadomosci[1]).toMatchObject({ rola: 'deck', niepewne: ['73%'] })
+  })
+
   it('kolejne pytanie dopisuje się do istniejącego wątku', async () => {
     czytajRozmowe.mockResolvedValue({
       id: 'w1', tytul: 'Stare', utworzono: 1, zmieniono: 2,

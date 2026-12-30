@@ -8,6 +8,8 @@ export interface WiadomoscRozmowy {
   rola: 'ja' | 'deck'
   tresc: string
   kiedy: number
+  /** Liczby z odpowiedzi, których nie było w danych. */
+  niepewne?: string[]
 }
 
 export interface Rozmowa {

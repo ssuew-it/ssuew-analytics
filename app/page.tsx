@@ -32,8 +32,8 @@ import { czytajCentrum } from '@/lib/centrum/dane'
 import type { Centrum } from '@/lib/centrum/model'
 import { pobierzNaDzis } from '@/lib/nadzis/zrodla'
 
-/** Zapas na odprawę generowaną w tle po wysłaniu strony (Gemini do 25 s). */
-export const maxDuration = 60
+/** Zapas na odprawę generowaną w tle po wysłaniu strony: mocny model, zapasowe i jedna poprawka liczb. */
+export const maxDuration = 240
 
 export default async function KokpitPage() {
   // Obie drogi wejścia. Sprawdzanie samego hasła odsyłało osoby na kodzie
