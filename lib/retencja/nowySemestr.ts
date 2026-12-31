@@ -35,10 +35,13 @@ export function nieoznaczeni(czlonkowie: Czlonek[], dzis: Data): { semestr: stri
   return { semestr, osoby: osoby.sort((a, b) => nr(b) - nr(a) || a.imie_nazwisko.localeCompare(b.imie_nazwisko, 'pl')) }
 }
 
-/** Zostający dostają znak w bieżącym semestrze, pozostali status alumna. */
+/** Nie ma za sobą żadnego semestru po rekrutacji - jeśli teraz nie zostaje, to odpadł od razu. */
+export const wOkresieProbnym = (c: Czlonek) => !c.aktywnosc.some((x) => x > 0)
+
+/** Zostający dostają znak w bieżącym semestrze, pozostali status alumna albo „odpadł/a od razu”. */
 export function zmianySemestru(osoby: Czlonek[], zostaja: Set<string>, dzis: Data): ZmianaOsoby[] {
   return osoby.flatMap((c): ZmianaOsoby[] => {
-    if (!zostaja.has(c.id)) return [{ id: c.id, status: 'alumn' }]
+    if (!zostaja.has(c.id)) return [{ id: c.id, status: wOkresieProbnym(c) ? 'nieaktywny' : 'alumn' }]
     const k = kolumna(c.kohorta_edycja, dzis)
     const znak = ZNAK[c.status]
     if (!k || !znak) return []

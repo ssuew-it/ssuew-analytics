@@ -350,13 +350,27 @@ export interface FunnelStage {
   pct: number
 }
 
+const ETAPY_LEJKA = 4
+
+export const nazwyEtapow = (prog: number) => ['Zgłoszenia', 'Przyjęci', 'Zostali po okresie próbnym', `Utrzymani po ${prog} sem.`]
+
+/** Ile etapów lejka da się już policzyć: bez kohorty dwa, a przed upływem progu trzy. */
+export function etapyZnane(k: Kohorta | undefined, prog: number): number {
+  if (!k) return 2
+  return k.survival && k.survival.length <= prog ? 3 : ETAPY_LEJKA
+}
+
+/** Zwraca tylko etapy, które da się policzyć - zero udawałoby, że wszyscy odeszli. */
 export function buildFunnel(
   rekr: Rekrutacja[],
   koh: Kohorta[],
   opts: { edycja?: string; threshold: number },
 ): FunnelStage[] {
   const kohByEd = new Map(koh.map((k) => [k.edycja, k]))
-  const rows = opts.edycja ? rekr.filter((r) => r.edycja === opts.edycja) : rekr
+  // Zbiorczo tylko edycje, o których już wiadomo, ilu zostało. Świeża edycja
+  // dokładałaby zgłoszenia bez utrzymanych i wyglądała na samych odpadłych.
+  const znane = rekr.filter((r) => etapyZnane(kohByEd.get(r.edycja), opts.threshold) === ETAPY_LEJKA)
+  const rows = opts.edycja ? rekr.filter((r) => r.edycja === opts.edycja) : znane.length ? znane : rekr
 
   let zgloszenia = 0
   let przyjeci = 0
@@ -368,16 +382,13 @@ export function buildFunnel(
     const k = kohByEd.get(r.edycja)
     if (k) {
       aktywni += k.n_czlonkow
-      utrzymani += Math.round(k.n_czlonkow * retentionFraction(k.avg_retention_sem, opts.threshold))
+      utrzymani += Math.round(k.n_czlonkow * (k.survival ? (k.survival[opts.threshold] ?? 0) / 100 : retentionFraction(k.avg_retention_sem, opts.threshold)))
     }
   }
 
-  const raw = [
-    { stage: 'Zgłoszenia', count: zgloszenia },
-    { stage: 'Przyjęci', count: przyjeci },
-    { stage: 'Aktywni', count: aktywni },
-    { stage: `Utrzymani po ${opts.threshold} sem.`, count: utrzymani },
-  ]
+  const ile = Math.min(ETAPY_LEJKA, ...rows.map((r) => etapyZnane(kohByEd.get(r.edycja), opts.threshold)))
+  const liczby = [zgloszenia, przyjeci, aktywni, utrzymani]
+  const raw = nazwyEtapow(opts.threshold).slice(0, ile).map((stage, i) => ({ stage, count: liczby[i] }))
   return raw.map((s) => ({
     ...s,
     pct: zgloszenia > 0 ? Math.round((s.count / zgloszenia) * 1000) / 10 : 0,

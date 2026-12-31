@@ -12,8 +12,11 @@ const W_TOKU_OD = 0.2
 
 const AKTYWNY = 1
 
-/** Nie przeszli okresu próbnego albo zrezygnowali od razu po przyjęciu. */
-export const odpadlOdRazu = (c: Czlonek) => c.status === 'nieaktywny' && !c.aktywnosc.some((x) => x > 0)
+/**
+ * Nie przeszli okresu próbnego albo zrezygnowali od razu po przyjęciu. Decyduje
+ * sam status, tak samo w każdej edycji: są osobno i nie liczą się do średniej.
+ */
+export const odpadlOdRazu = (c: Czlonek) => c.status === 'nieaktywny'
 
 /**
  * Ile semestrów ktoś był aktywny. Siatka zaczyna się semestr po rekrutacji,
@@ -21,14 +24,31 @@ export const odpadlOdRazu = (c: Czlonek) => c.status === 'nieaktywny' && !c.akty
  */
 export const semestryOsoby = (c: Czlonek) => (odpadlOdRazu(c) ? 0 : 1 + c.aktywnosc.filter((x) => x === AKTYWNY).length)
 
+/**
+ * Ile semestrów po rekrutacji da się już policzyć. Bieżący dopiero wtedy, gdy
+ * wszyscy działający mają w nim znak - inaczej początek semestru wyglądałby jak
+ * odejście całej edycji. Zero znaczy, że trwa okres próbny.
+ */
+export function policzoneSemestry(osoby: Czlonek[], sezon: Sezon, rok: number, dzis: Data): number {
+  // Kolumny siatki sięgają semestr naprzód - tego jeszcze nie było.
+  const minelo = semestrySiatki(sezon, rok, dzis, 0).length - 1
+  const czeka = osoby.some((c) => (c.status === 'aktywny' || c.status === 'wspierający') && !c.aktywnosc[minelo - 1])
+  return Math.max(0, czeka ? minelo - 1 : minelo)
+}
+
+/** Przyjęci, o których jeszcze nie wiadomo, ilu zostanie: rekrutacja sprzed najwyżej semestru, bez policzonej kohorty. */
+export function swiezeEdycje(rekrutacje: Rekrutacja[], kohorty: Kohorta[], dzis: Data): Rekrutacja[] {
+  const policzone = new Set(kohorty.map((k) => k.edycja))
+  return rekrutacje.filter((r) => !policzone.has(r.edycja) && semestrySiatki(r.sezon, r.rok, dzis, 0).length <= 2)
+}
+
 export type WynikKohorty = Required<Pick<Kohorta, 'n_czlonkow' | 'odpadli' | 'spozaListy' | 'avg_retention_sem' | 'max_retention_sem' | 'in_progress' | 'survival'>>
 
 /** Retencja jednej rekrutacji policzona z listy osób; `null`, gdy nikt nie został. */
 export function policzKohorte(osoby: Czlonek[], sezon: Sezon, rok: number, dzis: Data, przyjeci?: number): WynikKohorty | null {
   const zostali = osoby.filter((c) => !odpadlOdRazu(c))
   if (!zostali.length) return null
-  // Kolumny siatki sięgają semestr naprzód - tego jeszcze nie było.
-  const minelo = semestrySiatki(sezon, rok, dzis, 0).length - 1
+  const minelo = policzoneSemestry(osoby, sezon, rok, dzis)
   const semestry = zostali.map(semestryOsoby)
   const spozaListy = Math.max(0, (przyjeci ?? 0) - osoby.length)
   const aktywni = zostali.filter((c) => c.status === 'aktywny').length
@@ -63,6 +83,8 @@ export function kohortyZLudzi(kohorty: Kohorta[], czlonkowie: Czlonek[], rekruta
     const e = rozbierz(edycja)
     const przyjeci = rekrutacje.find((r) => r.edycja === edycja)?.przyjeci
     if (!e || (przyjeci && lista.length < MIN_POKRYCIE * przyjeci)) continue
+    // W okresie próbnym nie wiadomo, kto odpadnie: „0% odpadło” byłoby nieprawdą.
+    if (!policzoneSemestry(lista, e.sezon, e.rok, dzis)) continue
     const wynik = policzKohorte(lista, e.sezon, e.rok, dzis, przyjeci)
     const wiersz = kohorty.find((k) => k.edycja === edycja)
     if (wynik) policzone.set(edycja, { id: wiersz?.id ?? `ludzie-${edycja}`, created_at: wiersz?.created_at ?? '', edycja, ...e, ...wynik, zLudzi: true })

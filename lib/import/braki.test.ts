@@ -32,6 +32,10 @@ describe('zbierzBraki', () => {
     expect(zbierzBraki({ ...PUSTY, projekty }, DZIS).find((g) => g.id === 'projekty')!.braki[0].pola.map((x) => x.pole)).toEqual(['budzet_wydany', 'uczestnicy'])
   })
   it('rekrutacja bez kohorty', () => {
-    expect(tytuly({ rekrutacje: [r("J'26", 'jesien', 2026)] as never }, 'kohorty')).toEqual(["Retencja J'26"])
+    expect(tytuly({ rekrutacje: [r("J'25", 'jesien', 2025)] as never }, 'kohorty')).toEqual(["Retencja J'25"])
+  })
+  it('nie pyta o retencję edycji z listą osób ani takiej, która jest w okresie próbnym', () => {
+    const stan = { rekrutacje: [r("J'25", 'jesien', 2025), r("J'26", 'jesien', 2026)], czlonkowie: [{ kohorta_edycja: "J'25" }] } as never
+    expect(tytuly(stan, 'kohorty')).toEqual([])
   })
 })

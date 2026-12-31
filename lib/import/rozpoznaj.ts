@@ -286,7 +286,9 @@ function zNaglowkiem(
     if (!imie || naLiczbe(imie) !== null || POMOCNICZE.test(norm(imie))) return 'to nie osoba'
     const e = naEdycje(p.edycja ?? '') ?? naEdycje(o.edycja)
     const semestry = l('semestry') ?? l('zakonczyl_po')
-    const status = STATUSY.find((s) => norm(s) === norm(p.status ?? '')) ?? (l('zakonczyl_po') !== null ? 'nieaktywny' : null)
+    const podany = STATUSY.find((s) => norm(s) === norm(p.status ?? '')) ?? (l('zakonczyl_po') !== null ? 'nieaktywny' : null)
+    // „nieaktywny” znaczy u nas „odpadł od razu”. Kto ma za sobą semestry, jest alumnem.
+    const status = podany === 'nieaktywny' && semestry ? 'alumn' : podany
     const pola = bezPustych({ kohorta_edycja: e?.edycja, imie_nazwisko: imie, status, aktywnosc: semestry === null ? null : Array<number>(Math.min(20, Math.max(0, Math.round(semestry)))).fill(1) })
     return { wiersze: [{ zbior: 'czlonkowie', pola, ...(e ? {} : { blad: 'wybierz edycję, z której są te osoby' }) }], bezEdycji: !naEdycje(p.edycja ?? '') }
   }

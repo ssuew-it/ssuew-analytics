@@ -10,10 +10,12 @@ import { chartTheme, axisTick, tooltipStyle, liczbaPl } from '@/lib/chartTheme'
 import { BentoCard } from '@/components/ui/BentoCard'
 import { ModuleSkeleton } from '@/components/ui/ModuleSkeleton'
 import { formatNumber } from '@/lib/format'
+import { dzisWarszawa } from '@/lib/czas'
+import { swiezeEdycje } from '@/lib/retencja/zLudzi'
 import { linkWpisu } from '@/lib/wpis'
 
 export default function RetencjaClient() {
-  const { kohorty, loading } = useAnalyticsData()
+  const { rekrutacje, kohorty, loading } = useAnalyticsData()
   const { filters } = useFilters()
   const { rola } = useAuth()
 
@@ -23,7 +25,8 @@ export default function RetencjaClient() {
   const editable = rola === 'owner'
   const sortedKoh = [...koh].sort((a, b) => a.rok - b.rok || (a.sezon === 'wiosna' ? -1 : 1))
   const reg = analyzeRetention(koh)
-
+  // Świeża edycja nie znika bez słowa: przyjęci są, ale nie wiadomo jeszcze, kto zostanie.
+  const probne = swiezeEdycje(applyFilters(rekrutacje, filters), koh, dzisWarszawa(new Date()))
 
   // Krzywa per kohorta: realny pomiar (survival) gdy jest, inaczej aproksymacja.
   const pct = (k: typeof koh[number], s: number): number | null => {
@@ -89,6 +92,11 @@ export default function RetencjaClient() {
           </tbody>
         </table>
         </div>
+        {probne.map((probna) => (
+          <p key={probna.edycja} className="mt-3 text-[11px] text-deck-muted">
+            <span className="text-deck-warn">{probna.edycja}: trwa okres próbny</span> ({probna.przyjeci} przyjętych). Pojawi się w tabeli, gdy w module Członkowie oznaczysz, kto został w następnym semestrze.
+          </p>
+        ))}
       </BentoCard>
 
       <div className={`text-[11px] border rounded-md px-2 py-1 inline-block ${allMeasured ? 'text-deck-accent border-deck-accent/40' : 'text-deck-warn border-deck-warn/40'}`}>

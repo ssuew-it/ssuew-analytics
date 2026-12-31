@@ -4,7 +4,7 @@ import { useCzlonkowie } from '@/lib/useCzlonkowie'
 import { useAnalyticsData } from '@/lib/useAnalyticsData'
 import { useAuth } from '@/lib/auth/useAuth'
 import { memberStatusCounts } from '@/lib/stats'
-import { odpadlOdRazu, policzKohorte, semestryOsoby } from '@/lib/retencja/zLudzi'
+import { odpadlOdRazu, policzKohorte, policzoneSemestry, semestryOsoby } from '@/lib/retencja/zLudzi'
 import { formatNumber } from '@/lib/format'
 import { semestrySiatki } from '@/lib/semestrySiatki'
 import { dzisWarszawa } from '@/lib/czas'
@@ -22,6 +22,8 @@ const STATUS_COLOR: Record<CzlonekStatus, string> = {
   zawieszone: '#d9b06a',
   nieaktywny: '#7D8590',
 }
+/** W arkuszu zostaje „nieaktywny”, ale na ekranie mówimy wprost, co to znaczy. */
+const NAZWA_STATUSU: Partial<Record<CzlonekStatus, string>> = { nieaktywny: 'odpadł/a od razu' }
 const CELL_COLOR = ['#21262D', '#2EE6A6', '#8B7CF6']
 
 export default function CzlonkowieClient() {
@@ -68,6 +70,7 @@ export default function CzlonkowieClient() {
   const canAdd = rola === 'owner' && !blad
   const counts = memberStatusCounts(rows)
   const wynik = cohort ? policzKohorte(rows, cohort.sezon, cohort.rok, dzisWarszawa(new Date())) : null
+  const probny = Boolean(cohort && rows.length && !policzoneSemestry(rows, cohort.sezon, cohort.rok, dzisWarszawa(new Date())))
   const survival = wynik?.survival ?? [100]
   const odpadli = rows.filter(odpadlOdRazu).length + (kohorty.find((k) => k.edycja === edycja)?.spozaListy ?? 0)
   const sparkWidth = 200
@@ -144,11 +147,14 @@ export default function CzlonkowieClient() {
           <span style={{ color: STATUS_COLOR.alumn }}>alumni: <b>{counts.alumn}</b></span>
           <span style={{ color: STATUS_COLOR.zawieszone }}>zawieszone: <b>{counts.zawieszone}</b></span>
           <span style={{ color: STATUS_COLOR.nieaktywny }} title="nie przeszli okresu próbnego albo zrezygnowali od razu - nie liczą się do średniej">odpadli od razu: <b>{odpadli}</b></span>
-          {wynik && <span className="text-deck-text">średnio aktywni przez <b>{formatNumber(wynik.avg_retention_sem, 2)}</b> sem.</span>}
+          {probny ? <span className="text-deck-warn">trwa okres próbny - retencja policzy się, gdy oznaczysz, kto został</span> : wynik && <span className="text-deck-text">średnio aktywni przez <b>{formatNumber(wynik.avg_retention_sem, 2)}</b> sem.</span>}
           <svg viewBox="0 0 200 34" className="ml-auto" style={{ width: 160, height: 34 }}>
             <polyline points={sparkPoints} fill="none" stroke="#2EE6A6" strokeWidth={2} />
           </svg>
         </div>
+        <p className="mt-3 text-[11px] text-deck-muted">
+          Kto nie przeszedł okresu próbnego albo zrezygnował od razu, ma status „odpadł/a od razu”. Tak samo w każdej edycji: tych osób nie usuwamy, pokazujemy je osobno, a średnia i krzywe retencji dotyczą tych, którzy zostali.
+        </p>
       </BentoCard>
 
       <BentoCard title={`Siatka aktywności - kohorta ${edycja}`} sub="klik komórki: pusty -> aktywny -> wspierający" span={4}>
@@ -175,7 +181,7 @@ export default function CzlonkowieClient() {
                           <button
                             type="button"
                             onClick={() => cycleCell(member, columnIndex)}
-                            disabled={!editable}
+                            disabled={!editable || odpadlOdRazu(member)}
                             aria-label={`Aktywność ${member.imie_nazwisko}, semestr ${cols[columnIndex].label}`}
                             className="inline-block w-4 h-4 rounded-sm disabled:cursor-default"
                             style={{ background: CELL_COLOR[state] }}
@@ -192,7 +198,7 @@ export default function CzlonkowieClient() {
                         className="bg-deck-bg border border-deck-border rounded-md px-1.5 py-0.5 text-[11px]"
                         style={{ color: STATUS_COLOR[member.status] }}
                       >
-                        {STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
+                        {STATUSES.map((status) => <option key={status} value={status}>{NAZWA_STATUSU[status] ?? status}</option>)}
                       </select>
                     </td>
                   </tr>
@@ -227,7 +233,7 @@ export default function CzlonkowieClient() {
         <div className="flex gap-3 mt-3 text-[9px] text-deck-muted">
           <span><span className="inline-block w-2.5 h-2.5 rounded-sm align-middle" style={{ background: '#2EE6A6' }} /> aktywny</span>
           <span><span className="inline-block w-2.5 h-2.5 rounded-sm align-middle" style={{ background: '#8B7CF6' }} /> wspierający</span>
-          <span><span className="inline-block w-2.5 h-2.5 rounded-sm align-middle" style={{ background: '#21262D' }} /> nieaktywny</span>
+          <span><span className="inline-block w-2.5 h-2.5 rounded-sm align-middle" style={{ background: '#21262D' }} /> bez oznaczenia</span>
         </div>
       </BentoCard>
     </div>
