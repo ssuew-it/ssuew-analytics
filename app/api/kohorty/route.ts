@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { gasList, gasWrite, GasError, odswiezAnalytics } from '@/lib/gas/client'
 import { ktoPyta } from '@/lib/auth/guard'
+import { dzisWarszawa } from '@/lib/czas'
+import { kohortyZLudzi } from '@/lib/retencja/zLudzi'
 
 function blad(e: unknown) {
   return NextResponse.json({ error: (e as Error).message }, { status: e instanceof GasError ? e.kod : 500 })
@@ -10,7 +12,12 @@ export async function GET(req: NextRequest) {
   // Proxy wpuszcza każdego z ciasteczkiem, także wygasłym - tu sprawdzamy token.
   if (!(await ktoPyta(req))) return NextResponse.json({ error: 'Wymagane logowanie' }, { status: 401 })
   try {
-    return NextResponse.json(await gasList('kohorty'))
+    // Bez listy osób albo rekrutacji zostają liczby wpisane - to lepsze niż błąd.
+    const awaria = (e: unknown) => { console.error('[kohorty]', e); return [] }
+    const [kohorty, czlonkowie, rekrutacje] = await Promise.all([
+      gasList('kohorty'), gasList('czlonkowie').catch(awaria), gasList('rekrutacje').catch(awaria),
+    ])
+    return NextResponse.json(kohortyZLudzi(kohorty, czlonkowie, rekrutacje, dzisWarszawa(new Date())))
   } catch (e) {
     return blad(e)
   }

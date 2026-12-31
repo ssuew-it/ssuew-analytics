@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { kolejneSemestry, memberStatusCounts, survivalFromMembers } from '@/lib/stats'
+import { kolejneSemestry, memberStatusCounts } from '@/lib/stats'
 import type { Czlonek } from '@/types'
 
 function cz(id: string, status: Czlonek['status'], aktywnosc: number[]): Czlonek {
@@ -22,16 +22,5 @@ describe('memberStatusCounts', () => {
     expect(c.aktywny).toBe(2)
     expect(c.alumn).toBe(1)
     expect(c.zawieszone).toBe(0)
-  })
-})
-
-describe('survivalFromMembers', () => {
-  it('liczy % aktywnych per semestr (z wiodącym 100)', () => {
-    const m = [cz('1', 'aktywny', [1, 1, 0]), cz('2', 'aktywny', [1, 0, 0]), cz('3', 'nieaktywny', [0, 0, 0]), cz('4', 'aktywny', [2, 1, 0])]
-    // sem0: 3/4 aktywni=75, sem1: 2/4=50, sem2: 0/4=0
-    expect(survivalFromMembers(m)).toEqual([100, 75, 50, 0])
-  })
-  it('puste → [100]', () => {
-    expect(survivalFromMembers([])).toEqual([100])
   })
 })

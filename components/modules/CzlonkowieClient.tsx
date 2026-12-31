@@ -3,7 +3,9 @@ import { useMemo, useState } from 'react'
 import { useCzlonkowie } from '@/lib/useCzlonkowie'
 import { useAnalyticsData } from '@/lib/useAnalyticsData'
 import { useAuth } from '@/lib/auth/useAuth'
-import { memberStatusCounts, survivalFromMembers } from '@/lib/stats'
+import { memberStatusCounts } from '@/lib/stats'
+import { odpadlOdRazu, policzKohorte, semestryOsoby } from '@/lib/retencja/zLudzi'
+import { formatNumber } from '@/lib/format'
 import { semestrySiatki } from '@/lib/semestrySiatki'
 import { dzisWarszawa } from '@/lib/czas'
 import type { Czlonek, CzlonekStatus } from '@/types'
@@ -22,15 +24,17 @@ const CELL_COLOR = ['#21262D', '#2EE6A6', '#8B7CF6']
 
 export default function CzlonkowieClient() {
   const { czlonkowie, loading, usingDemo, blad, updateCzlonek, addCzlonek } = useCzlonkowie()
-  const { kohorty } = useAnalyticsData()
+  const { kohorty, rekrutacje } = useAnalyticsData()
   const [wybranaEdycja, setEdycja] = useState('')
   const [rows, setRows] = useState<Czlonek[]>([])
   const [newName, setNewName] = useState('')
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
 
   const cohortList = useMemo(
-    () => kohorty.map((k) => ({ edycja: k.edycja, sezon: k.sezon, rok: k.rok })),
-    [kohorty],
+    // Także rekrutacje bez policzonej retencji - inaczej nowej edycji nie dałoby się zacząć wpisywać.
+    () => [...new Map([...rekrutacje, ...kohorty].map((k) => [k.edycja, { edycja: k.edycja, sezon: k.sezon, rok: k.rok }])).values()]
+      .sort((a, b) => b.rok - a.rok || (a.sezon === b.sezon ? 0 : a.sezon === 'jesien' ? -1 : 1)),
+    [kohorty, rekrutacje],
   )
   // Domyślnie najnowsza kohorta, która ma kogoś w siatce - pierwsza z listy
   // (J'22) bywała pusta i wejście kończyło się samymi zerami.
@@ -61,10 +65,9 @@ export default function CzlonkowieClient() {
   // Bez wczytanej listy nie widać, kto już w niej jest - łatwo o duplikat.
   const canAdd = rola === 'owner' && !blad
   const counts = memberStatusCounts(rows)
-  const survival = survivalFromMembers(rows)
-  const avgSigma = rows.length
-    ? rows.reduce((sum, member) => sum + member.aktywnosc.filter((value) => value > 0).length, 0) / rows.length
-    : 0
+  const wynik = cohort ? policzKohorte(rows, cohort.sezon, cohort.rok, dzisWarszawa(new Date())) : null
+  const survival = wynik?.survival ?? [100]
+  const odpadli = rows.filter(odpadlOdRazu).length + (kohorty.find((k) => k.edycja === edycja)?.spozaListy ?? 0)
   const sparkWidth = 200
   const sparkPoints = survival
     .map((value, index) => `${(index / Math.max(1, survival.length - 1)) * sparkWidth},${34 - (value / 100) * 32}`)
@@ -136,8 +139,8 @@ export default function CzlonkowieClient() {
           <span style={{ color: STATUS_COLOR.wspierający }}>wspierający: <b>{counts.wspierający}</b></span>
           <span style={{ color: STATUS_COLOR.alumn }}>alumni: <b>{counts.alumn}</b></span>
           <span style={{ color: STATUS_COLOR.zawieszone }}>zawieszone: <b>{counts.zawieszone}</b></span>
-          <span style={{ color: STATUS_COLOR.nieaktywny }}>nieaktywni: <b>{counts.nieaktywny}</b></span>
-          <span className="text-deck-text">avg Σ: <b>{avgSigma.toFixed(2).replace('.', ',')}</b> sem</span>
+          <span style={{ color: STATUS_COLOR.nieaktywny }} title="nie przeszli okresu próbnego albo zrezygnowali od razu - nie liczą się do średniej">odpadli od razu: <b>{odpadli}</b></span>
+          {wynik && <span className="text-deck-text">średnio aktywni przez <b>{formatNumber(wynik.avg_retention_sem, 2)}</b> sem.</span>}
           <svg viewBox="0 0 200 34" className="ml-auto" style={{ width: 160, height: 34 }}>
             <polyline points={sparkPoints} fill="none" stroke="#2EE6A6" strokeWidth={2} />
           </svg>
@@ -151,13 +154,13 @@ export default function CzlonkowieClient() {
               <tr className="text-deck-muted text-left">
                 <th className="p-1 font-medium">Imię i nazwisko</th>
                 {cols.map((col) => <th key={col.label} className="p-1 text-center">{col.label}</th>)}
-                <th className="p-1 text-center">Σ</th>
+                <th className="p-1 text-center" title="semestry jako aktywny członek, razem z semestrem rekrutacji">Sem.</th>
                 <th className="p-1">status</th>
               </tr>
             </thead>
             <tbody className="text-deck-text">
               {rows.map((member) => {
-                const sigma = member.aktywnosc.filter((value) => value > 0).length
+                const sigma = semestryOsoby(member)
                 return (
                   <tr key={member.id} className="border-t border-deck-border">
                     <td className="p-1 whitespace-nowrap">{member.imie_nazwisko}</td>

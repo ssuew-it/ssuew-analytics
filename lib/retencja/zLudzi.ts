@@ -1,0 +1,72 @@
+import type { Data } from '@/lib/planer/trwanie'
+import { semestrySiatki } from '@/lib/semestrySiatki'
+import type { Czlonek, Kohorta, Rekrutacja, Sezon } from '@/types'
+
+/**
+ * Lista krótsza niż tyle przyjętych jest dopiero wpisywana. Liczenie z niej
+ * pokazałoby wszystkich jeszcze niewpisanych jako osoby, które odeszły.
+ */
+const MIN_POKRYCIE = 0.7
+/** Póki działa więcej niż taka część rocznika, jego średnia wciąż wyraźnie rośnie. */
+const W_TOKU_OD = 0.2
+
+const AKTYWNY = 1
+
+/** Nie przeszli okresu próbnego albo zrezygnowali od razu po przyjęciu. */
+export const odpadlOdRazu = (c: Czlonek) => c.status === 'nieaktywny' && !c.aktywnosc.some((x) => x > 0)
+
+/**
+ * Ile semestrów ktoś był aktywny. Siatka zaczyna się semestr po rekrutacji,
+ * więc doliczamy ten pierwszy. Wspieranie to nie aktywność.
+ */
+export const semestryOsoby = (c: Czlonek) => (odpadlOdRazu(c) ? 0 : 1 + c.aktywnosc.filter((x) => x === AKTYWNY).length)
+
+export type WynikKohorty = Required<Pick<Kohorta, 'n_czlonkow' | 'odpadli' | 'spozaListy' | 'avg_retention_sem' | 'max_retention_sem' | 'in_progress' | 'survival'>>
+
+/** Retencja jednej rekrutacji policzona z listy osób; `null`, gdy nikt nie został. */
+export function policzKohorte(osoby: Czlonek[], sezon: Sezon, rok: number, dzis: Data, przyjeci?: number): WynikKohorty | null {
+  const zostali = osoby.filter((c) => !odpadlOdRazu(c))
+  if (!zostali.length) return null
+  // Kolumny siatki sięgają semestr naprzód - tego jeszcze nie było.
+  const minelo = semestrySiatki(sezon, rok, dzis, 0).length - 1
+  const semestry = zostali.map(semestryOsoby)
+  const spozaListy = Math.max(0, (przyjeci ?? 0) - osoby.length)
+  const aktywni = zostali.filter((c) => c.status === 'aktywny').length
+  const proc = (n: number) => Math.round((1000 * n) / zostali.length) / 10
+  return {
+    n_czlonkow: zostali.length,
+    odpadli: osoby.length - zostali.length + spozaListy,
+    spozaListy,
+    avg_retention_sem: Math.round((100 * semestry.reduce((a, b) => a + b, 0)) / zostali.length) / 100,
+    max_retention_sem: Math.max(...semestry),
+    in_progress: aktywni / zostali.length > W_TOKU_OD,
+    survival: Array.from({ length: minelo + 2 }, (_, t) => proc(semestry.filter((s) => s >= t).length)),
+  }
+}
+
+/** „J'24” na sezon i rok; `null` - to nie edycja. */
+function rozbierz(edycja: string): { sezon: Sezon; rok: number } | null {
+  const m = /^([JW])'(\d\d)$/.exec(edycja)
+  return m && { sezon: m[1] === 'J' ? 'jesien' : 'wiosna', rok: 2000 + Number(m[2]) }
+}
+
+/**
+ * Kohorty z arkusza, w których liczby pochodzą z listy osób wszędzie tam, gdzie
+ * ona jest. Przepisywane ręcznie rozjeżdżały się z nią co semestr.
+ */
+export function kohortyZLudzi(kohorty: Kohorta[], czlonkowie: Czlonek[], rekrutacje: Rekrutacja[], dzis: Data): Kohorta[] {
+  const osoby = new Map<string, Czlonek[]>()
+  for (const c of czlonkowie) osoby.set(c.kohorta_edycja, [...(osoby.get(c.kohorta_edycja) ?? []), c])
+
+  const policzone = new Map<string, Kohorta>()
+  for (const [edycja, lista] of osoby) {
+    const e = rozbierz(edycja)
+    const przyjeci = rekrutacje.find((r) => r.edycja === edycja)?.przyjeci
+    if (!e || (przyjeci && lista.length < MIN_POKRYCIE * przyjeci)) continue
+    const wynik = policzKohorte(lista, e.sezon, e.rok, dzis, przyjeci)
+    const wiersz = kohorty.find((k) => k.edycja === edycja)
+    if (wynik) policzone.set(edycja, { id: wiersz?.id ?? `ludzie-${edycja}`, created_at: wiersz?.created_at ?? '', edycja, ...e, ...wynik, zLudzi: true })
+  }
+  const znane = new Set(kohorty.map((k) => k.edycja))
+  return [...kohorty.map((k) => policzone.get(k.edycja) ?? k), ...[...policzone.values()].filter((k) => !znane.has(k.edycja))]
+}

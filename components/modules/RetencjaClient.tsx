@@ -48,7 +48,7 @@ export default function RetencjaClient() {
     <div className="space-y-3">
       <BentoCard
         title="Kohorty"
-        sub={editable ? 'dane wpisujesz i poprawiasz w jednym miejscu - w „Wpisz dane”' : 'tylko do odczytu'}
+        sub={koh.some((k) => k.zLudzi) ? 'liczone z listy osób w module Członkowie' : editable ? 'dane wpisujesz i poprawiasz w jednym miejscu - w „Wpisz dane”' : 'tylko do odczytu'}
         span={4}
         action={editable ? <Link href={linkWpisu('kohorta')} className="text-[11px] text-deck-accent hover:underline">+ dodaj kohortę</Link> : undefined}
       >
@@ -57,7 +57,8 @@ export default function RetencjaClient() {
           <thead>
             <tr className="text-deck-muted text-left">
               <th className="p-1 font-medium">Edycja</th>
-              <th className="p-1 text-right font-medium">Liczebność</th>
+              <th className="p-1 text-right font-medium" title="nie przeszli okresu próbnego albo zrezygnowali od razu - nie liczą się do średniej">Odpadli od razu</th>
+              <th className="p-1 text-right font-medium" title="osoby, które zostały po okresie próbnym">Zostało</th>
               <th className="p-1 text-right font-medium" title="średnia liczba semestrów aktywności">Średnio sem.</th>
               <th className="p-1 text-right font-medium" title="najdłuższa aktywność w kohorcie">Najdłużej</th>
               <th className="p-1 text-center font-medium">w toku</th>
@@ -68,19 +69,22 @@ export default function RetencjaClient() {
             {sortedKoh.map((k) => (
               <tr key={k.id} className="border-t border-deck-border">
                 <td className="p-1">{k.edycja}</td>
+                <td className="p-1 text-right tabular" title={k.spozaListy ? `w tym ${k.spozaListy} przyjętych, których nie ma na liście osób` : undefined}>
+                  {k.odpadli === undefined ? <span className="text-deck-muted">-</span> : `${k.odpadli} z ${k.odpadli + k.n_czlonkow} (${Math.round((100 * k.odpadli) / (k.odpadli + k.n_czlonkow))}%)`}
+                </td>
                 <td className="p-1 text-right tabular">{k.n_czlonkow}</td>
                 <td className="p-1 text-right tabular">{formatNumber(k.avg_retention_sem, 2)}</td>
                 <td className="p-1 text-right tabular">{k.max_retention_sem}</td>
                 <td className={`p-1 text-center text-[10px] ${k.in_progress ? 'text-deck-warn' : 'text-deck-muted'}`}>{k.in_progress ? 'tak' : 'nie'}</td>
                 {editable && (
                   <td className="p-1 text-right">
-                    <Link href={linkWpisu('kohorta', k.edycja)} className="text-[10.5px] text-deck-muted hover:text-deck-accent">popraw</Link>
+                    <Link href={k.zLudzi ? '/analytics/czlonkowie' : linkWpisu('kohorta', k.edycja)} className="text-[10.5px] text-deck-muted hover:text-deck-accent">popraw</Link>
                   </td>
                 )}
               </tr>
             ))}
             {sortedKoh.length === 0 && (
-              <tr><td colSpan={editable ? 6 : 5} className="p-2 text-deck-muted text-center">Brak kohort.</td></tr>
+              <tr><td colSpan={editable ? 7 : 6} className="p-2 text-deck-muted text-center">Brak kohort.</td></tr>
             )}
           </tbody>
         </table>
@@ -89,11 +93,11 @@ export default function RetencjaClient() {
 
       <div className={`text-[11px] border rounded-md px-2 py-1 inline-block ${allMeasured ? 'text-deck-accent border-deck-accent/40' : 'text-deck-warn border-deck-warn/40'}`}>
         {allMeasured
-          ? 'Pomiar z danych per-osoba (% aktywnych po t semestrach)'
+          ? 'Policzone z historii każdej osoby'
           : 'Część krzywych to szacunek (model wykładniczy) - brak pomiaru per semestr'}
       </div>
 
-      <BentoCard title="Krzywe przeżycia kohort" sub="% aktywnych w kolejnych semestrach" span={4}>
+      <BentoCard title="Krzywe przeżycia kohort" sub="ilu z tych, którzy zostali po okresie próbnym, było aktywnych co najmniej tyle semestrów (pierwszy to semestr rekrutacji)" span={4}>
         {koh.length ? (
           <ResponsiveContainer width="100%" height={280}>
             <LineChart data={data} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
