@@ -12,6 +12,11 @@ describe('ściąga w szkicu odpowiedzi', () => {
     expect(INSTRUKCJE.strescz).not.toContain('dydaktyka@')
   })
 
+  it('o własnych sprawach Samorządu nie odsyła i nie tłumaczy się niewiedzą', () => {
+    expect(INSTRUKCJE.szkic).toContain('Dni Adaptacyjne')
+    expect(INSTRUKCJE.szkic).toContain('Nigdy nie pisz, że nie mamy informacji')
+  })
+
   it('rodzaj nadawcy z klasyfikacji trafia do wiadomości, nieokreślony nie', () => {
     expect(wiadomoscAsystenta('T', 'W', [], 'studenci')).toContain('Nadawca: student')
     expect(wiadomoscAsystenta('T', 'W', [], 'nieokreslona')).not.toContain('Nadawca')

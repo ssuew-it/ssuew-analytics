@@ -15,6 +15,7 @@ export const SCIAGA = `Kto się czym zajmuje:
 - Wybory do organów Samorządu: Studencka Komisja Wyborcza, skw@samorzad.ue.wroc.pl
 - Współpraca z firmami i organizacjami: Komisja ds. Kontaktów Zewnętrznych, ${STRONA}/partnerzy
 - Dołączenie do Samorządu lub zespołu projektu: ${STRONA}/rekrutacja; do Samorządu rekrutujemy jesienią i wiosną
+- Wydarzenia i projekty Samorządu, w tym Dni Adaptacyjne ze szkoleniem z praw i obowiązków studenta: odpowiadamy sami, nie odsyłaj do Dziekanatu; szczegóły, których nie ma w wątku ani w notatkach, zostaw jako [do uzupełnienia]
 - Koła naukowe i organizacje studenckie: ${STRONA}/organizacje-studenckie
 - Akademiki: kontakt wpisze człowiek, więc zostaw w tym miejscu [do uzupełnienia]`
 
