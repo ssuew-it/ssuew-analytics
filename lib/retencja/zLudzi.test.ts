@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Czlonek, Kohorta, Rekrutacja } from '@/types'
-import { kohortyZLudzi, policzKohorte, semestryOsoby } from './zLudzi'
+import { kohortyZLudzi, policzKohorte, semestryOsoby, swiezeEdycje } from './zLudzi'
 
 const GRUDZIEN = { rok: 2026, miesiac: 12, dzien: 31 }
 let nr = 0
@@ -17,6 +17,9 @@ describe('semestryOsoby', () => {
   })
   it('kto odpadł od razu, nie ma ani jednego', () => {
     expect(semestryOsoby(os("J'24", [0, 0, 0, 0], 'nieaktywny'))).toBe(0)
+  })
+  it('o odpadnięciu decyduje sam status, a nie zostawiona kratka', () => {
+    expect(semestryOsoby(os("J'24", [1, 0], 'nieaktywny'))).toBe(0)
   })
   it('zawieszony od początku został przyjęty, więc ma semestr rekrutacji', () => {
     expect(semestryOsoby(os("W'24", [0], 'zawieszone'))).toBe(1)
@@ -43,6 +46,30 @@ describe('policzKohorte', () => {
   })
   it('bez ani jednej osoby, która została, nie ma czego liczyć', () => {
     expect(policzKohorte([os("J'24", [0], 'nieaktywny')], 'jesien', 2024, GRUDZIEN)).toBeNull()
+  })
+})
+
+describe('okres próbny', () => {
+  const lista = [...Array.from({ length: 3 }, () => os("J'26", [])), os("J'26", [], 'nieaktywny')]
+  it('w semestrze rekrutacji edycja nie udaje, że nikt nie odpadł', () => {
+    expect(kohortyZLudzi([], lista, [rekr("J'26", 4)], GRUDZIEN)).toEqual([])
+  })
+  it('trwa, dopóki ktoś nie oznaczy, kto został', () => {
+    const MARZEC = { rok: 2027, miesiac: 3, dzien: 5 }
+    expect(kohortyZLudzi([], lista, [rekr("J'26", 4)], MARZEC)).toEqual([])
+    const po = lista.map((c) => (c.status === 'aktywny' ? { ...c, aktywnosc: [1] } : c))
+    expect(kohortyZLudzi([], po, [rekr("J'26", 4)], MARZEC)).toMatchObject([{ n_czlonkow: 3, odpadli: 1, avg_retention_sem: 2, survival: [100, 100, 100] }])
+  })
+  it('nowy semestr bez oznaczeń nie wygląda jak odejście całej edycji', () => {
+    expect(policzKohorte([os("J'25", [1, 1])], 'jesien', 2025, { rok: 2027, miesiac: 3, dzien: 5 })!.survival).toEqual([100, 100, 100, 100])
+  })
+})
+
+describe('swiezeEdycje', () => {
+  it('to rekrutacje sprzed najwyżej semestru, bez policzonej kohorty', () => {
+    const rekrutacje = [rekr("J'20", 30), rekr("W'26", 11), rekr("J'26", 44)]
+    expect(swiezeEdycje(rekrutacje, [], GRUDZIEN).map((r) => r.edycja)).toEqual(["W'26", "J'26"])
+    expect(swiezeEdycje(rekrutacje, [{ edycja: "W'26" }] as never, GRUDZIEN).map((r) => r.edycja)).toEqual(["J'26"])
   })
 })
 

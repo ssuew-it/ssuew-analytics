@@ -70,7 +70,7 @@ describe('rozpoznaj: zwykłe tabele z nagłówkiem', () => {
     const t = 'Imię i Nazwisko\tilość semestrów jako aktywny członek\tAKTYWNY PRZEZ (TYLKO DO ZAKOŃCZONYCH)\nAnna Próbna\t3\tN/A\nJan Próbny\t2\t2\nśrednio\t2,5\t'
     expect(z(t, { edycja: "J'24" }).wiersze.map((w) => w.pola)).toEqual([
       { kohorta_edycja: "J'24", imie_nazwisko: 'Anna Próbna', aktywnosc: [1, 1, 1] },
-      { kohorta_edycja: "J'24", imie_nazwisko: 'Jan Próbny', status: 'nieaktywny', aktywnosc: [1, 1] },
+      { kohorta_edycja: "J'24", imie_nazwisko: 'Jan Próbny', status: 'alumn', aktywnosc: [1, 1] },
     ])
     expect(z(t).bezEdycji).toBe(true)
     expect(z(t).wiersze[0].blad).toMatch(/edycję/)

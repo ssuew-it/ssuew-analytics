@@ -68,9 +68,12 @@ function rekrutacje(s: StanArkusza, dzis: Data): Brak[] {
   return wynik
 }
 
-function kohorty(s: StanArkusza): Brak[] {
+function kohorty(s: StanArkusza, dzis: Data): Brak[] {
   const jest = new Set(s.kohorty.map(nr))
-  return s.rekrutacje.filter((r) => !jest.has(nr(r))).sort((a, b) => nr(a) - nr(b)).map((r) => {
+  // Edycje z listą osób liczą się same, a w semestrze rekrutacji nie ma jeszcze czego liczyć.
+  const zListy = new Set(s.czlonkowie.map((c) => c.kohorta_edycja))
+  const probna = nr(biezacaEdycja(dzis))
+  return s.rekrutacje.filter((r) => !jest.has(nr(r)) && !zListy.has(r.edycja) && nr(r) < probna).sort((a, b) => nr(a) - nr(b)).map((r) => {
     const nazwa = edycja(r.sezon, r.rok)
     return {
       id: `kohorty:${nazwa}`, tytul: `Retencja ${nazwa}`, podpowiedz: `przyjętych było ${r.przyjeci}`,
@@ -129,6 +132,6 @@ export function zbierzBraki(s: StanArkusza, dzis: Data): GrupaBrakow[] {
     { id: 'kpi', tytul: 'Zaległe KPI', opis: 'liczby z minionych miesięcy i lat', braki: k.zalegle },
     { id: 'kpi-teraz', tytul: `KPI ${biezacyOkres(dzis)}`, opis: 'wpisuj, gdy się wydarzą', braki: k.biezace },
     { id: 'projekty', tytul: 'Projekty', opis: 'zera, które mogą być pustymi polami', braki: projekty(s) },
-    { id: 'kohorty', tytul: 'Retencja', opis: 'edycje bez policzonej długości działania', braki: kohorty(s) },
+    { id: 'kohorty', tytul: 'Retencja', opis: 'edycje bez policzonej długości działania', braki: kohorty(s, dzis) },
   ].filter((g) => g.braki.length)
 }

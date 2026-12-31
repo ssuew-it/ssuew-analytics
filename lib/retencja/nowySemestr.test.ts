@@ -32,6 +32,10 @@ describe('nowy semestr', () => {
     ])
   })
 
+  it('kto nie został po semestrze rekrutacji, odpadł od razu, a nie jest alumnem', () => {
+    expect(zmianySemestru([os('jesienna', "J'26", 'aktywny', [])], new Set(), KWIECIEN)).toEqual([{ id: 'jesienna', status: 'nieaktywny' }])
+  })
+
   it('nie rusza wcześniejszych ani późniejszych semestrów', () => {
     const o = os('a', "J'25", 'aktywny', [1, 0, 0, 1])
     expect(zmianySemestru([o], new Set(['a']), KWIECIEN)).toEqual([{ id: 'a', aktywnosc: [1, 0, 1, 1] }])

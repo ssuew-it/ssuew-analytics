@@ -11,20 +11,29 @@ const koh: Kohorta[] = [
 ]
 
 describe('buildFunnel', () => {
-  it('agreguje wszystkie edycje i liczy % względem zgłoszeń', () => {
+  it('zbiorczo liczy tylko edycje z retencją - reszta wyglądałaby na samych odpadłych', () => {
     const f = buildFunnel(rekr, koh, { threshold: 1 })
-    expect(f[0]).toMatchObject({ stage: 'Zgłoszenia', count: 50, pct: 100 })
-    expect(f[1]).toMatchObject({ stage: 'Przyjęci', count: 28 })
-    expect(f[2]).toMatchObject({ stage: 'Aktywni', count: 20 }) // tylko J'24 ma kohortę
+    expect(f[0]).toMatchObject({ stage: 'Zgłoszenia', count: 40, pct: 100 })
+    expect(f[1]).toMatchObject({ stage: 'Przyjęci', count: 20 })
+    expect(f[2]).toMatchObject({ stage: 'Zostali po okresie próbnym', count: 20 })
   })
   it('liczy utrzymanych z modelu przeżycia przy progu', () => {
     const f = buildFunnel(rekr, koh, { threshold: 4 })
     // 20 * exp(-1) ≈ 7.36 → 7
     expect(f[3]).toMatchObject({ stage: 'Utrzymani po 4 sem.', count: 7 })
   })
+  it('utrzymanych bierze z pomiaru, a edycji zbyt młodej na próg nie wlicza', () => {
+    const zmierzone: Kohorta[] = [{ ...koh[0], survival: [100, 100, 80, 50, 40] }, { ...koh[0], id: '2', edycja: "W'25", sezon: 'wiosna', rok: 2025, n_czlonkow: 6, survival: [100, 100, 100] }]
+    expect(buildFunnel(rekr, zmierzone, { threshold: 2 }).map((x) => x.count)).toEqual([50, 28, 26, 22])
+    expect(buildFunnel(rekr, zmierzone, { threshold: 4 }).map((x) => x.count)).toEqual([40, 20, 20, 8])
+  })
+  it('edycja w okresie próbnym kończy się na przyjętych, zamiast pokazywać zero', () => {
+    const swieza = [{ ...rekr[0], id: '9', edycja: "J'26", rok: 2026 }]
+    expect(buildFunnel(swieza, koh, { edycja: "J'26", threshold: 2 }).map((x) => x.stage)).toEqual(['Zgłoszenia', 'Przyjęci'])
+    expect(buildFunnel(swieza, [], { threshold: 2 })).toHaveLength(2)
+  })
   it('filtruje do jednej edycji', () => {
     const f = buildFunnel(rekr, koh, { edycja: "W'25", threshold: 1 })
-    expect(f[0].count).toBe(10)
-    expect(f[2].count).toBe(0) // brak kohorty dla W'25
+    expect(f.map((x) => x.count)).toEqual([10, 8]) // brak kohorty dla W'25
   })
 })
