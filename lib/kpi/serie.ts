@@ -17,18 +17,25 @@ export function porownajOkresy(a: string, b: string): number {
   return a.localeCompare(b, 'pl')
 }
 
+/** Tak zaczyna się kategoria KPI pojedynczej komisji, np. „Komisja HR”. */
+export const PREFIKS_KOMISJI = 'Komisja '
+
 /**
  * Skleja surowe wiersze arkusza w serie. Metryka jest rozpoznawana po parze
  * (kategoria, nazwa) - zmiana nazwy w arkuszu rozrywa serię na dwie.
  *
  * Deduplikacja jest tutaj, a nie tylko w migracji, bo ten sam okres może wpaść
  * dwa razy również przy zwykłym wpisywaniu - i wtedy prawdą jest wpis nowszy.
+ *
+ * KPI komisji mają osobną stronę (lib/kpi/komisje.ts). Setki drobnych liczb
+ * („1 zgłoszenie do teamu”) przykryłyby tu podsumowania, alerty i braki.
  */
 export function serieZWierszy(wiersze: KpiMetric[]): SeriaKpi[] {
   type Grupa = { kategoria: string; nazwa: string; punkty: Map<string, KpiMetric> }
   const grupy = new Map<string, Grupa>()
 
   for (const w of wiersze) {
+    if (w.kategoria.startsWith(PREFIKS_KOMISJI)) continue
     const klucz = `${w.kategoria} ${w.nazwa}`
     let g = grupy.get(klucz)
     if (!g) {

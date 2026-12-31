@@ -16,6 +16,7 @@ const EKRANY: (WpisPalety & { tylkoWlasciciel?: true; slowa?: string })[] = [
   { tytul: 'Retencja', opis: 'Analityka', link: '/analytics/retencja' },
   { tytul: 'Członkowie', opis: 'Analityka', link: '/analytics/czlonkowie' },
   { tytul: 'KPI', opis: 'Analityka', link: '/analytics/kpi' },
+  { tytul: 'Komisje', opis: 'Analityka', link: '/analytics/komisje', slowa: 'hr promocja finanse administracja dijk kz zebrania frekwencja obecnosc' },
   { tytul: 'Projekty', opis: 'Analityka', link: '/analytics/projekty' },
   { tytul: 'Lejek', opis: 'Analityka', link: '/analytics/lejek' },
   { tytul: 'Korelacje', opis: 'Analityka', link: '/analytics/korelacje' },
