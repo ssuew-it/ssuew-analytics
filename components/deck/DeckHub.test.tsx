@@ -24,7 +24,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }
 vi.mock('@/lib/auth/useAuth', () => ({ useAuth: () => ({ wyloguj }) }))
 
 const ANALITYKA: DaneAnalityki = {
-  konwersja: 24.04, edycja: "J'26", retencja: 3.81, kpiWzrosty: 13, kpiPorownywalne: 20, kpiRazem: 28, alerty: 2, czasArkuszaMs: 420, zawiodly: [],
+  konwersja: 24.04, edycja: "J'26", retencja: 76, retencjaEdycja: "J'25", kpiWzrosty: 13, kpiPorownywalne: 20, kpiRazem: 28, alerty: 2, czasArkuszaMs: 420, zawiodly: [],
 }
 const PLANER: DanePlanera = { propozycje: 0, sesja: { wlaczony: false, od: null, przez: null }, najblizsze: [], puls: [], ok: true }
 const STRONY: PodsumowanieStron = {

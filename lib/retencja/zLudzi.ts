@@ -11,6 +11,10 @@ const MIN_POKRYCIE = 0.7
 const W_TOKU_OD = 0.2
 
 const AKTYWNY = 1
+const WSPIERAJACY = 2
+/** Kratki siatki (od 1): rok po naborze i piąty semestr działania - semestr naboru nie ma kratki. */
+const KRATKA_PO_ROKU = 2
+const KRATKA_PIATY_SEMESTR = 4
 
 /**
  * Nie przeszli okresu próbnego albo zrezygnowali od razu po przyjęciu. Decyduje
@@ -42,7 +46,7 @@ export function swiezeEdycje(rekrutacje: Rekrutacja[], kohorty: Kohorta[], dzis:
   return rekrutacje.filter((r) => !policzone.has(r.edycja) && semestrySiatki(r.sezon, r.rok, dzis, 0).length <= 2)
 }
 
-export type WynikKohorty = Required<Pick<Kohorta, 'n_czlonkow' | 'odpadli' | 'spozaListy' | 'avg_retention_sem' | 'max_retention_sem' | 'in_progress' | 'survival'>>
+export type WynikKohorty = Required<Pick<Kohorta, 'n_czlonkow' | 'odpadli' | 'spozaListy' | 'avg_retention_sem' | 'max_retention_sem' | 'in_progress' | 'survival'>> & Pick<Kohorta, 'poRoku' | 'piatySemestr'>
 
 /** Retencja jednej rekrutacji policzona z listy osób; `null`, gdy nikt nie został. */
 export function policzKohorte(osoby: Czlonek[], sezon: Sezon, rok: number, dzis: Data, przyjeci?: number): WynikKohorty | null {
@@ -52,6 +56,12 @@ export function policzKohorte(osoby: Czlonek[], sezon: Sezon, rok: number, dzis:
   const semestry = zostali.map(semestryOsoby)
   const spozaListy = Math.max(0, (przyjeci ?? 0) - osoby.length)
   const aktywni = zostali.filter((c) => c.status === 'aktywny').length
+  // Od wszystkich przyjętych, jak w Strategiach: kto odpadł od razu, też był przyjęty.
+  const etap = (kratka: number) => {
+    if (minelo < kratka) return undefined
+    const ile = (znak: number) => zostali.filter((c) => c.aktywnosc[kratka - 1] === znak).length
+    return { przyjeci: osoby.length + spozaListy, aktywni: ile(AKTYWNY), wspierajacy: ile(WSPIERAJACY) }
+  }
   const proc = (n: number) => Math.round((1000 * n) / zostali.length) / 10
   return {
     n_czlonkow: zostali.length,
@@ -61,6 +71,8 @@ export function policzKohorte(osoby: Czlonek[], sezon: Sezon, rok: number, dzis:
     max_retention_sem: Math.max(...semestry),
     in_progress: aktywni / zostali.length > W_TOKU_OD,
     survival: Array.from({ length: minelo + 2 }, (_, t) => proc(semestry.filter((s) => s >= t).length)),
+    poRoku: etap(KRATKA_PO_ROKU),
+    piatySemestr: etap(KRATKA_PIATY_SEMESTR),
   }
 }
 

@@ -1,3 +1,4 @@
+import { procentAktywnych } from '@/lib/retencja/utrzymanie'
 import { CZLONKOWIE_ZIMA, PRZYJECI, TEAM, ZARZAD, jednaWartosc, obrazKomisji, ostatnieLata, sredniaZebran, sumaWierszy } from '@/lib/kpi/komisje'
 import { buildAlerts } from '@/lib/stats'
 import { ilorazSerii, ostatniPunkt, serieZWierszy } from '@/lib/kpi/serie'
@@ -123,6 +124,7 @@ export function zbudujKontekst(d: DaneProjektu, dzis: Data) {
   const retencja = d.kohorty.map((k) => ({
     edycja: k.edycja, liczebnosc: k.n_czlonkow, sredniaSemestrow: k.avg_retention_sem, wToku: k.in_progress,
     ...(k.odpadli !== undefined ? { odpadliOdRazu: k.odpadli } : {}),
+    ...(k.poRoku ? { poRokuOdPrzyjetych: { ...k.poRoku, aktywniProc: procentAktywnych(k.poRoku) } } : {}),
     aktywniProc: Object.fromEntries([2, 4, 6].filter((s) => k.survival?.[s] !== undefined).map((s) => [`po${s}sem`, Math.round(k.survival![s])])),
   }))
 

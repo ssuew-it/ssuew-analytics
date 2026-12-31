@@ -1,6 +1,7 @@
 import type { DaneArkusza } from '@/lib/asystent/dane'
 import { serieZWierszy } from '@/lib/kpi/serie'
 import { computeOverview } from '@/lib/overview'
+import { procentAktywnych, retencjaPoRoku } from '@/lib/retencja/utrzymanie'
 import { buildAlerts, kpiSummary } from '@/lib/stats'
 
 /** Liczby kafelka „Analityka” w kokpicie. */
@@ -9,7 +10,9 @@ export interface DaneAnalityki {
   konwersja: number
   /** Edycja, z której jest konwersja, np. „J'26”. */
   edycja: string | null
-  retencja: number
+  /** Aktywni rok po ostatnim naborze jesiennym, % wszystkich przyjętych; `null` - jeszcze nie do policzenia. */
+  retencja: number | null
+  retencjaEdycja: string | null
   kpiWzrosty: number
   /** Serie KPI, w których da się policzyć zmianę r/r - mianownik „wzrostów”, jak w Analityce. */
   kpiPorownywalne: number
@@ -27,12 +30,14 @@ export function naAnalityke(a: DaneArkusza): DaneAnalityki {
   // wywołuje to OverviewClient.
   const m = computeOverview(a.rekrutacje, a.kohorty, [])
   const kpi = kpiSummary(serie)
+  const poRoku = retencjaPoRoku(a.kohorty)
   const konwersja =
     m.lastApplications && m.lastApplications > 0 && m.lastAccepted != null ? (m.lastAccepted / m.lastApplications) * 100 : 0
   return {
     konwersja,
     edycja: m.lastEdycja,
-    retencja: m.histRetention ?? 0,
+    retencja: poRoku && procentAktywnych(poRoku.ostatni),
+    retencjaEdycja: poRoku?.edycja ?? null,
     kpiWzrosty: kpi.up,
     kpiPorownywalne: kpi.up + kpi.down,
     kpiRazem: serie.filter((s) => s.punkty.length > 0).length,

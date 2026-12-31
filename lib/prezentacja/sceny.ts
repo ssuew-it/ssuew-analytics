@@ -2,7 +2,8 @@ import type { DaneArkusza, StanPlanera } from '@/lib/asystent/dane'
 import { najblizszeWydarzenia } from '@/lib/asystent/fakty'
 import { ilorazSerii, ostatniPunkt, serieZWierszy } from '@/lib/kpi/serie'
 import type { Data } from '@/lib/planer/trwanie'
-import { mean, survivalCurve } from '@/lib/stats'
+import { procentAktywnych, retencjaPoRoku } from '@/lib/retencja/utrzymanie'
+import { mean } from '@/lib/stats'
 import type { Kohorta, Rekrutacja } from '@/types'
 
 export interface Slupek {
@@ -54,11 +55,11 @@ export function sceny(a: DaneArkusza, planer: Pick<StanPlanera, 'wydarzenia'>, d
   const zamkniete = a.kohorty.filter((k) => !k.in_progress).sort(poEdycji)
   if (zamkniete.length) {
     const srednia = mean(zamkniete.map((k) => k.avg_retention_sem))
-    const poDwoch = mean(zamkniete.map((k) => k.survival?.[2] ?? survivalCurve(k.avg_retention_sem, 2).at(-1)!.pct))
+    const poRoku = retencjaPoRoku(a.kohorty)
     wynik.push({
       id: 'retencja', nad: 'Retencja', tytul: 'Tak długo z nami zostają',
       liczba: { wartosc: zaokr(srednia, 1), miejsca: 1, jednostka: 'semestru' },
-      opis: `Po dwóch semestrach aktywnych jest wciąż ${Math.round(poDwoch)}% osób`,
+      opis: poRoku ? `Po roku działa ${procentAktywnych(poRoku.ostatni)}% przyjętych w naborze ${poRoku.edycja}` : undefined,
       slupki: { podpis: 'Średnia liczba semestrów po edycjach', jednostka: '', dane: zOstatnim(zamkniete.map((k) => ({ nazwa: k.edycja, wartosc: zaokr(k.avg_retention_sem, 1) }))) },
     })
   }

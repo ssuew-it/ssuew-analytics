@@ -1,5 +1,6 @@
 import type { Rekrutacja, Kohorta, KpiPeriod, Czlonek, CzlonekStatus, StatResult, RegressionResult, Sezon, SeriaKpi, StrategicKpi, ExecutiveInsight } from '@/types'
-import { ilorazSerii } from '@/lib/kpi/serie'
+import { ilorazSerii, ostatniPunkt, porownajOkresy } from '@/lib/kpi/serie'
+import { CEL_PO_ROKU, PROG_ALARMOWY, procentAktywnych, retencjaPoRoku } from '@/lib/retencja/utrzymanie'
 import { zmianaRr } from '@/lib/format'
 
 // ─── Podstawowe funkcje ──────────────────────────────────────────────────────
@@ -721,6 +722,9 @@ function scoreTrend(score: number): StrategicKpi['trend'] {
   return 'flat'
 }
 
+/** Tylu kandydatow na koordynatora musi miec projekt, zeby bylo z kogo wybrac nastepce. */
+const MIN_KANDYDATOW = 2
+
 export function buildStrategicKpis(
   rekrutacje: Rekrutacja[],
   kohorty: Kohorta[],
@@ -734,55 +738,43 @@ export function buildStrategicKpis(
   const totalAccepted = rekrutacje.reduce((s, r) => s + r.przyjeci, 0)
   const totalCr = totalApplications > 0 ? (totalAccepted / totalApplications) * 100 : 0
 
-  const completed = kohorty.filter((k) => !k.in_progress)
-  const avgRetention = completed.length ? mean(completed.map((k) => k.avg_retention_sem)) : 0
-  const retentionAfter2 = kohorty.length
-    ? mean(kohorty.map((k) => (k.survival?.[2] ?? retentionFraction(k.avg_retention_sem, 2) * 100)))
-    : 0
+  const poRoku = retencjaPoRoku(kohorty)
+  const poRokuProc = poRoku ? procentAktywnych(poRoku.ostatni) : 0
 
   const summary = kpiSummary(serie)
-  const kpiScore = clampScore(summary.typowyIloraz * 70)
   const leaderRows = serie.filter((s) => s.kategoria.toLowerCase().includes('koordynator'))
-  // ilorazSerii daje 0 dla serii jednopunktowych i zerowych mianownikow,
-  // wiec warunek `>= 1` sam je odsiewa.
-  const leaderGrowth = leaderRows.filter((s) => ilorazSerii(s) >= 1).length
-  const leaderScore = leaderRows.length ? clampScore((leaderGrowth / leaderRows.length) * 100) : 0
+  // Liczy sie, czy jest z kogo wybierac, a nie zmiana rok do roku: projekt z jednym
+  // kandydatem dwa lata z rzedu "nie spada", a nastepcy nie ma.
+  const naborKoord = leaderRows.map((s) => ostatniPunkt(s)?.okres ?? '').sort(porownajOkresy).at(-1)
+  const kandydaci = leaderRows.map(ostatniPunkt).filter((p) => p !== null && p.okres === naborKoord)
+  const zNastepca = kandydaci.filter((p) => p!.wartosc >= MIN_KANDYDATOW).length
+  const leaderScore = kandydaci.length ? clampScore((zNastepca / kandydaci.length) * 100) : 0
 
-  const healthScore = clampScore((totalCr / 65) * 25 + (avgRetention / 4.5) * 30 + (retentionAfter2 / 100) * 25 + kpiScore * 0.2)
-  const activationScore = clampScore(retentionAfter2)
   const recruitmentQuality = clampScore((avgCr / 55) * 65 + (totalCr / 45) * 35)
   const deliveryMomentum = clampScore(summary.typowyIloraz * 100)
 
   return [
     {
-      id: 'health',
-      title: 'Kondycja organizacji',
-      value: `${healthScore}/100`,
-      score: healthScore,
-      trend: scoreTrend(healthScore),
-      detail: 'Syntetyczny wynik z konwersji, retencji, utrzymania po 2 sem. i KPI r/r.',
-      recommendation:
-        healthScore >= 70
-          ? 'Utrzymać obecny rytm i przenieść najlepsze praktyki do słabszych obszarów.'
-          : 'Najpierw sprawdzić wdrażanie nowych osób, przeciążenie aktywnych i metryki ze spadkiem r/r.',
-    },
-    {
       id: 'leadership',
       title: 'Następcy koordynatorów',
-      value: leaderRows.length ? `${leaderGrowth}/${leaderRows.length}` : 'brak',
+      value: kandydaci.length ? `${zNastepca}/${kandydaci.length}` : 'brak',
       score: leaderScore,
       trend: scoreTrend(leaderScore),
-      detail: 'Ile metryk koordynatorskich nie spada rok do roku.',
+      detail: kandydaci.length
+        ? `Projekty z co najmniej ${MIN_KANDYDATOW} kandydatami na koordynatora wśród wszystkich projektów z naborem ${naborKoord}.`
+        : 'Brak wpisanych kandydatów na koordynatorów.',
       recommendation: 'Obserwować jako wczesny sygnał, czy będzie komu prowadzić projekty.',
     },
     {
-      id: 'retention-2',
-      title: 'Utrzymanie po 2 semestrach',
-      value: `${Math.round(retentionAfter2)}%`,
-      score: activationScore,
-      trend: scoreTrend(activationScore),
-      detail: 'Odsetek osób z kohort aktywnych po dwóch semestrach, liczony z krzywych przeżycia.',
-      recommendation: 'Najszybszy test, jak działa wdrażanie nowych osób i ich pierwsze doświadczenia w samorządzie.',
+      id: 'retention-year',
+      title: poRoku ? `Retencja po roku · ${poRoku.edycja}` : 'Retencja po roku',
+      value: poRoku ? `${poRokuProc}%` : 'brak',
+      score: poRokuProc,
+      trend: !poRoku ? 'flat' : poRokuProc >= CEL_PO_ROKU ? 'up' : poRokuProc < PROG_ALARMOWY ? 'down' : 'flat',
+      detail: poRoku
+        ? `Aktywni po 12 miesiącach: ${poRoku.ostatni.aktywni} z ${poRoku.ostatni.przyjeci} wszystkich przyjętych. Wspierający osobno: ${poRoku.ostatni.wspierajacy}.`
+        : 'Żaden nabór jesienny nie ma jeszcze oznaczonego semestru rok po przyjęciu.',
+      recommendation: `Liczona tak samo jak w Strategiach. Cel co najmniej ${CEL_PO_ROKU}%, próg alarmowy ${PROG_ALARMOWY}%.`,
     },
     {
       id: 'recruitment-quality',
@@ -812,40 +804,27 @@ export function buildExecutiveInsights(
 ): ExecutiveInsight[] {
   const insights: ExecutiveInsight[] = []
   const strategic = buildStrategicKpis(rekrutacje, kohorty, serie)
-  const health = strategic.find((k) => k.id === 'health')
-  const retention2 = strategic.find((k) => k.id === 'retention-2')
+  const poRoku = strategic.find((k) => k.id === 'retention-year')
   const leadership = strategic.find((k) => k.id === 'leadership')
   const momentum = strategic.find((k) => k.id === 'momentum')
 
-  if (health && health.score < 70) {
+  if (poRoku && poRoku.value !== 'brak' && poRoku.score < CEL_PO_ROKU) {
     insights.push({
-      id: 'health-watch',
-      priority: health.score < 45 ? 'high' : 'medium',
-      title: 'Kondycja organizacji wymaga uwagi',
-      metric: health.value,
-      detail: health.detail,
-      action: 'Przejrzeć wdrażanie nowych osób, obciążenie aktywnych i metryki ze spadkiem r/r.',
-      href: '/analytics/kpi',
-    })
-  }
-
-  if (retention2 && retention2.score < 85) {
-    insights.push({
-      id: 'retention-after-2',
-      priority: retention2.score < 65 ? 'high' : 'medium',
-      title: 'Wczesna retencja jest kluczowym punktem kontroli',
-      metric: retention2.value,
-      detail: 'Ten wskaźnik najszybciej pokazuje, czy nowi członkowie przechodzą z rekrutacji do realnego działania.',
+      id: 'retention-year',
+      priority: poRoku.score < PROG_ALARMOWY ? 'high' : 'medium',
+      title: poRoku.score < PROG_ALARMOWY ? 'Retencja po roku poniżej progu alarmowego' : 'Retencja po roku poniżej celu',
+      metric: poRoku.value,
+      detail: poRoku.detail,
       action: 'Dodać rozmowy po 30, 60 i 90 dniach i mierzyć aktywność każdej osoby w pierwszym semestrze.',
       href: '/analytics/retencja',
     })
   }
 
-  if (leadership && leadership.score < 75) {
+  if (leadership && leadership.value !== 'brak' && leadership.score < 75) {
     insights.push({
       id: 'leadership-pipeline',
       priority: leadership.score < 50 ? 'high' : 'medium',
-      title: 'Brak następców koordynatorów może być wąskim gardłem',
+      title: 'Za mało kandydatów na następców koordynatorów',
       metric: leadership.value,
       detail: leadership.detail,
       action: 'Prowadzić osobną listę kandydatów na koordynatorów i oceniać gotowość następców w każdym projekcie.',
