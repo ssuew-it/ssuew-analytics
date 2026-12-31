@@ -90,9 +90,12 @@ export default function KomisjeClient() {
   const przed = rok ? poprzedniRok(zapisane, rok) : ostatnie?.przed ?? ''
   // Bieżący rok jest zawsze - inaczej pierwszej liczby nie byłoby gdzie wpisać.
   const lata = lataKomisji(zapisane, edycja ? tenRok : undefined)
-  const okresy = rok ? oknoLat(lata, rok) : lata.slice(-3)
+  const najnowsze = lata.slice(-3)
+  const okresy = !rok && najnowsze.includes(teraz) ? najnowsze : oknoLat(lata, teraz)
+  // Razem z porównywanymi: po pustych latach komisje i projekty czekają na nowe liczby.
+  const ogladane = [...new Set([...okresy, teraz, przed])]
   // Rozwiązana komisja znika z nowych lat, a wraca po wybraniu starszego roku.
-  const dzialajace = zapisane.filter((x) => x.nazwa === wybrana || x.okresy.some((o) => o === teraz || okresy.includes(o)))
+  const dzialajace = zapisane.filter((x) => x.nazwa === wybrana || x.okresy.some((o) => ogladane.includes(o)))
   const nowe = noweKomisje.filter((n) => !zapisane.some((x) => x.nazwa === n)).map(pustaKomisja)
   const komisje = [...(dzialajace.length ? dzialajace : zapisane), ...nowe]
   const k = komisje.find((x) => x.nazwa === wybrana) ?? komisje[0]
@@ -126,7 +129,7 @@ export default function KomisjeClient() {
   // Projekty wszystkich komisji: ta, która jeszcze nic nie wpisała, też musi mieć gdzie.
   // Tylko z oglądanych lat - po kilku kadencjach dawno zakończone zajęłyby całą tabelę.
   const projekty = [...new Set([
-    ...zapisane.flatMap((x) => x.nazwy.filter((n) => okresy.some((o) => x.wartosc(n, o)))).flatMap((n) => [ZARZAD, TEAM].filter((p) => n.startsWith(p)).map((p) => n.slice(p.length))),
+    ...zapisane.flatMap((x) => x.nazwy.filter((n) => ogladane.some((o) => x.wartosc(n, o)))).flatMap((n) => [ZARZAD, TEAM].filter((p) => n.startsWith(p)).map((p) => n.slice(p.length))),
     ...noweProjekty,
   ])]
   const maProjekty = k.nazwy.some((n) => n.startsWith(ZARZAD) || n.startsWith(TEAM))

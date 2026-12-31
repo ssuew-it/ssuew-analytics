@@ -43,7 +43,12 @@ describe('Komisje', () => {
   it('następca wraca do starszego roku i uzupełnia pominięty', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2029-11-20T12:00:00Z') })
     render(<KomisjeClient />)
+    // Po kilku pustych latach tabela pokazuje te same lata co porównanie nad nią.
+    expect((screen.getByLabelText(`HR, Zebranie: Maj, ${T}`) as HTMLInputElement).value).toBe('15')
+    fireEvent.change(screen.getByLabelText('Rok'), { target: { value: '2029/2030' } })
     expect(screen.getByLabelText('HR, Zebranie: Maj, 2029/2030')).toBeTruthy()
+    // Projekty z ostatniego wpisanego roku czekają na nowe liczby.
+    expect(screen.getByLabelText('HR, Team: Bal, 2029/2030')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Rok'), { target: { value: T } })
     expect((screen.getByLabelText('HR, Zebranie: Maj, 2024/2025') as HTMLInputElement).value).toBe('12')
     wpisz('HR, Zebranie: Maj, 2026/2027', '18')
