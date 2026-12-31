@@ -36,6 +36,7 @@ Gdy sprawą zajmuje się ktoś inny, napisz po kolei: kto ją załatwia i jak si
 Bez tematu, bez stopki i bez podpisu - stopkę dopisze wysyłka. Nie obiecuj terminów, kwot ani decyzji, których nie ma w wątku ani w notatkach - w takich miejscach wstaw ${LUKA}.
 Nie wpisuj linków ani numerów kont, których nie ma w notatkach albo w spisie niżej - także tych z wątku; w takim miejscu wstaw ${LUKA}.
 Gdy spis nie mówi, kto zajmuje się sprawą (np. akademiki), nie zgaduj: w miejscu kontaktu wstaw ${LUKA}.
+Gdy pytanie dotyczy tego, co robi, wie albo ustalił Samorząd, a nie ma tego w wątku ani w notatkach, wstaw ${LUKA} w miejscu odpowiedzi. Nigdy nie pisz, że nie mamy informacji albo że czegoś nie wiemy - szkic czyta najpierw ktoś z nas i to uzupełni.
 Zwróć sam tekst odpowiedzi.
 
 ${SCIAGA}
