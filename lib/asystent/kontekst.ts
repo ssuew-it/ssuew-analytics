@@ -121,6 +121,7 @@ export function zbudujKontekst(d: DaneProjektu, dzis: Data) {
 
   const retencja = d.kohorty.map((k) => ({
     edycja: k.edycja, liczebnosc: k.n_czlonkow, sredniaSemestrow: k.avg_retention_sem, wToku: k.in_progress,
+    aktywniProc: Object.fromEntries([2, 4, 6].filter((s) => k.survival?.[s] !== undefined).map((s) => [`po${s}sem`, Math.round(k.survival![s])])),
   }))
 
   const alerty = buildAlerts(d.rekrutacje, d.kohorty, serie).map((a) => ({

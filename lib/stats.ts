@@ -598,6 +598,8 @@ const SEVERITY_ORDER: Record<Alert['severity'], number> = { critical: 0, warning
 const KPI_MIN_SPADEK = 3
 /** Krytyczny tylko od takiej wartosci w poprzednim okresie; nizej najwyzej ostrzezenie. */
 const KPI_MIN_BAZA_KRYTYCZNY = 10
+/** O tyle punktow procentowych mniej aktywnych niz w poprzednich rocznikach na tym samym etapie. */
+const RETENCJA_MIN_SPADEK = 10
 
 export function buildAlerts(
   rekrutacje: Rekrutacja[],
@@ -626,14 +628,18 @@ export function buildAlerts(
   }
 
   // 2. Spadek retencji
-  const completed = [...kohorty]
-    .filter((k) => !k.in_progress)
-    .sort((a, b) => a.rok - b.rok || (a.sezon === 'wiosna' ? -1 : 1))
-  if (completed.length >= 2) {
-    const first = completed[0]
-    const last = completed[completed.length - 1]
-    if (last.avg_retention_sem < first.avg_retention_sem) {
-      alerts.push({ id: 'ret-decline', severity: 'warning', title: 'Spadkowy trend retencji', detail: `Z ${first.avg_retention_sem.toFixed(1).replace('.', ',')} (${first.edycja}) do ${last.avg_retention_sem.toFixed(1).replace('.', ',')} sem. (${last.edycja}).`, recommendation: 'Sprawdź wdrażanie nowych osób i obciążenie sesją.', href: '/analytics/retencja' })
+  // Porownujemy na tym samym etapie: mlodszy rocznik nie mial kiedy zebrac tylu
+  // semestrow, wiec jego srednia jest nizsza nawet przy lepszej retencji.
+  const zKrzywa = [...kohorty]
+    .filter((k) => !k.in_progress && (k.survival?.length ?? 0) > 1)
+    .sort((a, b) => a.rok - b.rok || (a.sezon === b.sezon ? 0 : a.sezon === 'wiosna' ? -1 : 1))
+  const ostatnia = zKrzywa.pop()
+  if (ostatnia) {
+    const sem = ostatnia.survival!.length - 1
+    const wczesniej = zKrzywa.flatMap((k) => k.survival![sem] ?? [])
+    const teraz = ostatnia.survival![sem]
+    if (wczesniej.length && mean(wczesniej) - teraz >= RETENCJA_MIN_SPADEK) {
+      alerts.push({ id: 'ret-decline', severity: 'warning', title: 'Słabsza retencja ostatniego rocznika', detail: `${ostatnia.edycja} po ${sem} sem.: ${Math.round(teraz)}% aktywnych wobec średnio ${Math.round(mean(wczesniej))}% wcześniej.`, recommendation: 'Sprawdź wdrażanie nowych osób i obciążenie sesją.', href: '/analytics/retencja' })
     }
   }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sprawdzOdprawe, ODNOSNIK_OBSZARU, wiadomoscOdprawy, INSTRUKCJA_ODPRAWY } from '@/lib/asystent/odprawa'
+import { sprawdzOdprawe, ODNOSNIK_OBSZARU, wiadomoscOdprawy, INSTRUKCJA_ODPRAWY, najblizszeDni } from '@/lib/asystent/odprawa'
 
 const DOBRA = {
   podsumowanie: 'Rekrutacja trzyma poziom, retencja słabnie.',
@@ -9,6 +9,17 @@ const DOBRA = {
   ],
   dzis: ['Zebranie 18:00'],
 }
+
+describe('najblizszeDni', () => {
+  it('do 7 dni naprzód, bez powtórzeń tytułu, z godziną', () => {
+    const w = (data: string, kiedy: string, tytul: string, czas: string | null) => ({ data, kiedy, tytul, czas })
+    const k = { planer: { wydarzenia: [
+      w('31.12.2026', 'trwa', 'Przerwa', 'cały dzień'), w('01.01.2027', 'jutro', 'Przerwa', 'cały dzień'),
+      w('07.01.2027', 'za 7 dni', 'Zebranie', '18:30-20:00'), w('08.01.2027', 'za 8 dni', 'Później', null),
+    ] } }
+    expect(najblizszeDni(k as never)).toEqual(['31.12 (trwa): Przerwa', '07.01 (za 7 dni): Zebranie, 18:30-20:00'])
+  })
+})
 
 describe('sprawdzOdprawe', () => {
   it('przyjmuje poprawną i ustawia zagrożenia od najpoważniejszego', () => {

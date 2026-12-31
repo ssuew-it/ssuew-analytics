@@ -11,8 +11,8 @@ function seria(nazwa: string, wartosci: number[], kategoria = 'SKS'): SeriaKpi {
     })),
   }
 }
-function koh(edycja: string, sezon: 'jesien' | 'wiosna', rok: number, avg: number): Kohorta {
-  return { id: edycja, edycja, sezon, rok, n_czlonkow: 20, avg_retention_sem: avg, max_retention_sem: 8, in_progress: false, created_at: '' }
+function koh(edycja: string, sezon: 'jesien' | 'wiosna', rok: number, avg: number, survival?: number[]): Kohorta {
+  return { id: edycja, edycja, sezon, rok, n_czlonkow: 20, avg_retention_sem: avg, max_retention_sem: 8, in_progress: false, survival, created_at: '' }
 }
 
 describe('buildAlerts', () => {
@@ -65,14 +65,21 @@ describe('buildAlerts', () => {
     expect(alerts.filter((a) => a.id.startsWith('kpi-'))).toHaveLength(0)
   })
 
-  it('spadkowy trend retencji → ostrzeżenie z linkiem /retencja', () => {
-    const cohorts = [koh("W'22", 'wiosna', 2022, 4.4), koh("J'24", 'jesien', 2024, 2.1)]
-    expect(buildAlerts([], cohorts, []).some((a) => a.href === '/analytics/retencja')).toBe(true)
+  it('młodszy rocznik słabszy na tym samym etapie → ostrzeżenie z linkiem /retencja', () => {
+    const cohorts = [koh("W'22", 'wiosna', 2022, 4.4, [100, 100, 90, 80]), koh("J'24", 'jesien', 2024, 2.1, [100, 80, 40])]
+    const [a] = buildAlerts([], cohorts, [])
+    expect(a).toMatchObject({ href: '/analytics/retencja', detail: "J'24 po 2 sem.: 40% aktywnych wobec średnio 90% wcześniej." })
+  })
+
+  it('niższa średnia tylko dlatego, że rocznik jest młody, to nie spadek', () => {
+    const cohorts = [koh("W'22", 'wiosna', 2022, 4.4, [100, 100, 100, 100, 73, 36, 9]), koh("J'24", 'jesien', 2024, 3.5, [100, 100, 100, 80, 73])]
+    expect(buildAlerts([], cohorts, [])).toEqual([])
+    expect(buildAlerts([], [koh("W'22", 'wiosna', 2022, 4.4), koh("J'24", 'jesien', 2024, 2.1)], [])).toEqual([])
   })
 
   it('sortuje critical przed warning', () => {
     const metrics = [seria('Gala', [100, 30], 'Wydarzenia')]
-    const cohorts = [koh("W'22", 'wiosna', 2022, 4.4), koh("J'24", 'jesien', 2024, 2.1)]
+    const cohorts = [koh("W'22", 'wiosna', 2022, 4.4, [100, 90]), koh("J'24", 'jesien', 2024, 2.1, [100, 40])]
     const sev = buildAlerts([], cohorts, metrics).map((a) => a.severity)
     expect(sev.lastIndexOf('critical')).toBeLessThan(sev.indexOf('warning'))
   })

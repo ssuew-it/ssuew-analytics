@@ -88,6 +88,20 @@ export function wiadomoscOdprawy(k: KontekstProjektu): string {
   return `Obraz projektu (JSON):\n${JSON.stringify(k)}\n\nPrzygotuj odprawę.`
 }
 
+/** „07.01 (za 7 dni): Zebranie, 18:00” - z Planera, gdy model nie podał żadnej sprawy. */
+export function najblizszeDni(k: KontekstProjektu): string[] {
+  const tytuly = new Set<string>()
+  return k.planer.wydarzenia
+    .filter((w) => {
+      const zaIle = /^za (\d+) dni$/.exec(w.kiedy)
+      if ((zaIle && Number(zaIle[1]) > 7) || tytuly.has(w.tytul)) return false
+      tytuly.add(w.tytul)
+      return true
+    })
+    .slice(0, 4)
+    .map((w) => `${w.data.slice(0, 5)} (${w.kiedy}): ${w.tytul}${w.czas && w.czas !== 'cały dzień' ? `, ${w.czas}` : ''}`)
+}
+
 const tekst = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : null)
 /** Model bywa poprawniejszy od nas i pisze „Średnia” zamiast „srednia”. */
 const nazwa = (x: unknown) => (typeof x === 'string' ? bezOgonkow(x.trim()) : null)

@@ -3,7 +3,7 @@ import { tylkoWlasciciel } from '@/lib/asystent/tylkoWlasciciel'
 import { BladAsystenta, komunikatBledu as komunikatAsystenta } from '@/lib/asystent/gemini'
 import { zapytajModel } from '@/lib/asystent/model'
 import { tresciNotatek } from '@/lib/asystent/pamiecDane'
-import { INSTRUKCJE, sprawdzTryb, tekstWatku, wiadomoscAsystenta } from '@/lib/skrzynka/asystent'
+import { INSTRUKCJE, gotowySzkic, sprawdzTryb, tekstWatku, wiadomoscAsystenta } from '@/lib/skrzynka/asystent'
 import { czytajSprawe, czytajUstawienia } from '@/lib/skrzynka/dane'
 import { BladSkrzynki, komunikatBledu } from '@/lib/skrzynka/google'
 import { czytajWatekDlaModelu, nasz } from '@/lib/skrzynka/synchronizacja'
@@ -39,11 +39,12 @@ export async function POST(req: NextRequest, { params }: Kontekst) {
       czytajWatekDlaModelu(id),
       tresciNotatek().catch(() => [] as string[]),
     ])
+    const tresc = tekstWatku(odczytajWatekPelny(watek), nasz())
     const { tekst } = await zapytajModel({
       instrukcja: INSTRUKCJE[tryb],
-      wiadomosci: [{ rola: 'user', tekst: wiadomoscAsystenta(s.temat, tekstWatku(odczytajWatekPelny(watek), nasz()), notatki) }],
+      wiadomosci: [{ rola: 'user', tekst: wiadomoscAsystenta(s.temat, tresc, notatki, s.kategoria) }],
     })
-    return NextResponse.json({ tekst: tekst.trim() })
+    return NextResponse.json({ tekst: tryb === 'szkic' ? gotowySzkic(tekst, tresc, notatki) : tekst.trim() })
   } catch (e) {
     if (e instanceof BladAsystenta) {
       const { status, error } = komunikatAsystenta(e)
