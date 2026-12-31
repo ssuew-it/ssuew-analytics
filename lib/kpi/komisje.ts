@@ -1,4 +1,5 @@
 import { zmianaRr } from '@/lib/format'
+import { naOkres, przesunOkres } from '@/lib/import/komorki'
 import type { KpiMetric } from '@/types'
 import { PREFIKS_KOMISJI, porownajOkresy } from './serie'
 
@@ -87,6 +88,30 @@ export function opisZmiany(przed: number | null, teraz: number | null): string {
   const r = Math.round((teraz - przed) * 10) / 10
   return `${r > 0 ? '+' : ''}${String(r).replace('.', ',')}`
 }
+
+/** Lata od pierwszego z liczbami do ostatniego albo `doRoku`, bez dziur - pominięty rok też trzeba mieć gdzie wpisać. */
+export function lataKomisji(komisje: KpiKomisji[], doRoku?: string): string[] {
+  const znane = [...komisje.flatMap((k) => k.okresy).filter((o) => naOkres(o) === o), ...(doRoku ? [doRoku] : [])].sort(porownajOkresy)
+  const lata: string[] = []
+  for (let o = znane[0]; o && porownajOkresy(o, znane.at(-1)!) <= 0; o = przesunOkres(o, 1)) lata.push(o)
+  return lata
+}
+
+const W_OKNIE = 3
+
+/** Trzy sąsiednie lata z wybranym w środku, a na brzegach historii - z boku. */
+export function oknoLat(lata: string[], wybrany: string): string[] {
+  const od = Math.max(0, Math.min(lata.indexOf(wybrany) - 1, lata.length - W_OKNIE))
+  return lata.slice(od, od + W_OKNIE)
+}
+
+/** Najbliższy wcześniejszy rok, w którym są jakieś liczby; pusty tekst - nie ma takiego. */
+export function poprzedniRok(komisje: KpiKomisji[], okres: string): string {
+  return komisje.flatMap((k) => k.okresy).filter((o) => porownajOkresy(o, okres) < 0).sort(porownajOkresy).at(-1) ?? ''
+}
+
+/** Komisja, która nie ma jeszcze ani jednej liczby. */
+export const pustaKomisja = (nazwa: string): KpiKomisji => ({ nazwa, kategoria: PREFIKS_KOMISJI + nazwa, nazwy: [], okresy: [], wartosc: () => undefined })
 
 /** Rok, w którym jest mniej niż taka część liczb z poprzedniego, dopiero się zaczyna. */
 const ROK_ZACZETY_OD = 0.25

@@ -1,15 +1,14 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAnalyticsData } from '@/lib/useAnalyticsData'
 import { useAuth } from '@/lib/auth/useAuth'
 import { axisTick, chartTheme, tooltipStyle } from '@/lib/chartTheme'
 import { dzisWarszawa } from '@/lib/czas'
 import { biezacyOkres } from '@/lib/import/braki'
-import { porownajOkresy } from '@/lib/kpi/serie'
 import {
   ANKIETA, CZLONKOWIE_LATO, CZLONKOWIE_ZIMA, MIESIACE_ZEBRAN, PRZYJECI, TEAM, ZARZAD, ZEBRANIE,
-  jednaWartosc, obrazKomisji, opisZmiany, ostatnieLata, sredniaZebran, sumaWierszy, type KpiKomisji, type Porownanie,
+  jednaWartosc, lataKomisji, obrazKomisji, oknoLat, opisZmiany, ostatnieLata, poprzedniRok, pustaKomisja, sredniaZebran, sumaWierszy, type KpiKomisji, type Porownanie,
 } from '@/lib/kpi/komisje'
 import { BentoCard } from '@/components/ui/BentoCard'
 import { ModuleSkeleton } from '@/components/ui/ModuleSkeleton'
@@ -33,6 +32,23 @@ function Wynik({ p }: { p: Porownanie }) {
   )
 }
 
+/** Nazwa nowej komisji albo projektu. Zostaje w arkuszu dopiero z pierwszą liczbą. */
+function Dodaj({ pole, przycisk, onDodaj }: { pole: string; przycisk: string; onDodaj: (nazwa: string) => void }) {
+  const [nazwa, setNazwa] = useState('')
+  const wyslij = (e: FormEvent) => {
+    e.preventDefault()
+    if (!nazwa.trim()) return
+    onDodaj(nazwa.trim())
+    setNazwa('')
+  }
+  return (
+    <form onSubmit={wyslij} className="mt-3 flex flex-wrap items-center gap-2">
+      <input aria-label={pole} placeholder={pole} maxLength={60} value={nazwa} onChange={(e) => setNazwa(e.target.value)} className="deck-input w-44 rounded-md px-2 py-1.5 text-[12px]" />
+      <button type="submit" disabled={!nazwa.trim()} className="rounded-md border border-deck-border px-3 py-1.5 text-[12px] text-deck-accent transition hover:border-deck-accent disabled:text-deck-muted disabled:hover:border-deck-border">{przycisk}</button>
+    </form>
+  )
+}
+
 const KOLUMNY: { tytul: string; opis: string; licz: (k: KpiKomisji, przed: string, teraz: string) => Porownanie }[] = [
   { tytul: 'Średnio na zebraniu', opis: 'porównanie tylko z miesięcy, w których zebranie było w obu latach', licz: sredniaZebran },
   { tytul: 'Członkowie', opis: 'liczba członków po ankiecie zimowej', licz: (k, a, b) => jednaWartosc(k, CZLONKOWIE_ZIMA, a, b) },
@@ -46,23 +62,43 @@ export default function KomisjeClient() {
   const { rola } = useAuth()
   const [wybrana, setWybrana] = useState('')
   const [blad, setBlad] = useState<string | null>(null)
-  const komisje = useMemo(() => obrazKomisji(kpiMetrics), [kpiMetrics])
-  const lata = useMemo(() => ostatnieLata(komisje), [komisje])
+  const [rok, setRok] = useState('')
+  const [noweKomisje, setNoweKomisje] = useState<string[]>([])
+  const [noweProjekty, setNoweProjekty] = useState<string[]>([])
+  const zapisane = useMemo(() => obrazKomisji(kpiMetrics), [kpiMetrics])
+  const ostatnie = useMemo(() => ostatnieLata(zapisane), [zapisane])
 
   if (loading) return <ModuleSkeleton />
-  if (!lata) {
+  const edycja = rola === 'owner'
+  const tenRok = biezacyOkres(dzisWarszawa(new Date()))
+  const teraz = rok || (ostatnie?.teraz ?? (edycja && !error && noweKomisje.length ? tenRok : ''))
+  const dodajKomisje = (nazwa: string) => {
+    // Ta sama nazwa inną wielkością liter to ta sama komisja.
+    const jest = zapisane.find((x) => x.nazwa.toLowerCase() === nazwa.toLowerCase())?.nazwa
+    if (!jest) setNoweKomisje((n) => [...new Set([...n, nazwa])])
+    setWybrana(jest ?? nazwa)
+  }
+  if (!teraz) {
     return (
       <BentoCard title="Komisje" sub="frekwencja, członkowie i zgłoszenia do projektów">
         <p className="text-[12px] text-deck-muted">{error ? `Nie udało się wczytać danych: ${error}` : 'Nie ma jeszcze żadnych liczb komisji.'}</p>
+        {edycja && !error && <Dodaj pole="Nowa komisja" przycisk="Dodaj komisję" onDodaj={dodajKomisje} />}
       </BentoCard>
     )
   }
 
-  const { przed, teraz } = lata
-  const k = komisje.find((x) => x.nazwa === wybrana) ?? komisje[0]
-  const edycja = rola === 'owner'
+  const przed = rok ? poprzedniRok(zapisane, rok) : ostatnie?.przed ?? ''
   // Bieżący rok jest zawsze - inaczej pierwszej liczby nie byłoby gdzie wpisać.
-  const okresy = [...new Set([...komisje.flatMap((x) => x.okresy), ...(edycja ? [biezacyOkres(dzisWarszawa(new Date()))] : [])])].sort(porownajOkresy).slice(-3)
+  const lata = lataKomisji(zapisane, edycja ? tenRok : undefined)
+  const najnowsze = lata.slice(-3)
+  const okresy = !rok && najnowsze.includes(teraz) ? najnowsze : oknoLat(lata, teraz)
+  // Razem z porównywanymi: po pustych latach komisje i projekty czekają na nowe liczby.
+  const ogladane = [...new Set([...okresy, teraz, przed])]
+  // Rozwiązana komisja znika z nowych lat, a wraca po wybraniu starszego roku.
+  const dzialajace = zapisane.filter((x) => x.nazwa === wybrana || x.okresy.some((o) => ogladane.includes(o)))
+  const nowe = noweKomisje.filter((n) => !zapisane.some((x) => x.nazwa === n)).map(pustaKomisja)
+  const komisje = [...(dzialajace.length ? dzialajace : zapisane), ...nowe]
+  const k = komisje.find((x) => x.nazwa === wybrana) ?? komisje[0]
 
   async function zapisz(nazwa: string, okres: string, wartosc: number) {
     setBlad(null)
@@ -91,12 +127,27 @@ export default function KomisjeClient() {
   const zDanymi = okresy.filter((o) => MIESIACE_ZEBRAN.some((m) => k.wartosc(ZEBRANIE + m, o)))
   const zebrania = sredniaZebran(k, przed, teraz)
   // Projekty wszystkich komisji: ta, która jeszcze nic nie wpisała, też musi mieć gdzie.
-  const projekty = [...new Set(komisje.flatMap((x) => x.nazwy).flatMap((n) => [ZARZAD, TEAM].filter((p) => n.startsWith(p)).map((p) => n.slice(p.length))))]
+  // Tylko z oglądanych lat - po kilku kadencjach dawno zakończone zajęłyby całą tabelę.
+  const projekty = [...new Set([
+    ...zapisane.flatMap((x) => x.nazwy.filter((n) => ogladane.some((o) => x.wartosc(n, o)))).flatMap((n) => [ZARZAD, TEAM].filter((p) => n.startsWith(p)).map((p) => n.slice(p.length))),
+    ...noweProjekty,
+  ])]
   const maProjekty = k.nazwy.some((n) => n.startsWith(ZARZAD) || n.startsWith(TEAM))
 
   return (
     <div className="space-y-3">
-      <BentoCard title="Komisje obok siebie" sub={`${teraz}${przed ? `, zmiana wobec ${przed}` : ''} · kliknij komisję, żeby zobaczyć szczegóły`}>
+      <BentoCard
+        title="Komisje obok siebie"
+        sub={`${teraz}${przed ? `, zmiana wobec ${przed}` : ''} · kliknij komisję, żeby zobaczyć szczegóły`}
+        action={
+          <label className="flex items-center gap-2 text-[11px] text-deck-muted">
+            Rok
+            <select value={teraz} onChange={(e) => setRok(e.target.value)} className="rounded-md border border-deck-border bg-deck-panel px-2 py-1 text-[12px] text-deck-text">
+              {[...lata].reverse().map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+          </label>
+        }
+      >
         <div className="overflow-x-auto">
           <table className="w-full min-w-[620px] border-collapse text-[12px]">
             <thead>
@@ -117,6 +168,7 @@ export default function KomisjeClient() {
             </tbody>
           </table>
         </div>
+        {edycja && <Dodaj pole="Nowa komisja" przycisk="Dodaj komisję" onDodaj={dodajKomisje} />}
       </BentoCard>
 
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1 pt-2">
@@ -189,6 +241,7 @@ export default function KomisjeClient() {
               </tbody>
             </table>
           </div>
+          {edycja && <Dodaj pole="Nowy projekt" przycisk="Dodaj projekt" onDodaj={(n) => setNoweProjekty((p) => [...new Set([...p, n])])} />}
         </BentoCard>
       </div>
     </div>

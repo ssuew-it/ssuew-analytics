@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { gasList, gasWrite, GasError, odswiezAnalytics } from '@/lib/gas/client'
 import { ktoPyta } from '@/lib/auth/guard'
 import { dzisWarszawa } from '@/lib/czas'
+import { naEdycje, ZLA_EDYCJA } from '@/lib/import/komorki'
 import { kohortyZLudzi } from '@/lib/retencja/zLudzi'
 
 function blad(e: unknown) {
@@ -28,19 +29,22 @@ export async function POST(req: NextRequest) {
   if (!pytajacy) return NextResponse.json({ error: 'Wymagane logowanie' }, { status: 401 })
   if (pytajacy.rola !== 'owner') return NextResponse.json({ error: 'Brak uprawnień do zapisu' }, { status: 403 })
 
-  const { edycja, sezon, rok, n_czlonkow, avg_retention_sem, max_retention_sem, in_progress } =
+  const { edycja, n_czlonkow, avg_retention_sem, max_retention_sem, in_progress } =
     await req.json()
   if (
-    !edycja || !sezon || !rok ||
+    !edycja ||
     n_czlonkow == null || avg_retention_sem == null || max_retention_sem == null
   ) {
     return NextResponse.json({ error: 'Brakujące pola' }, { status: 400 })
   }
 
+  const e = naEdycje(String(edycja))
+  if (!e) return NextResponse.json({ error: ZLA_EDYCJA }, { status: 400 })
+
   try {
     const [wiersz] = await gasWrite('kohorty', 'upsert', [
       {
-        edycja, sezon, rok, n_czlonkow, avg_retention_sem, max_retention_sem,
+        ...e, n_czlonkow, avg_retention_sem, max_retention_sem,
         in_progress: in_progress ?? false,
       },
     ])

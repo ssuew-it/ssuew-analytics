@@ -40,6 +40,35 @@ describe('Komisje', () => {
     expect(pole.value).toBe('15')
   })
 
+  it('następca wraca do starszego roku i uzupełnia pominięty', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2029-11-20T12:00:00Z') })
+    render(<KomisjeClient />)
+    // Po kilku pustych latach tabela pokazuje te same lata co porównanie nad nią.
+    expect((screen.getByLabelText(`HR, Zebranie: Maj, ${T}`) as HTMLInputElement).value).toBe('15')
+    fireEvent.change(screen.getByLabelText('Rok'), { target: { value: '2029/2030' } })
+    expect(screen.getByLabelText('HR, Zebranie: Maj, 2029/2030')).toBeTruthy()
+    // Projekty z ostatniego wpisanego roku czekają na nowe liczby.
+    expect(screen.getByLabelText('HR, Team: Bal, 2029/2030')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Rok'), { target: { value: T } })
+    expect((screen.getByLabelText('HR, Zebranie: Maj, 2024/2025') as HTMLInputElement).value).toBe('12')
+    wpisz('HR, Zebranie: Maj, 2026/2027', '18')
+    await waitFor(() => expect(stan.dodaj).toHaveBeenCalledWith({ kategoria: 'Komisja HR', nazwa: 'Zebranie: Maj', okres: '2026/2027', wartosc: 18 }))
+    vi.useRealTimers()
+  })
+
+  it('nowa komisja i nowy projekt mają gdzie dostać pierwszą liczbę', async () => {
+    render(<KomisjeClient />)
+    const dodaj = (pole: string, nazwa: string, przycisk: string) => {
+      fireEvent.change(screen.getByLabelText(pole), { target: { value: nazwa } })
+      fireEvent.click(screen.getByRole('button', { name: przycisk }))
+    }
+    dodaj('Nowa komisja', 'Sport', 'Dodaj komisję')
+    expect(screen.getByRole('heading', { name: 'Sport' })).toBeTruthy()
+    dodaj('Nowy projekt', 'Regaty', 'Dodaj projekt')
+    wpisz(`Sport, Team: Regaty, ${T}`, '4')
+    await waitFor(() => expect(stan.dodaj).toHaveBeenCalledWith({ kategoria: 'Komisja Sport', nazwa: 'Team: Regaty', okres: T, wartosc: 4 }))
+  })
+
   it('bez prawa zapisu są same liczby', () => {
     stan.rola = 'viewer'
     render(<KomisjeClient />)

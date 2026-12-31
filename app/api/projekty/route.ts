@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { gasList, gasWrite, GasError, odswiezAnalytics } from '@/lib/gas/client'
 import { ktoPyta } from '@/lib/auth/guard'
+import { naOkres } from '@/lib/import/komorki'
 
 const POLA = [
   'projekt', 'edycja', 'obszar',
@@ -33,6 +34,8 @@ function wybierz(w: Record<string, unknown>): Record<string, unknown> {
       out[p] = Number.isFinite(n) ? n : 0
     }
   }
+  // „27/28” obok „2027/2028” byłyby dwiema różnymi edycjami.
+  out.edycja = naOkres(String(w.edycja)) ?? w.edycja
   return out
 }
 

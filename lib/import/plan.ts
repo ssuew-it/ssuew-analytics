@@ -1,4 +1,5 @@
 import type { Czlonek, Kohorta, KpiMetric, Projekt, Rekrutacja } from '@/types'
+import { MAX_SEMESTROW } from '@/lib/semestrySiatki'
 import { naEdycje, naOkres } from './komorki'
 import { kluczImportu } from './rozpoznaj'
 import { NAZWY_POL, POLA, ZBIORY, type Wartosc, type WierszImportu, type ZbiorImportu } from './typy'
@@ -45,7 +46,7 @@ function wada(w: WierszImportu, nowy: boolean): string | null {
   if (w.zbior === 'projekty' && !naOkres(String(p.edycja))) return 'edycja projektu to rok akademicki, np. 2025/2026'
   if (w.zbior === 'czlonkowie' && p.status !== undefined && !STATUSY.includes(String(p.status))) return 'nieznany status'
   if (p.in_progress !== undefined && typeof p.in_progress !== 'boolean') return 'zła wartość: w toku'
-  if (p.aktywnosc !== undefined && !(Array.isArray(p.aktywnosc) && p.aktywnosc.length <= 20 && p.aktywnosc.every((x) => [0, 1, 2].includes(x)))) return 'zła wartość: aktywne semestry'
+  if (p.aktywnosc !== undefined && !(Array.isArray(p.aktywnosc) && p.aktywnosc.length <= MAX_SEMESTROW && p.aktywnosc.every((x) => [0, 1, 2].includes(x)))) return 'zła wartość: aktywne semestry'
   if (nowy) {
     const brak = opis.wymagane.filter((k) => p[k] === undefined)
     if (brak.length) return `brakuje: ${brak.map((k) => NAZWY_POL[k]).join(', ')}`

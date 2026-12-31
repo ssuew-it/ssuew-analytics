@@ -65,6 +65,8 @@ export function naEdycje(s: string): { edycja: string; sezon: Sezon; rok: number
   return { edycja: `${sezon === 'jesien' ? 'J' : 'W'}'${String(rok).slice(2)}`, sezon, rok }
 }
 
+export const ZLA_EDYCJA = "Edycja to sezon i rok, np. J'27 albo W'28."
+
 /** Rok akademicki: „2025/2026”, „2025/26”, „25/26” albo „2526” z nagłówków arkusza KPI. */
 export function naOkres(s: string): string | null {
   const m = /^(20\d\d|\d\d)\s*[/-]\s*(20\d\d|\d\d)$/.exec(s.trim()) ?? /^(\d\d)(\d\d)$/.exec(s.trim())
