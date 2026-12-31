@@ -22,6 +22,12 @@ export interface Kohorta {
   // Realna krzywa przeżycia: % aktywnych po t semestrach (index = semestr, 0..max).
   // Liczona z danych per-osoba. Gdy brak - moduł retencji używa aproksymacji.
   survival?: number[]
+  /** Policzone z listy osób, a nie wpisane - wtedy `n_czlonkow` to ci, którzy zostali po okresie próbnym. */
+  zLudzi?: boolean
+  /** Nie przeszli okresu próbnego albo zrezygnowali od razu. */
+  odpadli?: number
+  /** Ilu z odpadłych to przyjęci, których nie ma na liście osób. */
+  spozaListy?: number
   created_at: string
 }
 

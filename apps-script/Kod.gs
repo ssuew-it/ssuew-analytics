@@ -501,7 +501,11 @@ function domyslna(typ) {
 
 /** Tablice liczb ida do komorki jako "100,90,72" — arkusz ma byc czytelny dla czlowieka. */
 function naKomorke(wartosc, typ) {
-  if (typ === 'numbers') return Array.isArray(wartosc) ? wartosc.join(',') : String(wartosc || '');
+  // Apostrof: polski arkusz czyta "1,1" jako liczbe 1,1, a "1,1,1" jako date.
+  if (typ === 'numbers') {
+    const lista = Array.isArray(wartosc) ? wartosc.join(',') : String(wartosc || '');
+    return lista ? "'" + lista : '';
+  }
   if (typ === 'boolean') return wartosc === true;
   if (typ === 'number') return typeof wartosc === 'number' ? wartosc : Number(wartosc) || 0;
   const tekst = wartosc === null || wartosc === undefined ? '' : String(wartosc);

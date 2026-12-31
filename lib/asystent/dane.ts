@@ -20,6 +20,7 @@ import { INSTRUKCJA_ODPRAWY, SCHEMAT_ODPRAWY, najblizszeDni, sprawdzOdprawe, wia
 import { BladAsystenta, type OdpowiedzGemini, type Wariant } from './gemini'
 import { modelPodlaczony } from './model'
 import { zapytajZeSprawdzeniem } from './sprawdzanie'
+import { kohortyZLudzi } from '@/lib/retencja/zLudzi'
 import { GODZINA_MS, czyOdswiezyc, sladKontekstu } from './odswiezanie'
 
 export interface DaneArkusza {
@@ -62,7 +63,7 @@ export async function pobierzArkusz(): Promise<DaneArkusza> {
   ])
   // Kolejność stała, a nie kolejność awarii - od listy zależy ślad odprawy.
   const zawiodly = ['Rekrutacje', 'Retencja', 'KPI', 'Projekty', 'Członkowie'].filter((n) => zepsute.has(n))
-  return { rekrutacje, kohorty, punkty, projekty, czlonkowie, zawiodly, czasMs: zawiodly.length === 5 ? null : Date.now() - start }
+  return { rekrutacje, kohorty: zepsute.has('Retencja') ? [] : kohortyZLudzi(kohorty, czlonkowie, rekrutacje, dzisWarszawa(new Date())), punkty, projekty, czlonkowie, zawiodly, czasMs: zawiodly.length === 5 ? null : Date.now() - start }
 }
 
 /**

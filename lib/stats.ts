@@ -896,15 +896,3 @@ export function memberStatusCounts(members: Czlonek[]): Record<CzlonekStatus, nu
   for (const m of members) out[m.status]++
   return out
 }
-
-// Realna krzywa przeżycia z siatki: [100, % aktywnych po 1 sem, ...] (aktywnosc[t] > 0)
-export function survivalFromMembers(members: Czlonek[]): number[] {
-  if (members.length === 0) return [100]
-  const maxLen = Math.max(...members.map((m) => m.aktywnosc.length))
-  const out = [100]
-  for (let t = 0; t < maxLen; t++) {
-    const active = members.filter((m) => (m.aktywnosc[t] ?? 0) > 0).length
-    out.push(Math.round((active / members.length) * 1000) / 10)
-  }
-  return out
-}

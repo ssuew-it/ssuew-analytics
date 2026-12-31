@@ -87,6 +87,12 @@ describe('Kod.gs - zapis do arkusza', () => {
     expect(z.kpi_punkty[1][2]).toBe('\'=IMPORTXML("x")')
   })
 
+  it('listę liczb zapisuje jako tekst - inaczej "1,1" staje się liczbą, a "1,1,1" datą', () => {
+    const z = { czlonkowie: [['id', 'kohorta_edycja', 'imie_nazwisko', 'status', 'aktywnosc', 'created_at']] as Komorka[][] }
+    skrypt(z).zapisz({ t: 'czlonkowie', op: 'insert', rows: [{ imie_nazwisko: 'A', aktywnosc: [1, 1] }, { imie_nazwisko: 'B', aktywnosc: [] }] })
+    expect(z.czlonkowie.slice(1).map((r) => r[4])).toEqual(["'1,1", ''])
+  })
+
   it('nadaje id wierszom dopisanym ręcznie, a pustych nie rusza', () => {
     const z = {
       kpi_punkty: [KPI, ['', 'SKS', 'Maj', '2026', 3, ''], ['', '', '', '', '', ''], ['b', 'SKS', 'Lipiec', '2026', 4, '']] as Komorka[][],

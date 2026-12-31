@@ -233,6 +233,9 @@ export default function WpisClient() {
                 onWczytaj={() => setKoh({ edycja: istniejacaKoh.edycja, sezon: istniejacaKoh.sezon, rok: istniejacaKoh.rok, n: String(istniejacaKoh.n_czlonkow), avg: String(istniejacaKoh.avg_retention_sem), max: String(istniejacaKoh.max_retention_sem), inProgress: istniejacaKoh.in_progress })}
               />
             )}
+            {istniejacaKoh?.zLudzi && (
+              <p className="text-[11px] text-deck-warn">Tę kohortę liczymy z listy osób, więc wpisane tu liczby nic nie zmienią. Popraw ją w module Członkowie.</p>
+            )}
             <div><label className={labelCls}>Rok</label><input type="number" className={inputCls} value={koh.rok} onChange={(e) => setKoh((p) => ({ ...p, rok: parseInt(e.target.value) }))} /></div>
             <div className="grid grid-cols-3 gap-3">
               <div><label className={labelCls}>Liczebność</label><input type="number" className={inputCls} value={koh.n} onChange={(e) => setKoh((p) => ({ ...p, n: e.target.value }))} /></div>
