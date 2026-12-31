@@ -11,6 +11,7 @@ import {
   GitBranch,
   LayoutDashboard,
   LineChart,
+  Network,
   Plus,
   Sparkles,
   UserRound,
@@ -24,6 +25,7 @@ export const NAV = [
   { href: '/analytics/retencja', label: 'Retencja', icon: Activity },
   { href: '/analytics/czlonkowie', label: 'Członkowie', icon: Users },
   { href: '/analytics/kpi', label: 'KPI', icon: LineChart },
+  { href: '/analytics/komisje', label: 'Komisje', icon: Network },
   { href: '/analytics/projekty', label: 'Projekty', icon: FolderKanban },
   { href: '/analytics/lejek', label: 'Lejek', icon: GitBranch },
   { href: '/analytics/korelacje', label: 'Korelacje', icon: Brain },
@@ -59,7 +61,7 @@ export function Sidebar() {
           <Link
             key={item.href}
             href={item.href}
-            className={`group relative text-xs px-3 py-2.5 rounded-lg flex items-center gap-3 transition-all duration-200 ${
+            className={`group relative text-xs px-3 py-1.5 rounded-lg flex items-center gap-3 transition-all duration-200 ${
               active
                 ? 'text-deck-accent bg-deck-accent/12 border border-deck-accent/35 shadow-[0_10px_26px_rgba(46,230,166,0.12)]'
                 : 'text-deck-muted border border-transparent hover:text-deck-text hover:bg-white/[0.045]'

@@ -113,6 +113,8 @@ export default function RetencjaClient() {
                   dataKey={k.edycja}
                   stroke={chartTheme.series[i % chartTheme.series.length]}
                   strokeWidth={2}
+                  // Kolorów jest mniej niż kohort - przy powtórce rozróżnia kreska.
+                  strokeDasharray={['', '6 3', '2 3'][Math.floor(i / chartTheme.series.length) % 3]}
                   dot={false}
                   connectNulls
                 />

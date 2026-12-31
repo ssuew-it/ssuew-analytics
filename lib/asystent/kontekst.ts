@@ -1,3 +1,4 @@
+import { CZLONKOWIE_ZIMA, PRZYJECI, TEAM, ZARZAD, jednaWartosc, obrazKomisji, ostatnieLata, sredniaZebran, sumaWierszy } from '@/lib/kpi/komisje'
 import { buildAlerts } from '@/lib/stats'
 import { ilorazSerii, ostatniPunkt, serieZWierszy } from '@/lib/kpi/serie'
 import { zmianaRr } from '@/lib/format'
@@ -181,10 +182,28 @@ export function zbudujKontekst(d: DaneProjektu, dzis: Data) {
   }
   const czlonkowie = [...poKohortach].map(([kohorta, statusy]) => ({ kohorta, statusy }))
 
+  const kom = obrazKomisji(d.punkty)
+  const lata = ostatnieLata(kom)
+  const komisje = lata && {
+    okres: lata.teraz,
+    poprzedni: lata.przed,
+    lista: kom.map((k) => {
+      const z = sredniaZebran(k, lata.przed, lata.teraz)
+      return {
+        komisja: k.nazwa,
+        srednioNaZebraniu: { przed: z.przed, teraz: z.teraz },
+        czlonkowiePoZimie: jednaWartosc(k, CZLONKOWIE_ZIMA, lata.przed, lata.teraz),
+        przyjeci: sumaWierszy(k, [PRZYJECI], lata.przed, lata.teraz),
+        zgloszeniaDoProjektow: sumaWierszy(k, [ZARZAD, TEAM], lata.przed, lata.teraz),
+      }
+    }),
+  }
+
   return {
     meta: { data: naTekst(dzis), dzienTygodnia: dzienTygodnia(dzis.rok, dzis.miesiac, dzis.dzien) },
     kpi,
     rankingKpi,
+    ...(komisje ? { komisje } : {}),
     rekrutacje,
     retencja,
     alerty,
