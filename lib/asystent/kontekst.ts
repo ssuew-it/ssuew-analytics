@@ -1,8 +1,10 @@
+import { STATUSY, bezKoordynatoraZaPierwszym, liczone, nazwaNaboru, przedluzenia, terminy } from '@/lib/nabory/nabory'
 import { procentAktywnych } from '@/lib/retencja/utrzymanie'
 import { CZLONKOWIE_ZIMA, PRZYJECI, TEAM, ZARZAD, jednaWartosc, obrazKomisji, ostatnieLata, sredniaZebran, sumaWierszy } from '@/lib/kpi/komisje'
 import { buildAlerts } from '@/lib/stats'
 import { ilorazSerii, ostatniPunkt, serieZWierszy } from '@/lib/kpi/serie'
 import { zmianaRr } from '@/lib/format'
+import { porownajOkresy } from '@/lib/kpi/serie'
 import { edycje, kondycjaEdycji } from '@/lib/projekty/flagi'
 import { dzienTygodnia } from '@/lib/planer/daty'
 import { kolizjeWMiesiacu } from '@/lib/planer/kolizje'
@@ -14,7 +16,7 @@ import type { StatystykiStrony } from '@/lib/strony/model'
 import type { ObrazSkrzynki } from '@/lib/skrzynka/typy'
 import type { PozycjaDziennikaAsystenta } from '@/lib/dziennik/obraz'
 import type { ObrazOrbity } from '@/lib/orbita/obraz'
-import type { Czlonek, Kohorta, KpiMetric, Projekt, Rekrutacja } from '@/types'
+import type { Czlonek, Kohorta, KpiMetric, Nabor, Projekt, Rekrutacja } from '@/types'
 
 /** Surowe dane całego projektu - to, co serwer i tak umie pobrać. */
 export interface DaneProjektu {
@@ -22,6 +24,7 @@ export interface DaneProjektu {
   kohorty: Kohorta[]
   punkty: KpiMetric[]
   projekty: Projekt[]
+  nabory?: Nabor[]
   czlonkowie: Czlonek[]
   semestr: { id: string; nazwa: string }
   wydarzenia: Wydarzenie[]
@@ -144,6 +147,9 @@ export function zbudujKontekst(d: DaneProjektu, dzis: Data) {
       }
     : null
 
+  const rokNaborow = (d.nabory ?? []).map((n) => n.rok).sort(porownajOkresy).at(-1)
+  const nabory = liczone((d.nabory ?? []).filter((n) => n.rok === rokNaborow))
+
   const koniecOkna = przesunDate(dzis, DNI_PLANERA - 1)
   const wOknie = (x: Data) => porownajDaty(x, dzis) >= 0 && porownajDaty(x, koniecOkna) <= 0
   const wydarzenia = d.wydarzenia
@@ -210,6 +216,13 @@ export function zbudujKontekst(d: DaneProjektu, dzis: Data) {
     retencja,
     alerty,
     projekty,
+    ...(nabory.length ? {
+      nabory: {
+        rok: rokNaborow,
+        projektyBezKoordynatoraPoPierwszymNaborze: bezKoordynatoraZaPierwszym(nabory),
+        lista: nabory.map((n) => ({ nabor: nazwaNaboru(n), przedluzenia: przedluzenia(n), termin: terminy(n).at(-1), status: STATUSY[n.status] })),
+      },
+    } : {}),
     planer: {
       semestr: d.semestr.nazwa,
       sesjaOperacyjna: d.sesja.wlaczony ? 'trwa' : 'nie trwa',

@@ -203,6 +203,8 @@ body::before {
   border: 1px solid rgba(148, 163, 184, 0.2);
   background: rgba(12, 16, 22, 0.72);
   color: var(--color-deck-text);
+  /* Ikona kalendarza i lista wyboru rysuje przeglądarka - bez tego czarno na czarnym. */
+  color-scheme: dark;
   transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
 }
 

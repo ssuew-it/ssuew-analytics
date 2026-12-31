@@ -1,7 +1,7 @@
-import type { Rekrutacja, Kohorta, KpiMetric, Projekt, Czlonek, KodDostepu } from '@/types'
+import type { Rekrutacja, Kohorta, KpiMetric, Projekt, Nabor, Czlonek, KodDostepu } from '@/types'
 
 /** Nazwy zakładek w arkuszu. Muszą się zgadzać z kluczami SCHEMAT w apps-script/Kod.gs. */
-export const TABELE = ['rekrutacje', 'kohorty', 'kpi_punkty', 'projekty', 'czlonkowie', 'kody'] as const
+export const TABELE = ['rekrutacje', 'kohorty', 'kpi_punkty', 'projekty', 'nabory', 'czlonkowie', 'kody'] as const
 
 export type Tabela = (typeof TABELE)[number]
 
@@ -17,6 +17,7 @@ export interface TabelaTypy {
   kohorty: Kohorta
   kpi_punkty: KpiMetric
   projekty: Projekt
+  nabory: Nabor
   czlonkowie: Czlonek
   kody: KodDostepu
 }

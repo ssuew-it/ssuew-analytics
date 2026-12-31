@@ -149,6 +149,23 @@ export interface ExecutiveInsight {
   href: string
 }
 
+// ─── Nabory na funkcje ───────────────────────────────────────────────────────
+
+export type FunkcjaNaboru = 'koordynator' | 'zarzad' | 'zespol'
+export type StatusNaboru = 'trwa' | 'obsadzony' | 'nieobsadzony' | 'odwolany'
+
+/** Jeden nabór na funkcję - jeden wiersz zakładki `nabory`. Bez nazwisk kandydatów. */
+export interface Nabor {
+  id: string
+  funkcja: FunkcjaNaboru
+  projekt: string            // koordynator i zespół projektowy
+  obszar: string             // członek zarządu i zespół projektowy
+  rok: string                // '2026/2027'
+  terminy: string            // '2027-01-10, 2027-01-24' - każdy po pierwszym to przedłużenie
+  status: StatusNaboru
+  created_at: string
+}
+
 // ─── Kondycja projektów ──────────────────────────────────────────────────────
 
 /** Jeden projekt w jednej edycji - dokładnie jeden wiersz zakładki `projekty`. */

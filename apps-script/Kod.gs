@@ -109,6 +109,22 @@ const SCHEMAT = {
     sort: ['projekt', 'edycja'],
     kluczNaturalny: null
   },
+  // Nabory na funkcje: jeden wiersz to jeden nabor. `terminy` to lista dat po
+  // przecinku - kazda po pierwszej to jedno przedluzenie.
+  nabory: {
+    kolumny: {
+      id: 'text',
+      funkcja: 'text',
+      projekt: 'text',
+      obszar: 'text',
+      rok: 'text',
+      terminy: 'text',
+      status: 'text',
+      created_at: 'text'
+    },
+    sort: ['rok', 'terminy'],
+    kluczNaturalny: null
+  },
   czlonkowie: {
     kolumny: {
       id: 'text',
@@ -511,7 +527,8 @@ function naKomorke(wartosc, typ) {
   const tekst = wartosc === null || wartosc === undefined ? '' : String(wartosc);
   // Arkusz wykonalby tekst zaczynajacy sie od "=" jako formule. Apostrof kaze
   // mu potraktowac komorke jako tekst; przy odczycie juz go nie widac.
-  return tekst.charAt(0) === '=' ? "'" + tekst : tekst;
+  // Sama data stalaby sie data arkusza i wrocila przesunieta o strefe czasowa.
+  return tekst.charAt(0) === '=' || /^\d{4}-\d{2}-\d{2}$/.test(tekst) ? "'" + tekst : tekst;
 }
 
 /* ─── Odpowiedzi ─────────────────────────────────────────── */
