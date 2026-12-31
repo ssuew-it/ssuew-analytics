@@ -8,6 +8,7 @@ import { odpadlOdRazu, policzKohorte, semestryOsoby } from '@/lib/retencja/zLudz
 import { formatNumber } from '@/lib/format'
 import { semestrySiatki } from '@/lib/semestrySiatki'
 import { dzisWarszawa } from '@/lib/czas'
+import { biezacaEdycja } from '@/lib/import/braki'
 import type { Czlonek, CzlonekStatus } from '@/types'
 import { BentoCard } from '@/components/ui/BentoCard'
 import { ModuleSkeleton } from '@/components/ui/ModuleSkeleton'
@@ -31,8 +32,8 @@ export default function CzlonkowieClient() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
 
   const cohortList = useMemo(
-    // Także rekrutacje bez policzonej retencji - inaczej nowej edycji nie dałoby się zacząć wpisywać.
-    () => [...new Map([...rekrutacje, ...kohorty].map((k) => [k.edycja, { edycja: k.edycja, sezon: k.sezon, rok: k.rok }])).values()]
+    // Także bieżąca edycja i rekrutacje bez policzonej retencji - inaczej nowej nie dałoby się zacząć wpisywać.
+    () => [...new Map([biezacaEdycja(dzisWarszawa(new Date())), ...rekrutacje, ...kohorty].map((k) => [k.edycja, { edycja: k.edycja, sezon: k.sezon, rok: k.rok }])).values()]
       .sort((a, b) => b.rok - a.rok || (a.sezon === b.sezon ? 0 : a.sezon === 'jesien' ? -1 : 1)),
     [kohorty, rekrutacje],
   )

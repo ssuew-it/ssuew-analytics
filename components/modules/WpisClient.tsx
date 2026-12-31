@@ -6,7 +6,9 @@ import { zakladkaZAdresu, type ZakladkaWpisu } from '@/lib/wpis'
 import { useAnalyticsData } from '@/lib/useAnalyticsData'
 import { useProjekty } from '@/lib/useProjekty'
 import { useAuth } from '@/lib/auth/useAuth'
-import { nextOkres } from '@/lib/period'
+import { dzisWarszawa } from '@/lib/czas'
+import { biezacaEdycja, biezacyOkres, rokDoWpisania } from '@/lib/import/braki'
+import { naEdycje, naOkres } from '@/lib/import/komorki'
 import { serieWgKategorii, ostatniPunkt } from '@/lib/kpi/serie'
 import { BentoCard } from '@/components/ui/BentoCard'
 import { UzupelnijDane } from '@/components/modules/UzupelnijDane'
@@ -40,14 +42,17 @@ export default function WpisClient() {
   const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const [rekr, setRekr] = useState({ edycja: tab === 'rekrutacja' ? edycjaZAdresu : '', sezon: 'jesien' as 'jesien' | 'wiosna', rok: new Date().getFullYear(), zgloszenia: '', przyjeci: '' })
-  const [koh, setKoh] = useState({ edycja: tab === 'kohorta' ? edycjaZAdresu : '', sezon: 'jesien' as 'jesien' | 'wiosna', rok: new Date().getFullYear(), n: '', avg: '', max: '', inProgress: false })
+  const [rekr, setRekr] = useState({ edycja: tab === 'rekrutacja' ? edycjaZAdresu : '', zgloszenia: '', przyjeci: '' })
+  const [koh, setKoh] = useState({ edycja: tab === 'kohorta' ? edycjaZAdresu : '', n: '', avg: '', max: '', inProgress: false })
   const [kpi, setKpi] = useState({ kategoria: 'SKS', nazwa: '', okres: '', wartosc: '' })
   const { dodajProjekt } = useProjekty()
   const [proj, setProj] = useState(PUSTY_PROJEKT)
 
   /** Seria nie ma identyfikatora - rozpoznajemy ją po parze, tak jak reszta modułu. */
   const kluczSerii = (s: { kategoria: string; nazwa: string }) => `${s.kategoria}|${s.nazwa}`
+
+  const dzis = dzisWarszawa(new Date())
+  const tenRok = biezacyOkres(dzis)
 
   // Rocznik KPI (wsadowo): nowy okres + jedna wartość na istniejącą metrykę.
   // Okres bierzemy z najdłuższej serii, a nie z pierwszego wiersza arkusza - 
@@ -56,18 +61,21 @@ export default function WpisClient() {
     const najdluzsza = serie.reduce<(typeof serie)[number] | null>(
       (a, s) => (!a || s.punkty.length > a.punkty.length ? s : a), null,
     )
-    return najdluzsza ? ostatniPunkt(najdluzsza)?.okres ?? '2025/2026' : '2025/2026'
+    return najdluzsza ? ostatniPunkt(najdluzsza)?.okres : undefined
   }, [serie])
   const grouped = useMemo(() => serieWgKategorii(serie), [serie])
   // Dopóki nic nie wpisano, podpowiedź idzie za danymi - po ich dociągnięciu
   // zmieni się z domyślnej na właściwą, czego efekt ustawiający raz by nie zrobił.
   const [rocznikWpisany, setRocznikOkres] = useState<string | null>(null)
-  const rocznikOkres = rocznikWpisany ?? nextOkres(latestOkres)
+  const rocznikOkres = rocznikWpisany ?? rokDoWpisania(latestOkres, dzis)
   const [rocznikVals, setRocznikVals] = useState<Record<string, string>>({})
 
-  const ta = (e: string) => e.trim().toLowerCase().replace('’', "'")
-  const istniejacaRekr = rekr.edycja ? rekrutacje.find((r) => ta(r.edycja) === ta(rekr.edycja)) : undefined
-  const istniejacaKoh = koh.edycja ? kohorty.find((k) => ta(k.edycja) === ta(koh.edycja)) : undefined
+  // Sezon i rok wynikają z nazwy edycji. Osobne pola zostawały na „jesień” i bieżącym roku.
+  const edycjaRekr = naEdycje(rekr.edycja)
+  const edycjaKoh = naEdycje(koh.edycja)
+  const istniejacaRekr = rekrutacje.find((r) => r.edycja === edycjaRekr?.edycja)
+  const istniejacaKoh = kohorty.find((k) => k.edycja === edycjaKoh?.edycja)
+  const przyklad = biezacaEdycja(dzis).edycja
 
   if (laduje) return <ModuleSkeleton />
   if (rola !== 'owner') {
@@ -104,22 +112,27 @@ export default function WpisClient() {
 
   const submitRekr = () =>
     run(async () => {
-      await addRekrutacja({ edycja: rekr.edycja, sezon: rekr.sezon, rok: rekr.rok, zgloszenia: parseInt(rekr.zgloszenia), przyjeci: parseInt(rekr.przyjeci) })
-      setRekr({ edycja: '', sezon: 'jesien', rok: new Date().getFullYear(), zgloszenia: '', przyjeci: '' })
-    }, `Rekrutacja ${rekr.edycja} zapisana.`)
+      if (!edycjaRekr) return
+      await addRekrutacja({ ...edycjaRekr, zgloszenia: parseInt(rekr.zgloszenia), przyjeci: parseInt(rekr.przyjeci) })
+      setRekr({ edycja: '', zgloszenia: '', przyjeci: '' })
+    }, `Rekrutacja ${edycjaRekr?.edycja} zapisana.`)
 
   const submitKoh = () =>
     run(async () => {
-      await addKohorta({ edycja: koh.edycja, sezon: koh.sezon, rok: koh.rok, n_czlonkow: parseInt(koh.n), avg_retention_sem: parseFloat(koh.avg), max_retention_sem: parseInt(koh.max), in_progress: koh.inProgress })
-      setKoh({ edycja: '', sezon: 'jesien', rok: new Date().getFullYear(), n: '', avg: '', max: '', inProgress: false })
-    }, `Kohorta ${koh.edycja} zapisana.`)
+      if (!edycjaKoh) return
+      await addKohorta({ ...edycjaKoh, n_czlonkow: parseInt(koh.n), avg_retention_sem: parseFloat(koh.avg), max_retention_sem: parseInt(koh.max), in_progress: koh.inProgress })
+      setKoh({ edycja: '', n: '', avg: '', max: '', inProgress: false })
+    }, `Kohorta ${edycjaKoh?.edycja} zapisana.`)
+
+  /** Puste pole to bieżący rok akademicki, a „27/28” to „2027/2028”. */
+  const rokZPola = (v: string) => (v.trim() ? naOkres(v) ?? v.trim() : tenRok)
 
   const submitKpi = () =>
     run(async () => {
       await addKpiMetric({
         kategoria: kpi.kategoria,
         nazwa: kpi.nazwa,
-        okres: kpi.okres.trim() || latestOkres,
+        okres: rokZPola(kpi.okres),
         wartosc: parseFloat(kpi.wartosc),
       })
       // Kategoria i okres zostają: dopisując pomiary jeden po drugim
@@ -131,7 +144,7 @@ export default function WpisClient() {
     run(async () => {
       await dodajProjekt({
         projekt: proj.projekt.trim(),
-        edycja: proj.edycja.trim() || latestOkres,
+        edycja: rokZPola(proj.edycja),
         obszar: proj.obszar.trim(),
         budzet_plan: liczba(proj.budzet_plan),
         budzet_wydany: liczba(proj.budzet_wydany),
@@ -152,7 +165,7 @@ export default function WpisClient() {
       .map((s) => ({
         kategoria: s.kategoria,
         nazwa: s.nazwa,
-        okres: rocznikOkres,
+        okres: rokZPola(rocznikOkres),
         wartosc: parseFloat(rocznikVals[kluczSerii(s)]),
       }))
     run(async () => {
@@ -177,9 +190,9 @@ export default function WpisClient() {
       <div className="text-[11px] text-deck-muted bg-deck-panel border border-deck-border rounded-md px-3 py-2 leading-relaxed">
         {tab === 'braki' && 'Luki w arkuszu, od najważniejszych. Wpisz to, co masz pod ręką, i zapisz wszystko naraz.'}
         {tab === 'tabela' && 'Rozpoznam rekrutacje, retencję, KPI, projekty i listy osób. Zanim cokolwiek zapiszę, zobaczysz, co się zmieni.'}
-        {tab === 'rekrutacja' && 'Wyniki rekrutacji: edycja (np. J’26), zgłoszenia, przyjęci. Trafią do modułu Rekrutacje, Lejek i Prognozy.'}
+        {tab === 'rekrutacja' && `Wyniki rekrutacji: edycja (np. ${przyklad}), zgłoszenia, przyjęci. Trafią do modułu Rekrutacje, Lejek i Prognozy.`}
         {tab === 'kohorta' && 'Kohorta: liczebność i retencja (avg/max). Zasili moduł Retencja i krzywe przeżycia.'}
-        {tab === 'kpi' && 'Pojedynczy pomiar: kategoria, nazwa, okres i wartość (np. SKS / Listopad / 2025/2026 / 84). Służy też do uzupełniania dziur w historii.'}
+        {tab === 'kpi' && `Pojedynczy pomiar: kategoria, nazwa, okres i wartość (np. SKS / Listopad / ${tenRok} / 84). Pusty okres to bieżący rok. Służy też do uzupełniania dziur w historii.`}
         {tab === 'rocznik' && 'Najszybszy sposób na nowy rok: wpisz tegoroczne liczby obok istniejących metryk (poprzednie przenoszą się automatycznie) i zapisz wszystkie naraz.'}
         {tab === 'projekt' && 'Kondycja projektu w jednej edycji. Wystarczy nazwa i edycja - resztę uzupełnisz później. Puste pole liczy się jako zero i zwykle milczy; wyjątkiem są partnerzy finansowi - zero tam oznacza „brak partnera” i zapala flagę.'}
         {tab !== 'braki' && tab !== 'tabela' && ' Wypełnij i kliknij „Zapisz” - zmiany od razu widać w modułach.'}
@@ -196,24 +209,18 @@ export default function WpisClient() {
       {tab === 'rekrutacja' && (
         <BentoCard title="Dodaj albo popraw rekrutację">
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div><label className={labelCls}>Edycja</label><input className={inputCls} placeholder="J'26" value={rekr.edycja} onChange={(e) => setRekr((p) => ({ ...p, edycja: e.target.value }))} /></div>
-              <div><label className={labelCls}>Sezon</label>
-                <select className={inputCls} value={rekr.sezon} onChange={(e) => setRekr((p) => ({ ...p, sezon: e.target.value as 'jesien' | 'wiosna' }))}><option value="jesien">Jesień</option><option value="wiosna">Wiosna</option></select>
-              </div>
-            </div>
+            <PoleEdycji value={rekr.edycja} przyklad={przyklad} onChange={(edycja) => setRekr((p) => ({ ...p, edycja }))} />
             {istniejacaRekr && (
               <Istniejaca
                 opis={`${istniejacaRekr.zgloszenia} zgłoszeń, ${istniejacaRekr.przyjeci} przyjętych`}
-                onWczytaj={() => setRekr({ edycja: istniejacaRekr.edycja, sezon: istniejacaRekr.sezon, rok: istniejacaRekr.rok, zgloszenia: String(istniejacaRekr.zgloszenia), przyjeci: String(istniejacaRekr.przyjeci) })}
+                onWczytaj={() => setRekr({ edycja: istniejacaRekr.edycja, zgloszenia: String(istniejacaRekr.zgloszenia), przyjeci: String(istniejacaRekr.przyjeci) })}
               />
             )}
-            <div><label className={labelCls}>Rok</label><input type="number" className={inputCls} value={rekr.rok} onChange={(e) => setRekr((p) => ({ ...p, rok: parseInt(e.target.value) }))} /></div>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className={labelCls}>Zgłoszenia</label><input type="number" className={inputCls} value={rekr.zgloszenia} onChange={(e) => setRekr((p) => ({ ...p, zgloszenia: e.target.value }))} /></div>
-              <div><label className={labelCls}>Przyjęci</label><input type="number" className={inputCls} value={rekr.przyjeci} onChange={(e) => setRekr((p) => ({ ...p, przyjeci: e.target.value }))} /></div>
+              <div><label><span className={labelCls}>Zgłoszenia</span><input type="number" className={inputCls} value={rekr.zgloszenia} onChange={(e) => setRekr((p) => ({ ...p, zgloszenia: e.target.value }))} /></label></div>
+              <div><label><span className={labelCls}>Przyjęci</span><input type="number" className={inputCls} value={rekr.przyjeci} onChange={(e) => setRekr((p) => ({ ...p, przyjeci: e.target.value }))} /></label></div>
             </div>
-            <button onClick={submitRekr} disabled={busy} className={btnCls}>{busy ? 'Zapisywanie…' : 'Zapisz rekrutację'}</button>
+            <button onClick={submitRekr} disabled={busy || !edycjaRekr} className={btnCls}>{busy ? 'Zapisywanie…' : 'Zapisz rekrutację'}</button>
           </div>
         </BentoCard>
       )}
@@ -221,22 +228,16 @@ export default function WpisClient() {
       {tab === 'kohorta' && (
         <BentoCard title="Dodaj albo popraw kohortę">
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div><label className={labelCls}>Edycja</label><input className={inputCls} placeholder="J'26" value={koh.edycja} onChange={(e) => setKoh((p) => ({ ...p, edycja: e.target.value }))} /></div>
-              <div><label className={labelCls}>Sezon</label>
-                <select className={inputCls} value={koh.sezon} onChange={(e) => setKoh((p) => ({ ...p, sezon: e.target.value as 'jesien' | 'wiosna' }))}><option value="jesien">Jesień</option><option value="wiosna">Wiosna</option></select>
-              </div>
-            </div>
+            <PoleEdycji value={koh.edycja} przyklad={przyklad} onChange={(edycja) => setKoh((p) => ({ ...p, edycja }))} />
             {istniejacaKoh && (
               <Istniejaca
                 opis={`${istniejacaKoh.n_czlonkow} osób, średnio ${String(istniejacaKoh.avg_retention_sem).replace('.', ',')} sem.`}
-                onWczytaj={() => setKoh({ edycja: istniejacaKoh.edycja, sezon: istniejacaKoh.sezon, rok: istniejacaKoh.rok, n: String(istniejacaKoh.n_czlonkow), avg: String(istniejacaKoh.avg_retention_sem), max: String(istniejacaKoh.max_retention_sem), inProgress: istniejacaKoh.in_progress })}
+                onWczytaj={() => setKoh({ edycja: istniejacaKoh.edycja, n: String(istniejacaKoh.n_czlonkow), avg: String(istniejacaKoh.avg_retention_sem), max: String(istniejacaKoh.max_retention_sem), inProgress: istniejacaKoh.in_progress })}
               />
             )}
             {istniejacaKoh?.zLudzi && (
               <p className="text-[11px] text-deck-warn">Tę kohortę liczymy z listy osób, więc wpisane tu liczby nic nie zmienią. Popraw ją w module Członkowie.</p>
             )}
-            <div><label className={labelCls}>Rok</label><input type="number" className={inputCls} value={koh.rok} onChange={(e) => setKoh((p) => ({ ...p, rok: parseInt(e.target.value) }))} /></div>
             <div className="grid grid-cols-3 gap-3">
               <div><label className={labelCls}>Liczebność</label><input type="number" className={inputCls} value={koh.n} onChange={(e) => setKoh((p) => ({ ...p, n: e.target.value }))} /></div>
               <div><label className={labelCls}>Średnia retencja</label><input type="number" step="0.01" className={inputCls} value={koh.avg} onChange={(e) => setKoh((p) => ({ ...p, avg: e.target.value }))} /></div>
@@ -245,7 +246,7 @@ export default function WpisClient() {
             <label className="flex items-center gap-2 text-[11px] text-deck-muted">
               <input type="checkbox" checked={koh.inProgress} onChange={(e) => setKoh((p) => ({ ...p, inProgress: e.target.checked }))} /> kohorta w toku (in_progress)
             </label>
-            <button onClick={submitKoh} disabled={busy} className={btnCls}>{busy ? 'Zapisywanie…' : 'Zapisz kohortę'}</button>
+            <button onClick={submitKoh} disabled={busy || !edycjaKoh} className={btnCls}>{busy ? 'Zapisywanie…' : 'Zapisz kohortę'}</button>
           </div>
         </BentoCard>
       )}
@@ -261,11 +262,11 @@ export default function WpisClient() {
                   <option value="Retencja" /><option value="Pipeline" /><option value="Zaangażowanie" /><option value="Parytet" />
                 </datalist>
               </div>
-              <div><label className={labelCls}>Nazwa</label><input className={inputCls} placeholder="np. Listopad / Wigilia" value={kpi.nazwa} onChange={(e) => setKpi((p) => ({ ...p, nazwa: e.target.value }))} /></div>
+              <div><label><span className={labelCls}>Nazwa</span><input className={inputCls} placeholder="np. Listopad / Wigilia" value={kpi.nazwa} onChange={(e) => setKpi((p) => ({ ...p, nazwa: e.target.value }))} /></label></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className={labelCls}>Okres</label><input className={inputCls} placeholder={latestOkres} value={kpi.okres} onChange={(e) => setKpi((p) => ({ ...p, okres: e.target.value }))} /></div>
-              <div><label className={labelCls}>Wartość</label><input type="number" step="0.01" className={inputCls} value={kpi.wartosc} onChange={(e) => setKpi((p) => ({ ...p, wartosc: e.target.value }))} /></div>
+              <div><label><span className={labelCls}>Okres</span><input className={inputCls} placeholder={tenRok} value={kpi.okres} onChange={(e) => setKpi((p) => ({ ...p, okres: e.target.value }))} /></label></div>
+              <div><label><span className={labelCls}>Wartość</span><input type="number" step="0.01" className={inputCls} value={kpi.wartosc} onChange={(e) => setKpi((p) => ({ ...p, wartosc: e.target.value }))} /></label></div>
             </div>
             <button onClick={submitKpi} disabled={busy || !kpi.nazwa || !kpi.wartosc} className={btnCls}>{busy ? 'Zapisywanie…' : 'Zapisz pomiar'}</button>
           </div>
@@ -277,7 +278,7 @@ export default function WpisClient() {
           <div className="space-y-3">
             <div className="flex items-end gap-3">
               <div className="w-40"><label className={labelCls}>Nowy okres</label><input className={inputCls} value={rocznikOkres} onChange={(e) => setRocznikOkres(e.target.value)} /></div>
-              <p className="text-[10px] text-deck-muted pb-2">ostatni wpisany: {latestOkres}</p>
+              <p className="text-[10px] text-deck-muted pb-2">ostatni wpisany: {latestOkres ?? 'żaden'}</p>
             </div>
             {serie.length === 0 ? (
               <p className="text-[11px] text-deck-muted">Brak istniejących metryk - dodaj najpierw pojedynczy pomiar.</p>
@@ -317,7 +318,7 @@ export default function WpisClient() {
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div><label className={labelCls}>Projekt</label><input className={inputCls} placeholder="np. Gala" value={proj.projekt} onChange={(e) => setProj((p) => ({ ...p, projekt: e.target.value }))} /></div>
-              <div><label className={labelCls}>Edycja</label><input className={inputCls} placeholder={latestOkres} value={proj.edycja} onChange={(e) => setProj((p) => ({ ...p, edycja: e.target.value }))} /></div>
+              <div><label className={labelCls}>Edycja</label><input className={inputCls} placeholder={tenRok} value={proj.edycja} onChange={(e) => setProj((p) => ({ ...p, edycja: e.target.value }))} /></div>
               <div><label className={labelCls}>Obszar</label><input className={inputCls} placeholder="np. Kultura" value={proj.obszar} onChange={(e) => setProj((p) => ({ ...p, obszar: e.target.value }))} /></div>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -349,7 +350,7 @@ export default function WpisClient() {
           wiersze={[...rekrutacje].sort((a, b) => b.rok - a.rok || (a.sezon === 'jesien' ? -1 : 1)).map((r) => ({
             edycja: r.edycja,
             opis: `${r.zgloszenia} zgłoszeń · ${r.przyjeci} przyjętych`,
-            wybierz: () => setRekr({ edycja: r.edycja, sezon: r.sezon, rok: r.rok, zgloszenia: String(r.zgloszenia), przyjeci: String(r.przyjeci) }),
+            wybierz: () => setRekr({ edycja: r.edycja, zgloszenia: String(r.zgloszenia), przyjeci: String(r.przyjeci) }),
           }))}
         />
       )}
@@ -359,11 +360,25 @@ export default function WpisClient() {
           wiersze={[...kohorty].sort((a, b) => b.rok - a.rok || (a.sezon === 'jesien' ? -1 : 1)).map((k) => ({
             edycja: k.edycja,
             opis: `${k.n_czlonkow} osób · średnio ${String(k.avg_retention_sem).replace('.', ',')} sem.${k.in_progress ? ' · w toku' : ''}`,
-            wybierz: () => setKoh({ edycja: k.edycja, sezon: k.sezon, rok: k.rok, n: String(k.n_czlonkow), avg: String(k.avg_retention_sem), max: String(k.max_retention_sem), inProgress: k.in_progress }),
+            wybierz: () => setKoh({ edycja: k.edycja, n: String(k.n_czlonkow), avg: String(k.avg_retention_sem), max: String(k.max_retention_sem), inProgress: k.in_progress }),
           }))}
         />
       )}
     </aside>
+    </div>
+  )
+}
+
+/** Nazwa edycji z podglądem, jak ją rozumiemy - sezon i rok wynikają z niej. */
+function PoleEdycji({ value, przyklad, onChange }: { value: string; przyklad: string; onChange: (v: string) => void }) {
+  const e = naEdycje(value)
+  return (
+    <div>
+      <label className={labelCls} htmlFor="edycja">Edycja</label>
+      <input id="edycja" className={inputCls} placeholder={przyklad} value={value} onChange={(x) => onChange(x.target.value)} aria-describedby="edycja-opis" />
+      <p id="edycja-opis" className="mt-1 text-[11px] text-deck-muted">
+        {e ? `${e.edycja}, czyli ${e.sezon === 'jesien' ? 'jesień' : 'wiosna'} ${e.rok}` : value.trim() ? `Nie rozpoznaję tej edycji. Wpisz ją jak ${przyklad}: J to jesień, W wiosna.` : 'J to jesień, W wiosna, potem dwie cyfry roku'}
+      </p>
     </div>
   )
 }

@@ -21,6 +21,11 @@ describe('POST /api/kpi', () => {
     expect(gasWrite).not.toHaveBeenCalled()
   })
 
+  it('rok zapisany skrótem trafia do tej samej serii co pełny', async () => {
+    await POST(zada({ ...W, okres: '27/28' }))
+    expect(gasWrite.mock.calls[0][2][0].okres).toBe('2027/2028')
+  })
+
   it('komplet zapisuje', async () => {
     expect((await POST(zada([W, W]))).status).toBe(201)
     expect(gasWrite.mock.calls[0][2]).toHaveLength(2)

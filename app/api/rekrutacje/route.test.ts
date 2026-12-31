@@ -80,6 +80,15 @@ describe('/api/rekrutacje', () => {
     expect(gasWrite).toHaveBeenCalledWith('rekrutacje', 'upsert', [KOMPLET])
   })
 
+  it('POST ujednolica edycję, a sezon i rok bierze z niej - inaczej osoby nie trafią do swojej rekrutacji', async () => {
+    ktoPyta.mockResolvedValue({ uid: 'u1', email: 'a@b.c', rola: 'owner' })
+    gasWrite.mockResolvedValue([{ id: 'x' }])
+    const { POST } = await import('@/app/api/rekrutacje/route')
+    await POST(zada({ ...KOMPLET, edycja: 'w28' }))
+    expect(gasWrite).toHaveBeenCalledWith('rekrutacje', 'upsert', [{ ...KOMPLET, edycja: "W'28", sezon: 'wiosna', rok: 2028 }])
+    expect((await POST(zada({ ...KOMPLET, edycja: 'nowa' }))).status).toBe(400)
+  })
+
   it('POST unieważnia cache, żeby zapis był widoczny od razu', async () => {
     ktoPyta.mockResolvedValue({ uid: 'u1', email: 'a@b.c', rola: 'owner' })
     gasWrite.mockResolvedValue([{ id: 'x' }])

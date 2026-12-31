@@ -1,7 +1,7 @@
 import { porownajOkresy, serieZWierszy } from '@/lib/kpi/serie'
 import type { Data } from '@/lib/planer/trwanie'
 import type { Sezon } from '@/types'
-import { MIESIACE, okresMiesiaca, przesunOkres } from './komorki'
+import { MIESIACE, naOkres, okresMiesiaca, przesunOkres } from './komorki'
 import type { StanArkusza } from './plan'
 import type { WierszImportu } from './typy'
 
@@ -25,9 +25,25 @@ export interface GrupaBrakow {
 /** Rok akademicki, w którym jesteśmy. */
 export const biezacyOkres = (d: Data) => okresMiesiaca(d.miesiac, d.rok)
 
+/**
+ * Rok, który zapewne ktoś właśnie wpisuje: następny po ostatnim wpisanym, ale
+ * nigdy przyszły. Po pierwszej liczbie bieżącego roku podpowiedź uciekałaby o rok dalej.
+ */
+export function rokDoWpisania(ostatni: string | undefined, dzis: Data): string {
+  const teraz = biezacyOkres(dzis)
+  const nast = ostatni && naOkres(ostatni) ? przesunOkres(ostatni, 1) : teraz
+  return porownajOkresy(nast, teraz) < 0 ? nast : teraz
+}
+
 const edycja = (sezon: Sezon, rok: number) => `${sezon === 'jesien' ? 'J' : 'W'}'${String(rok).slice(2)}`
 const kolejna = (e: { sezon: Sezon; rok: number }): { sezon: Sezon; rok: number } => (e.sezon === 'wiosna' ? { sezon: 'jesien', rok: e.rok } : { sezon: 'wiosna', rok: e.rok + 1 })
 const nr = (e: { sezon: Sezon; rok: number }) => e.rok * 2 + (e.sezon === 'jesien' ? 1 : 0)
+
+/** Edycja, której ludzie właśnie wchodzą do Samorządu: jesienna od października, wiosenna od marca. */
+export function biezacaEdycja({ rok, miesiac }: Data): { edycja: string; sezon: Sezon; rok: number } {
+  const e: { sezon: Sezon; rok: number } = miesiac >= 10 ? { sezon: 'jesien', rok } : miesiac >= 3 ? { sezon: 'wiosna', rok } : { sezon: 'jesien', rok: rok - 1 }
+  return { edycja: edycja(e.sezon, e.rok), ...e }
+}
 
 /** Ostatnia rekrutacja, której wyniki powinny już być: jesienna od listopada, wiosenna od maja. */
 function ostatniaRekrutacja({ rok, miesiac }: Data): { sezon: Sezon; rok: number } {

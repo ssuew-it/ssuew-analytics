@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { gasList, gasWrite, GasError, odswiezAnalytics } from '@/lib/gas/client'
 import { ktoPyta } from '@/lib/auth/guard'
+import { naOkres } from '@/lib/import/komorki'
 
 const POLA = ['kategoria', 'nazwa', 'okres', 'wartosc'] as const
 
@@ -9,8 +10,11 @@ function kompletny(w: Record<string, unknown>): boolean {
 }
 
 function wybierz(w: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(POLA.map((p) => [p, w[p]]))
+  return { ...Object.fromEntries(POLA.map((p) => [p, w[p]])), okres: pelnyOkres(w.okres) }
 }
+
+/** „27/28” obok „2027/2028” rozerwałoby serię na dwie. */
+const pelnyOkres = (o: unknown) => naOkres(String(o)) ?? o
 
 /** Zwraca odpowiedź odmowną albo `null`, gdy pytający ma prawo zapisu. */
 async function odmowa(req: NextRequest) {
@@ -67,7 +71,7 @@ export async function PATCH(req: NextRequest) {
 
   const zmiany: Record<string, unknown> = { id: body.id }
   POLA.forEach((p) => {
-    if (body[p] !== undefined) zmiany[p] = body[p]
+    if (body[p] !== undefined) zmiany[p] = p === 'okres' ? pelnyOkres(body[p]) : body[p]
   })
 
   try {

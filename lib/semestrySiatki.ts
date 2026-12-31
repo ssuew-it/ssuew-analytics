@@ -3,7 +3,7 @@ import type { Data } from '@/lib/planer/trwanie'
 import type { Sezon } from '@/types'
 
 /** Więcej niż 20 lat od wejścia kohorty - zabezpieczenie, nie prawdziwy limit. */
-const MAX_SEMESTROW = 40
+export const MAX_SEMESTROW = 40
 
 /**
  * Kolumny siatki aktywności: od pierwszego semestru po wejściu kohorty do
