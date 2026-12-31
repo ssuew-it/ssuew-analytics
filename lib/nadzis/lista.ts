@@ -2,6 +2,7 @@ import type { DaneArkusza, StanPlanera } from '@/lib/asystent/dane'
 import { odmiana } from '@/lib/asystent/fakty'
 import { najblizsze } from '@/lib/dziennik/terminy'
 import type { Ksiega } from '@/lib/dziennik/typy'
+import { nazwaNaboru, poTerminie, terminy } from '@/lib/nabory/nabory'
 import { serieZWierszy } from '@/lib/kpi/serie'
 import { planDnia } from '@/lib/orbita/zapas'
 import type { Zadanie } from '@/lib/orbita/typy'
@@ -268,6 +269,11 @@ function analityka(z: ZrodlaNaDzis): PozycjaNaDzis[] {
       szczegol: `brakuje: ${braki.join(', ')}`,
       link: '/analytics/wpis',
     })
+  }
+  for (const n of (z.arkusz.nabory ?? []).filter((x) => poTerminie(x, z.dzis))) {
+    const termin = terminy(n).at(-1)!
+    // Termin w identyfikatorze: po przedłużeniu odhaczona sprawa wraca z nowym.
+    wynik.push({ id: `analityka:nabor:${n.id}:${termin}`, obszar: 'analityka', pilnosc: 'dzis', tytul: `Nabór po terminie: ${nazwaNaboru(n)}`, szczegol: 'wpisz wynik albo przedłuż', link: '/analytics/nabory' })
   }
   for (const a of buildAlerts(z.arkusz.rekrutacje, z.arkusz.kohorty, serieZWierszy(z.arkusz.punkty))) {
     if (a.severity === 'info') continue

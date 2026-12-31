@@ -5,7 +5,7 @@ import { kolejnySemestr } from '@/lib/planer/semestry'
 import { SESJA_WYLACZONA, type StanSesjiWspolnej } from '@/lib/planer/stan'
 import { dzisWarszawa } from '@/lib/czas'
 import type { Wydarzenie } from '@/lib/planer/typy'
-import type { Czlonek, Kohorta, KpiMetric, Projekt, Rekrutacja } from '@/types'
+import type { Czlonek, Kohorta, KpiMetric, Nabor, Projekt, Rekrutacja } from '@/types'
 import type { Rola } from '@/lib/auth/role'
 import type { WynikStrony } from '@/lib/strony/model'
 import { czytajUstawienia, liczniki, obrazSkrzynki } from '@/lib/skrzynka/dane'
@@ -28,6 +28,7 @@ export interface DaneArkusza {
   kohorty: Kohorta[]
   punkty: KpiMetric[]
   projekty: Projekt[]
+  nabory?: Nabor[]
   czlonkowie: Czlonek[]
   /** Czas odpowiedzi arkusza; `null`, gdy wszystkie zakładki zawiodły. */
   czasMs: number | null
@@ -54,16 +55,17 @@ export async function pobierzArkusz(): Promise<DaneArkusza> {
     zepsute.add(nazwa)
     return [] as T[]
   })
-  const [rekrutacje, kohorty, punkty, projekty, czlonkowie] = await Promise.all([
+  const [rekrutacje, kohorty, punkty, projekty, nabory, czlonkowie] = await Promise.all([
     bezpiecznie('Rekrutacje', gasList('rekrutacje')),
     bezpiecznie('Retencja', gasList('kohorty')),
     bezpiecznie('KPI', gasList('kpi_punkty')),
     bezpiecznie('Projekty', gasList('projekty')),
+    bezpiecznie('Nabory', gasList('nabory')),
     bezpiecznie('Członkowie', gasList('czlonkowie')),
   ])
   // Kolejność stała, a nie kolejność awarii - od listy zależy ślad odprawy.
-  const zawiodly = ['Rekrutacje', 'Retencja', 'KPI', 'Projekty', 'Członkowie'].filter((n) => zepsute.has(n))
-  return { rekrutacje, kohorty: zepsute.has('Retencja') ? [] : kohortyZLudzi(kohorty, czlonkowie, rekrutacje, dzisWarszawa(new Date())), punkty, projekty, czlonkowie, zawiodly, czasMs: zawiodly.length === 5 ? null : Date.now() - start }
+  const zawiodly = ['Rekrutacje', 'Retencja', 'KPI', 'Projekty', 'Nabory', 'Członkowie'].filter((n) => zepsute.has(n))
+  return { rekrutacje, kohorty: zepsute.has('Retencja') ? [] : kohortyZLudzi(kohorty, czlonkowie, rekrutacje, dzisWarszawa(new Date())), punkty, projekty, nabory, czlonkowie, zawiodly, czasMs: zawiodly.length === 6 ? null : Date.now() - start }
 }
 
 /**
@@ -107,7 +109,7 @@ export function daneProjektu(
   orbita: ObrazOrbity | null,
 ): DaneProjektu {
   return {
-    rekrutacje: a.rekrutacje, kohorty: a.kohorty, punkty: a.punkty, projekty: a.projekty, czlonkowie: a.czlonkowie,
+    rekrutacje: a.rekrutacje, kohorty: a.kohorty, punkty: a.punkty, projekty: a.projekty, nabory: a.nabory, czlonkowie: a.czlonkowie,
     semestr, wydarzenia: p.wydarzenia, sesja: p.sesja, sklad: p.sklad, propozycje: p.propozycje, notatki,
     strony: strony.flatMap((w) => (w.ok ? [w.dane] : [])),
     skrzynka,

@@ -43,6 +43,14 @@ describe('zbierzNaDzis', () => {
     expect(zbierzNaDzis(spokoj())).toEqual([])
   })
 
+  it('nabór po terminie bez wyniku przypomina o sobie, a przedłużony milczy', () => {
+    const n = { id: 'n1', funkcja: 'koordynator', projekt: 'Gala', obszar: '', rok: '2026/2027', terminy: '2026-12-24', status: 'trwa', created_at: '' } as const
+    expect(zbierzNaDzis(spokoj({ arkusz: { ...PELNY, nabory: [n] } }))).toEqual([
+      { id: 'analityka:nabor:n1:2026-12-24', obszar: 'analityka', pilnosc: 'dzis', tytul: 'Nabór po terminie: Koordynator · Gala', szczegol: 'wpisz wynik albo przedłuż', link: '/analytics/nabory' },
+    ])
+    expect(zbierzNaDzis(spokoj({ arkusz: { ...PELNY, nabory: [{ ...n, terminy: '2026-12-24, 2027-01-07' }] } }))).toEqual([])
+  })
+
   it('IT: sprawy z GitHuba, brak odczytu zgłoszony, niepodłączone milczy', () => {
     const repo = { nazwa: 'crmp', url: 'u', strona: null, glowna: 'main', zmiana: TERAZ, testy: 'blad' as const, pr: [], galezie: [], uciete: false, naStart: [], zmiany: [], vercel: null, awarie: [] }
     expect(zbierzNaDzis(spokoj({ it: [repo] }))).toMatchObject([{ id: `it:testy:crmp:${TERAZ}`, obszar: 'it', pilnosc: 'pilne', link: '/it' }])
