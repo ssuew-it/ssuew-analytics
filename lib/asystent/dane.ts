@@ -16,7 +16,7 @@ import { czytajZadania } from '@/lib/orbita/dane'
 import { obrazOrbity, type ObrazOrbity } from '@/lib/orbita/obraz'
 import type { Data } from '@/lib/planer/trwanie'
 import { zbudujKontekst, type DaneProjektu, type KontekstProjektu } from './kontekst'
-import { INSTRUKCJA_ODPRAWY, SCHEMAT_ODPRAWY, sprawdzOdprawe, wiadomoscOdprawy, type ZapisanaOdprawa } from './odprawa'
+import { INSTRUKCJA_ODPRAWY, SCHEMAT_ODPRAWY, najblizszeDni, sprawdzOdprawe, wiadomoscOdprawy, type ZapisanaOdprawa } from './odprawa'
 import { BladAsystenta, type OdpowiedzGemini, type Wariant } from './gemini'
 import { modelPodlaczony } from './model'
 import { zapytajZeSprawdzeniem } from './sprawdzanie'
@@ -187,6 +187,7 @@ export async function ulozOdprawe(k: KontekstProjektu, wariant: Wariant, bezZapa
   }
   const odprawa = sprawdzOdprawe(surowe)
   if (!odprawa) throw new BladAsystenta('format', 'Odprawa niezgodna ze schematem')
+  if (!odprawa.dzis.length) odprawa.dzis = najblizszeDni(k)
   return { odprawa, model, ...naNiepewne(niepewne), ...(tokeny && { tokeny }) }
 }
 

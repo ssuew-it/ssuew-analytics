@@ -1,4 +1,5 @@
 /** Co znaczą liczby, które model dostaje - wspólne dla odprawy i czatu. */
 export const OPIS_LICZB = `Jak czytać KPI: każda wartość to liczebność (ile osób, zgłoszeń, uczestników, odpowiedzi). Kategoria Ankieta to liczba wypełnionych ankiet, czyli zwrotność - nie ocena ani satysfakcja. „wartosc” to ostatni okres, „poprzednia” okres wcześniejszy. O zmianie pisz zawsze z wartościami przed i po, np. „z 47 do 28 (-40%)”.
 „rankingKpi” to gotowa, uporządkowana lista największych spadków i wzrostów - pytany o największe zmiany bierz z niej, zachowując kolejność. KPI z „malaLiczba”: true to pojedyncze osoby albo sztuki: nie rób z nich zagrożenia, a gdy o nich mówisz, podaj wartości zamiast procentów.
+Retencja: roczniki porównuj tylko polem „aktywniProc” na tym samym etapie, np. po 4 semestrach. Nie porównuj „sredniaSemestrow” między rocznikami: młodszy nie miał jeszcze kiedy zebrać tylu semestrów, więc niższa średnia to nie spadek.
 Nie licz sam: różnice, procenty, daty końca („do”) i to, za ile dni coś jest („kiedy”), są już w danych. Nie dopisuj przyczyn, których dane nie pokazują - możesz zaproponować, co sprawdzić.`

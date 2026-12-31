@@ -1,4 +1,6 @@
-import type { WiadomoscPelna } from './typy'
+import { nieznaneLiczby } from '@/lib/asystent/liczby'
+import { SCIAGA, WZORY, zabezpieczSzkic } from './sciaga'
+import type { Kategoria, WiadomoscPelna } from './typy'
 
 export const TRYBY = ['strescz', 'szkic'] as const
 export type TrybAsystenta = (typeof TRYBY)[number]
@@ -28,10 +30,17 @@ export const INSTRUKCJE: Record<TrybAsystenta, string> = {
   strescz: `${WSPOLNE}
 Streść wątek w 3-6 punktach zaczynanych od „- ”: o co chodzi, kto pisze i w czyim imieniu, czego oczekują od Samorządu, co już ustalono, co jest otwarte i do kiedy. Bez wstępu i bez nagłówków.`,
   szkic: `${WSPOLNE}
-Napisz szkic odpowiedzi Samorządu na ostatnią wiadomość drugiej strony: uprzejmie, rzeczowo, w tonie organizacji studenckiej, ze zwrotem grzecznościowym na początku.
+Napisz szkic odpowiedzi Samorządu na ostatnią wiadomość drugiej strony: uprzejmie i rzeczowo, ze zwrotem grzecznościowym na początku. Odpowiedz na każde pytanie z wiadomości.
+Do studentów pisz na „Ty” („Twój”, „napisz”), do Uczelni, firm i instytucji oficjalnie („Państwo”). Nie zgaduj płci odbiorcy.
+Gdy sprawą zajmuje się ktoś inny, napisz po kolei: kto ją załatwia i jak się z nim skontaktować, co przygotować, co zrobić, gdy to nie pomoże. Nie pisz, że coś już zrobiliśmy albo przekazaliśmy, jeśli nie ma tego w wątku ani w notatkach.
 Bez tematu, bez stopki i bez podpisu - stopkę dopisze wysyłka. Nie obiecuj terminów, kwot ani decyzji, których nie ma w wątku ani w notatkach - w takich miejscach wstaw ${LUKA}.
-Nie wpisuj linków ani numerów kont, których nie ma w notatkach - także tych z wątku; w takim miejscu wstaw ${LUKA}.
-Zwróć sam tekst odpowiedzi.`,
+Nie wpisuj linków ani numerów kont, których nie ma w notatkach albo w spisie niżej - także tych z wątku; w takim miejscu wstaw ${LUKA}.
+Gdy spis nie mówi, kto zajmuje się sprawą (np. akademiki), nie zgaduj: w miejscu kontaktu wstaw ${LUKA}.
+Zwróć sam tekst odpowiedzi.
+
+${SCIAGA}
+
+${WZORY}`,
 }
 
 export function sprawdzTryb(body: unknown): TrybAsystenta | null {
@@ -86,7 +95,17 @@ export function tekstWatku(ws: WiadomoscPelna[], nasz: string): string {
   return calosc.length <= MAKS_ZNAKOW_WATKU ? calosc : `(początek wątku pominięty)\n${calosc.slice(-MAKS_ZNAKOW_WATKU)}`
 }
 
-export function wiadomoscAsystenta(temat: string, watek: string, notatki: string[]): string {
+const NADAWCA_KATEGORII: Partial<Record<Kategoria, string>> = {
+  studenci: 'student', uczelnia: 'Uczelnia', oferta: 'firma albo instytucja', promocja: 'organizacja prosząca o promocję',
+}
+
+/** Szkic z lukami zamiast linków, kwot i terminów, których model nie miał skąd wziąć. */
+export function gotowySzkic(tekst: string, watek: string, notatki: string[]): string {
+  return zabezpieczSzkic(tekst, watek, notatki, LUKA, nieznaneLiczby)
+}
+
+export function wiadomoscAsystenta(temat: string, watek: string, notatki: string[], kategoria?: Kategoria): string {
   const n = notatki.length ? notatki.map((x) => `- ${x}`).join('\n') : '(brak)'
-  return `Temat: ${temat || '(bez tematu)'}\n\nNotatki (pewne ustalenia):\n${n}\n\nWątek (od najstarszej wiadomości):\n${watek}`
+  const kto = kategoria && NADAWCA_KATEGORII[kategoria]
+  return `Temat: ${temat || '(bez tematu)'}\n${kto ? `Nadawca: ${kto}\n` : ''}\nNotatki (pewne ustalenia):\n${n}\n\nWątek (od najstarszej wiadomości):\n${watek}`
 }

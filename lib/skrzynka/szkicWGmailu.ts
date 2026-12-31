@@ -1,6 +1,6 @@
 import { zapytajModel } from '@/lib/asystent/model'
 import { tresciNotatek } from '@/lib/asystent/pamiecDane'
-import { INSTRUKCJE, maLuki, tekstWatku, wiadomoscAsystenta } from './asystent'
+import { INSTRUKCJE, gotowySzkic, maLuki, tekstWatku, wiadomoscAsystenta } from './asystent'
 import { czytajSprawe, czytajStan, czytajUstawienia, zapiszDzialania } from './dane'
 import { trybDzialania } from './dzialania'
 import { BladSkrzynki } from './google'
@@ -31,16 +31,18 @@ export async function utworzSzkicWGmailu(id: string, teraz = Date.now()): Promis
   const watek = await czytajWatekDlaModelu(id)
   if ((watek.messages ?? []).some((m) => m.labelIds?.includes('DRAFT'))) return { wynik: 'jest-szkic' }
   const notatki = await tresciNotatek().catch(() => [] as string[])
-  const { tekst } = await zapytajModel({
+  const tresc = tekstWatku(odczytajWatekPelny(watek), nasz())
+  const odpowiedz = await zapytajModel({
     instrukcja: INSTRUKCJE.szkic,
-    wiadomosci: [{ rola: 'user', tekst: wiadomoscAsystenta(s.temat, tekstWatku(odczytajWatekPelny(watek), nasz()), notatki) }],
+    wiadomosci: [{ rola: 'user', tekst: wiadomoscAsystenta(s.temat, tresc, notatki, s.kategoria) }],
   })
+  const tekst = gotowySzkic(odpowiedz.tekst, tresc, notatki)
   await zRozlaczeniem(async () => {
     const g = await klientGmaila()
     const odp = przygotujOdpowiedz(await g.watekDoOdpowiedzi(id), nasz())
     if (!odp) throw new BladSkrzynki('brak-adresata', `Wątek ${id} bez adresata`)
     const mail = zbudujMail({
-      od: nasz(), nazwaOd: NADAWCA, ...odp, ...(dw ? { dw: dw.adres } : {}), tekst: tekst.trim(), stopka: u.stopka, stopkaHtml: u.stopkaHtml, pliki: [],
+      od: nasz(), nazwaOd: NADAWCA, ...odp, ...(dw ? { dw: dw.adres } : {}), tekst, stopka: u.stopka, stopkaHtml: u.stopkaHtml, pliki: [],
     })
     await g.utworzSzkic(mail, id)
   })
