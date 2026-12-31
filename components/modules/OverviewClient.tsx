@@ -1,6 +1,6 @@
 'use client'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
-import { ArrowDownRight, ArrowUpRight, Gauge, Sparkles } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Sparkles, UsersRound } from 'lucide-react'
 import { useAnalyticsData } from '@/lib/useAnalyticsData'
 import { useFilters } from '@/lib/useFilters'
 import { applyFilters } from '@/lib/filters'
@@ -8,6 +8,7 @@ import { computeOverview } from '@/lib/overview'
 import { buildExecutiveInsights, buildStrategicKpis, kpiSummary } from '@/lib/stats'
 import { ilorazSerii } from '@/lib/kpi/serie'
 import { zmianaRr } from '@/lib/format'
+import { CEL_PO_ROKU, PROG_ALARMOWY, procentAktywnych, retencjaPoRoku } from '@/lib/retencja/utrzymanie'
 import { chartTheme, axisTick, tooltipStyle, liczbaPl } from '@/lib/chartTheme'
 import { KpiTile } from '@/components/ui/KpiTile'
 import { BentoCard } from '@/components/ui/BentoCard'
@@ -27,7 +28,8 @@ export default function OverviewClient() {
   const summary = kpiSummary(serie)
   const strategic = buildStrategicKpis(rekr, koh, serie)
   const insights = buildExecutiveInsights(rekr, koh, serie)
-  const health = strategic[0]
+  const poRoku = retencjaPoRoku(koh)
+  const poRokuProc = poRoku && procentAktywnych(poRoku.ostatni)
 
   // ilorazSerii daje 0 tam, gdzie zmiany nie da się policzyć - takie serie
   // wypadają, zamiast lądować na dnie zestawienia jako fałszywe spadki.
@@ -57,7 +59,7 @@ export default function OverviewClient() {
               Rekrutacja, retencja i KPI rok-do-roku składają się tu w jeden obraz decyzji zarządczych.
             </p>
             <div className="mt-6 grid max-w-2xl grid-cols-1 gap-2 sm:grid-cols-3">
-              {strategic.slice(1, 4).map((kpi) => (
+              {strategic.filter((kpi) => kpi.id !== 'retention-year').map((kpi) => (
                 <div key={kpi.id} className="rounded-lg border border-white/10 bg-white/[0.045] p-3">
                   <div className="text-[10px] text-deck-muted">{kpi.title}</div>
                   <div className="mt-1 text-lg font-semibold tabular-nums text-deck-text">{kpi.value}</div>
@@ -74,23 +76,28 @@ export default function OverviewClient() {
               <div className="relative grid h-44 w-44 place-items-center rounded-full border border-deck-accent/30 bg-deck-accent/8">
                 <div className="absolute inset-4 rounded-full border border-white/10" />
                 <div className="text-center">
-                  {/* Ikona w przepływie, nie absolute - wcześniej leżała na napisie „Kondycja”. */}
-                  <Gauge size={26} className="mx-auto mb-1 text-deck-accent" />
-                  <div className="text-[10px] uppercase tracking-[0.18em] text-deck-muted">Kondycja</div>
-                  <div className="mt-2 text-5xl font-semibold tabular-nums text-deck-accent">{health.value}</div>
-                  <div className="mt-1 text-[10px] text-deck-muted">
-                    {/* Poziom wyniku, nie trend - „stabilny wzrost” przy 74/100 nic nie mówił o wzroście. */}
-                    {health.trend === 'up' ? 'dobra kondycja' : health.trend === 'down' ? 'słaba kondycja' : 'przeciętna kondycja'}
+                  {/* Ikona w przepływie, nie absolute - wcześniej leżała na napisie. */}
+                  <UsersRound size={24} className="mx-auto mb-1 text-deck-accent" />
+                  <div className="text-[10px] uppercase tracking-[0.14em] text-deck-muted">Retencja po roku</div>
+                  <div className={`mt-2 text-5xl font-semibold tabular-nums ${poRokuProc !== null && poRokuProc < PROG_ALARMOWY ? 'text-deck-danger' : poRokuProc !== null && poRokuProc < CEL_PO_ROKU ? 'text-deck-warn' : 'text-deck-accent'}`}>
+                    {poRokuProc === null ? '-' : `${poRokuProc}%`}
                   </div>
+                  <div className="mt-1 text-[10px] text-deck-muted">{poRoku ? `nabór ${poRoku.edycja}` : 'jeszcze bez pomiaru'}</div>
                 </div>
               </div>
             </div>
-            <div className="space-y-1.5 text-[11px] leading-5">
-              <p className="text-deck-muted">{health.recommendation}</p>
-              {/* Bez tego kondycja „dobra” obok odprawy z zagrożeniami wyglądała na sprzeczność. */}
-              <p className="text-deck-muted/70">
-                Liczona z rekrutacji, retencji i KPI rok do roku. Odprawa w kokpicie patrzy szerzej - także na Planer, Skrzynkę i Strony.
-              </p>
+            <div className="space-y-1.5 text-[11px] leading-5 text-deck-muted">
+              {poRoku ? (
+                <>
+                  <p>
+                    {poRoku.ostatni.aktywni} aktywnych z {poRoku.ostatni.przyjeci} przyjętych, wspierający osobno: {poRoku.ostatni.wspierajacy}.
+                    {poRoku.wczesniej && ` Nabory jesienne ${poRoku.wczesniej.od === poRoku.wczesniej.do ? poRoku.wczesniej.od : `${poRoku.wczesniej.od} - ${poRoku.wczesniej.do}`}: ${procentAktywnych(poRoku.wczesniej)}%.`}
+                  </p>
+                  <p className="text-deck-muted/70">Liczona tak samo jak w Strategiach: od wszystkich przyjętych, 12 miesięcy po naborze jesiennym.</p>
+                </>
+              ) : (
+                <p>Pojawi się, gdy w module Członkowie będzie oznaczony semestr rok po naborze jesiennym.</p>
+              )}
             </div>
           </div>
         </div>
@@ -104,9 +111,9 @@ export default function OverviewClient() {
           accent="accent"
         />
         <KpiTile
-          label="Retencja hist."
+          label="Średni czas działania"
           value={m.histRetention != null ? <AnimatedNumber value={m.histRetention} decimals={2} suffix=" sem" /> : '-'}
-          sub="ukończone kohorty"
+          sub="ukończone kohorty, po okresie próbnym"
           accent="violet"
         />
         <KpiTile

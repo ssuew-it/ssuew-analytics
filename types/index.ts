@@ -10,6 +10,13 @@ export interface Rekrutacja {
   created_at: string
 }
 
+/** Ilu z wszystkich przyjętych zostało na danym etapie. Wspierający osobno, nie w aktywnych. */
+export interface Utrzymani {
+  przyjeci: number
+  aktywni: number
+  wspierajacy: number
+}
+
 export interface Kohorta {
   id: string
   edycja: string
@@ -28,6 +35,10 @@ export interface Kohorta {
   odpadli?: number
   /** Ilu z odpadłych to przyjęci, których nie ma na liście osób. */
   spozaListy?: number
+  /** 12 miesięcy po naborze. Brak, dopóki ten semestr nie jest oznaczony. */
+  poRoku?: Utrzymani
+  /** Piąty semestr działania, licząc od semestru naboru. */
+  piatySemestr?: Utrzymani
   created_at: string
 }
 

@@ -36,8 +36,10 @@ describe('naAnalityke (kafelek kokpitu)', () => {
     expect(naAnalityke(ARKUSZ).zawiodly).toEqual(['Projekty'])
   })
 
-  it('retencja - średnia ukończonych kohort, jak w Analityce', () => {
-    expect(naAnalityke(ARKUSZ).retencja).toBeCloseTo(3.81, 2)
+  it('retencja po roku od wszystkich przyjętych, jak w Analityce i Strategiach', () => {
+    const j25 = { ...K("J'25", 2.9, true), rok: 2025, poRoku: { przyjeci: 45, aktywni: 34, wspierajacy: 0 } }
+    expect(naAnalityke({ ...ARKUSZ, kohorty: [...ARKUSZ.kohorty, j25] })).toMatchObject({ retencja: 76, retencjaEdycja: "J'25" })
+    expect(naAnalityke(ARKUSZ)).toMatchObject({ retencja: null, retencjaEdycja: null })
   })
 
   it('KPI r/r jak w Analityce: wzrosty na tle serii, w których jest zmiana; liczba wszystkich metryk osobno', () => {

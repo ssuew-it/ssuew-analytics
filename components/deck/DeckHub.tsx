@@ -302,7 +302,7 @@ function KafelekAnalytics({ dane }: { dane: DaneAnalityki | null }) {
           <span className="text-[13px] font-medium text-deck-muted">{dane?.edycja ? `% konwersji · ${dane.edycja}` : '% konwersji'}</span>
         </div>
         <div className="grid grid-cols-3 gap-2.5 border-t border-white/8 pt-3.5">
-          <Statystyka etykieta="retencja" wartosc={dane?.retencja ?? null} miejsca={2} jednostka="sem." />
+          <Statystyka etykieta="retencja po roku" wartosc={dane?.retencja ?? null} miejsca={0} jednostka={dane?.retencjaEdycja ? `% · ${dane.retencjaEdycja}` : '%'} />
           <Statystyka
             etykieta="KPI rosnące r/r"
             wartosc={dane?.kpiWzrosty ?? null}

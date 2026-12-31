@@ -13,6 +13,7 @@ import { formatNumber } from '@/lib/format'
 import { dzisWarszawa } from '@/lib/czas'
 import { swiezeEdycje } from '@/lib/retencja/zLudzi'
 import { linkWpisu } from '@/lib/wpis'
+import { TabelaUtrzymania } from '@/components/modules/TabelaUtrzymania'
 
 export default function RetencjaClient() {
   const { rekrutacje, kohorty, loading } = useAnalyticsData()
@@ -49,6 +50,8 @@ export default function RetencjaClient() {
 
   return (
     <div className="space-y-3">
+      <TabelaUtrzymania kohorty={koh} />
+
       <BentoCard
         title="Kohorty"
         sub={koh.some((k) => k.zLudzi) ? 'liczone z listy osób w module Członkowie' : editable ? 'dane wpisujesz i poprawiasz w jednym miejscu - w „Wpisz dane”' : 'tylko do odczytu'}

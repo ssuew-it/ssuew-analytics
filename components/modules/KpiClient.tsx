@@ -134,7 +134,7 @@ export default function KpiClient() {
         <KpiTile label="Typowa zmiana" value={zmianaRr(summary.typowyIloraz)} sub="r/r, środkowa metryka" />
       </div>
 
-      <BentoCard title="KPI strategiczne" sub="syntetyczne wskaźniki dla pracy Zarządu" span={4}>
+      <BentoCard title="KPI strategiczne" sub="najważniejsze wskaźniki dla pracy Zarządu" span={4}>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {strategic.map((kpi) => (
             <div key={kpi.id} className="deck-row rounded-lg p-4">
@@ -143,11 +143,11 @@ export default function KpiClient() {
                   <div className="text-sm font-medium text-deck-text">{kpi.title}</div>
                   <div className="text-[11px] text-deck-muted mt-1 leading-5">{kpi.detail}</div>
                 </div>
-                <div className={`text-xl font-semibold tabular-nums ${kpi.score >= 70 ? 'text-deck-accent' : kpi.score < 45 ? 'text-deck-danger' : 'text-deck-warn'}`}>{kpi.value}</div>
+                <div className={`text-xl font-semibold tabular-nums ${kpi.trend === 'up' ? 'text-deck-accent' : kpi.trend === 'down' ? 'text-deck-danger' : 'text-deck-warn'}`}>{kpi.value}</div>
               </div>
               <div className="mt-4 h-2 rounded-full bg-deck-bg-deep/70 overflow-hidden">
                 {/* Kolor paska = kolor oceny obok; wcześniej zawsze gradient zielony→złoty. */}
-                <div className={`deck-meter-fill h-full rounded-full ${kpi.score >= 70 ? 'bg-deck-accent' : kpi.score < 45 ? 'bg-deck-danger' : 'bg-deck-warn'}`} style={{ width: `${kpi.score}%` }} />
+                <div className={`deck-meter-fill h-full rounded-full ${kpi.trend === 'up' ? 'bg-deck-accent' : kpi.trend === 'down' ? 'bg-deck-danger' : 'bg-deck-warn'}`} style={{ width: `${kpi.score}%` }} />
               </div>
               <div className="mt-3 text-[11px] text-deck-muted italic">{kpi.recommendation}</div>
             </div>
