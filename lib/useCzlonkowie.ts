@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
 import type { Czlonek } from '@/types'
+import type { ZmianaOsoby } from '@/lib/retencja/nowySemestr'
 import { fetchZSesja } from '@/lib/auth/odnow'
 import { bladOdpowiedzi } from '@/lib/bladOdpowiedzi'
 
@@ -61,7 +62,19 @@ export function useCzlonkowie() {
     if (!res.ok) throw await bladOdpowiedzi(res)
   }
 
-  return { czlonkowie, loading, usingDemo, blad, addCzlonek, updateCzlonek, refresh: fetchAll }
+  /** Zmiany wielu osób naraz. Listę pobieramy także po błędzie - część mogła się już zapisać. */
+  const updateCzlonkowie = async (zmiany: ZmianaOsoby[]) => {
+    const res = await fetchZSesja('/api/czlonkowie', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(zmiany),
+    })
+    const problem = res.ok ? null : await bladOdpowiedzi(res)
+    await fetchAll()
+    if (problem) throw problem
+  }
+
+  return { czlonkowie, loading, usingDemo, blad, addCzlonek, updateCzlonek, updateCzlonkowie, refresh: fetchAll }
 }
 
 // Dane demo - ZAŚLEPIONE (bez prawdziwych nazwisk). Realne nazwiska tylko w Supabase.

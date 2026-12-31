@@ -11,6 +11,7 @@ import { dzisWarszawa } from '@/lib/czas'
 import { biezacaEdycja } from '@/lib/import/braki'
 import type { Czlonek, CzlonekStatus } from '@/types'
 import { BentoCard } from '@/components/ui/BentoCard'
+import { NowySemestr } from './NowySemestr'
 import { ModuleSkeleton } from '@/components/ui/ModuleSkeleton'
 
 const STATUSES: CzlonekStatus[] = ['aktywny', 'wspierający', 'alumn', 'zawieszone', 'nieaktywny']
@@ -24,7 +25,7 @@ const STATUS_COLOR: Record<CzlonekStatus, string> = {
 const CELL_COLOR = ['#21262D', '#2EE6A6', '#8B7CF6']
 
 export default function CzlonkowieClient() {
-  const { czlonkowie, loading, usingDemo, blad, updateCzlonek, addCzlonek } = useCzlonkowie()
+  const { czlonkowie, loading, usingDemo, blad, updateCzlonek, addCzlonek, updateCzlonkowie, refresh } = useCzlonkowie()
   const { kohorty, rekrutacje } = useAnalyticsData()
   const [wybranaEdycja, setEdycja] = useState('')
   const [rows, setRows] = useState<Czlonek[]>([])
@@ -133,6 +134,8 @@ export default function CzlonkowieClient() {
         {!usingDemo && rola !== 'owner' && <span className="text-[10px] text-deck-warn">podgląd - edycja tylko dla właściciela</span>}
         {statusMsg && <span className="text-[10px] text-deck-muted">{statusMsg}</span>}
       </div>
+
+      {editable && !blad && <NowySemestr czlonkowie={czlonkowie} dzis={dzisWarszawa(new Date())} onOdswiez={refresh} onZapisz={updateCzlonkowie} />}
 
       <BentoCard title="Podsumowanie kohorty" sub="liczone na bieżąco z siatki" span={4}>
         <div className="flex items-center gap-4 flex-wrap text-[11px] tabular">
